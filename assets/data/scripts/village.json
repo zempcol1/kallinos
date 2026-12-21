@@ -1,0 +1,14 @@
+{
+  "scripts": {
+    "theron_invites": [
+      {"say": [
+        ["Elder Theron", "Kallinos. Come find me at the temple. There is something you must know."]
+      ]},
+      {"set_flag": "theron_invited"},
+      {"move": "elder_theron", "path": [[15, 6]]},
+      {"face": "elder_theron", "to": "up"},
+      {"play_sfx": "door"},
+      {"hide": "elder_theron", "ms": 300}
+    ]
+  }
+}

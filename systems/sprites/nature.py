@@ -15,7 +15,7 @@ import pygame
 
 import settings as s
 from systems.sprites.pixel_art import (
-    Color, cached, lerp, outline, scale, seeded, shade, stamp,
+    Color, cached, canvas, lerp, outline, scale, seeded, shade, stamp,
 )
 
 T = s.TILE_SIZE
@@ -55,10 +55,6 @@ ROCK = (132, 128, 116)
 ROCK_DARK = (94, 90, 84)
 ROCK_LIGHT = (170, 166, 152)
 MOSS = (100, 128, 66)
-
-
-def _canvas(w: int, h: int) -> pygame.Surface:
-    return pygame.Surface((w * T, h * T), pygame.SRCALPHA)
 
 
 # ── Shared building blocks ───────────────────────────────────────────────────
@@ -263,7 +259,7 @@ def olive_tree(w: int = 3, h: int = 3, variant: int = 0) -> pygame.Surface:
 @cached
 def olive_tree_logical(w: int = 3, h: int = 3, variant: int = 0) -> pygame.Surface:
     """The olive at logical size, outlined (the title screen reuses it)."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("olive", w, h, variant)
     k = pw / (3 * T)                      # proportions are designed for a 3×3 tree
@@ -351,7 +347,7 @@ def tree_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, 
 @cached
 def cypress(w: int = 2, h: int = 4, variant: int = 0) -> pygame.Surface:
     """Mediterranean cypress: a tall, dark green flame."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("cypress", w, h, variant)
     cx = pw // 2
@@ -415,7 +411,7 @@ _PLANE_LEAF = [  # a palmate plane leaf
 @cached
 def plane_tree(w: int = 6, h: int = 6, variant: int = 0) -> pygame.Surface:
     """Oriental plane: a massive mottled trunk under a vast, broad crown."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("plane", w, h, variant)
     k = pw / (6 * T)                      # designed for a 6×6 tree
@@ -470,7 +466,7 @@ def plane_tree_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 @cached
 def aleppo_pine(w: int = 4, h: int = 5, variant: int = 0) -> pygame.Surface:
     """Aleppo pine: a leaning reddish trunk carrying flat clouds of needles."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("pine", w, h, variant)
     k = pw / (4 * T)                      # designed for a 4×5 tree
@@ -549,7 +545,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
 
     At 2×2 tiles or smaller it grows as a low fig bush.
     """
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("fig", w, h, variant)
     bushy = w <= 2
@@ -611,7 +607,7 @@ _BUSHES = [
 @cached
 def bush(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A garden shrub. Variants: 0 myrtle, 1 oleander, 2 lavender."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("bush", w, h, variant)
     tones, flowers = _BUSHES[variant % len(_BUSHES)]
@@ -656,7 +652,7 @@ def bush_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, 
 @cached
 def boulder(w: int, h: int, variant: int = 0) -> pygame.Surface:
     """One big mossy boulder filling the object's footprint."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("boulder", w, h, variant)
 

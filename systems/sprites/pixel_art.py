@@ -36,6 +36,11 @@ def clear_cache() -> None:
         func.cache_clear()
 
 
+def canvas(w: int, h: int) -> pygame.Surface:
+    """A transparent logical-size surface for an object of ``w`` × ``h`` tiles."""
+    return pygame.Surface((w * s.TILE_SIZE, h * s.TILE_SIZE), pygame.SRCALPHA)
+
+
 def from_grid(rows: Sequence[str], palette: Palette) -> pygame.Surface:
     """Build a surface from text rows; '.' is transparent."""
     width = len(rows[0])
@@ -100,6 +105,24 @@ def outline(surf: pygame.Surface, color: Color) -> pygame.Surface:
         result.blit(sil, (dx, dy))
     result.blit(surf, (0, 0))
     return result
+
+
+@cached
+def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) -> pygame.Surface:
+    """A soft, flattened pool of light to add (BLEND_RGB_ADD) around a fire.
+
+    ``radius`` is in logical pixels; the light falls off in a few steps, so it
+    stays pixel art.
+    """
+    steps = 6
+    surf = pygame.Surface((radius * 2, radius * 2 * 3 // 4))
+    for i in range(steps):
+        k = strength * (i + 1) / steps
+        area = surf.get_rect().inflate(-surf.get_width() * i // steps,
+                                       -surf.get_height() * i // steps)
+        pygame.draw.ellipse(surf, tuple(int(c * k) for c in color), area)
+    big = pygame.transform.scale_by(surf, s.SCALE)
+    return big.convert() if pygame.display.get_surface() else big
 
 
 def speckle(surf: pygame.Surface, rng: random.Random, color: Color, count: int,

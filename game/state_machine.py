@@ -82,6 +82,12 @@ class StateMachine:
         self._remove_top()
         self.push(name, params)
 
+    def restart(self, name: str, params: dict | None = None) -> None:
+        """Leave every state and start over with this one (load a save, quit to title)."""
+        while self._stack:
+            self._remove_top()
+        self.push(name, params)
+
     def _remove_top(self) -> None:
         if self._stack:
             self._stack[-1].exit()

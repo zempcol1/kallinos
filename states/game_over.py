@@ -49,8 +49,7 @@ class GameOver(State):
     def _select(self) -> None:
         machine = self.game.state_machine
         if self._menu.choice == self.RETRY:
-            map_name = self.game.session.restore_checkpoint()
-            machine.change("exploration", {"map": map_name})
+            machine.change("exploration", self.game.session.restore_checkpoint())
         else:
             machine.change("main_menu")
 

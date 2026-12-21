@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from entities.player import Player
+from systems import content
 from systems.inventory_system import Inventory
+from systems.item_effects import use_item, would_help
 
 
 def test_items_stack_and_keep_pickup_order():
@@ -57,3 +60,31 @@ def test_losing_the_last_copy_unequips_the_weapon():
     assert inventory.weapon is not None
     inventory.remove_item("olive_branch")
     assert inventory.weapon is None
+
+
+def test_slots_bonuses_and_unequipping():
+    inventory = Inventory()
+    for item_id in ("olive_branch", "leather_cuirass", "owl_charm"):
+        inventory.add_item(item_id)
+        assert inventory.equip(item_id)
+    assert inventory.equipped("armor")["id"] == "leather_cuirass"
+    assert inventory.bonus("attack") == 2 + 1
+    assert inventory.bonus("defense") == 2 + 1
+    assert inventory.bonus("speed") == 0
+
+    inventory.unequip("weapon")
+    inventory.unequip("weapon")                             # already empty: fine
+    assert inventory.weapon is None and inventory.has_item("olive_branch")
+    assert not inventory.equip("figs")
+    assert not inventory.equip("excalibur")
+
+
+def test_items_only_help_when_hurt():
+    player = Player(0, 0)
+    figs, branch = content.items()["figs"], content.items()["olive_branch"]
+    player.inventory.add_item("figs")
+    assert not would_help(figs, player)
+    player.hp = player.max_hp - 4
+    assert would_help(figs, player) and not would_help(branch, player)
+    assert use_item(figs, player) == 4
+    assert use_item(figs, player) == 0                      # none left

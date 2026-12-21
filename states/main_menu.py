@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import pygame
 
 import settings as s
 from game.state_machine import State
-from systems import controls
+from systems import controls, save
 from systems.sprites import laurel, title
 from systems.sprites.pixel_art import lerp
 from ui.effects import draw_veil, ease_out
@@ -26,12 +27,12 @@ class MainMenu(State):
     The scene is painted at the world's pixel size and animated (stars,
     clouds, gulls, sea glitter, golden motes from Athena's olive). The intro
     fades in, the logo drops into place and the menu appears; any key skips
-    the intro. Choosing New Game fades to black before the game starts.
+    the intro. New Game and Continue (the newest save) fade to black before
+    the game starts; with a save around, the cursor starts on Continue.
     """
 
     NEW_GAME, CONTINUE, QUIT = "New Game", "Continue", "Quit"
     MENU_OPTIONS = (NEW_GAME, CONTINUE, QUIT)
-    DISABLED = {CONTINUE}              # needs save/load
     NEVER = -1e9                       # "long ago", for timers that have not started
     DISABLED_NOTICE = "No saved journey yet. Begin a new one!"
 
@@ -71,13 +72,18 @@ class MainMenu(State):
         self._menu = Menu(game.audio, self.MENU_OPTIONS)
         self._time = 0.0
         self._leaving_at: float | None = None
+        self._leave_to: Callable[[], None] = game.new_game
+        self._saved: save.SaveSlot | None = None       # what Continue would load
         self._notice_at = self.NEVER
         self._canvas = pygame.Surface((title.WIDTH, title.HEIGHT))
         self._scaled = pygame.Surface((title.WIDTH * s.SCALE, title.HEIGHT * s.SCALE))
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.play_music("title")
+        self._saved = save.newest()
         self._menu.reset()
+        if self._saved:
+            self._menu.selected = self.MENU_OPTIONS.index(self.CONTINUE)
         self._time = 0.0
         self._leaving_at = None
         self._notice_at = self.NEVER
@@ -95,21 +101,31 @@ class MainMenu(State):
                 self._select(self._menu.choice)
 
     def _select(self, choice: str) -> None:
-        if choice in self.DISABLED:
+        if not self._enabled(choice):
             self._notice_at = self._time
             self.game.audio.play("deny")
         elif choice == self.NEW_GAME:
-            self._leaving_at = self._time
-            self.game.audio.play("menu_select")
-            self.game.audio.stop_music(self.FADE_OUT_MS)
+            self._leave(self.game.new_game)
+        elif choice == self.CONTINUE:
+            self._leave(lambda: self.game.load_game(self._saved))
         elif choice == self.QUIT:
             self.game.quit()
+
+    def _enabled(self, choice: str) -> bool:
+        return choice != self.CONTINUE or self._saved is not None
+
+    def _leave(self, then: Callable[[], None]) -> None:
+        """Fade to black, then start the game."""
+        self._leave_to = then
+        self._leaving_at = self._time
+        self.game.audio.play("menu_select")
+        self.game.audio.stop_music(self.FADE_OUT_MS)
 
     def update(self, dt: float) -> None:
         self._time += dt
         if self._leaving_at is not None and self._time - self._leaving_at >= self.FADE_OUT_MS:
             self._leaving_at = None
-            self.game.new_game()
+            self._leave_to()
 
     # ── Scene ────────────────────────────────────────────────────────────────
 
@@ -228,7 +244,7 @@ class MainMenu(State):
         for i, option in enumerate(self.MENU_OPTIONS):
             y = self.MENU_Y + i * self.MENU_SPACING
             selected = i == self._menu.selected
-            disabled = option in self.DISABLED
+            disabled = not self._enabled(option)
             if disabled:
                 color = s.COLOR_TEXT_DISABLED
             elif selected:

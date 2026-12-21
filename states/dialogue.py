@@ -1,9 +1,10 @@
-"""Dialogue state — text box with speaker portrait, name tab and typewriter text."""
+"""Dialogue state — text box with speaker portrait, name tab, typewriter text and choices."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pygame
@@ -11,11 +12,29 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import controls
-from systems.sprites import Look, continue_arrow, portrait
+from systems.sprites import Look, continue_arrow, laurel, portrait
+from ui.menu import Menu
 from ui.widgets import draw_panel, draw_shadowed_text, font, wrap_text
 
 if TYPE_CHECKING:
     from game.game import Game
+
+
+@dataclass
+class _Page:
+    """What the box shows at once: a line of dialogue, or part of a long one."""
+
+    speaker: str
+    rows: list[str]
+
+    @property
+    def length(self) -> int:
+        """Characters to type, counting the space each row break swallowed."""
+        return len(self.text)
+
+    @property
+    def text(self) -> str:
+        return " ".join(self.rows)
 
 
 class Dialogue(State):
@@ -26,15 +45,21 @@ class Dialogue(State):
             "lines": [("Speaker", "Line of text"), ...],   # "" speaker = narration
             "on_complete": callable | None,   # called after the box has closed
             "looks": {speaker: Look},         # optional, shows that speaker's portrait
+            "options": ["Yes", "No"],         # optional answers to the last line
+            "on_choice": callable,            # called with the picked option's index
         }
 
     Text types out letter by letter; the first key press finishes the line,
-    the next one advances.
+    the next one advances. Lines too long for the box go on in the next one.
     """
 
     BOX_HEIGHT = 144
     MARGIN = 16
     PORTRAIT_FRAME = 104
+    PORTRAIT_X = 18         # portrait frame offset from the box's left edge
+    PORTRAIT_GAP = 20       # between the portrait and the text
+    TEXT_MARGIN = 24
+    TEXT_SIZE = 30
     MAX_LINES = 3
     MOUTH_MS = 110          # talking mouth flap while text types
     BLINK_EVERY_MS = 3200
@@ -46,46 +71,90 @@ class Dialogue(State):
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
     ADVANCE_VOLUME = 0.6
+    OPTION_HEIGHT = 36
+    OPTIONS_PADDING = (20, 14)      # around the list of answers
+    OPTIONS_GAP = 10                # between the answers and the text box
+    CURSOR_WIDTH = 54               # room for the laurel left of the answers
+    CURSOR_SWAY_MS = 300
 
     def __init__(self, game: Game) -> None:
         super().__init__(game)
-        self._lines: list[tuple[str, str]] = []
+        self._pages: list[_Page] = []
         self._looks: dict[str, Look] = {}
         self._index = 0
         self._on_complete: Callable[[], None] | None = None
-        self._shown = 0.0       # characters revealed of the current line
+        self._on_choice: Callable[[int], None] | None = None
+        self._options = Menu(game.audio)
+        self._shown = 0.0       # characters revealed of the current page
         self._timer = 0.0
 
     def enter(self, params: dict | None = None) -> None:
         params = params or {}
-        self._lines = params.get("lines", [])
         self._looks = params.get("looks", {})
+        self._pages = [page for speaker, text in params.get("lines", [])
+                       for page in self._paginate(speaker, text)]
         self._index = 0
         self._on_complete = params.get("on_complete")
+        self._on_choice = params.get("on_choice")
+        self._options.reset(params.get("options", []))
         self._shown = 0.0
         self._timer = 0.0
 
-    @property
-    def _done(self) -> bool:
-        return self._index >= len(self._lines)
+    # ── Text layout ──────────────────────────────────────────────────────────
 
     @property
-    def _text(self) -> str:
-        return self._lines[self._index][1]
+    def _box(self) -> pygame.Rect:
+        return pygame.Rect(self.MARGIN, s.SCREEN_HEIGHT - self.BOX_HEIGHT - self.MARGIN,
+                           s.SCREEN_WIDTH - self.MARGIN * 2, self.BOX_HEIGHT)
+
+    def _text_x(self, speaker: str) -> int:
+        """Where the text starts: right of the portrait, if the speaker has one."""
+        if speaker in self._looks:
+            return self._box.x + self.PORTRAIT_X + self.PORTRAIT_FRAME + self.PORTRAIT_GAP
+        return self._box.x + self.TEXT_MARGIN
+
+    def _paginate(self, speaker: str, text: str) -> list[_Page]:
+        """Wrap a line of dialogue and split it into boxes of ``MAX_LINES`` rows."""
+        width = self._box.right - self.TEXT_MARGIN - self._text_x(speaker)
+        rows = wrap_text(text, font(self.TEXT_SIZE), width)
+        return [_Page(speaker, rows[i:i + self.MAX_LINES])
+                for i in range(0, len(rows), self.MAX_LINES)]
+
+    # ── Input ────────────────────────────────────────────────────────────────
+
+    @property
+    def _done(self) -> bool:
+        return self._index >= len(self._pages)
+
+    @property
+    def _page(self) -> _Page:
+        return self._pages[self._index]
 
     @property
     def _typing(self) -> bool:
-        return self._shown < len(self._text)
+        return self._shown < self._page.length
+
+    @property
+    def _choosing(self) -> bool:
+        """Whether the last line is out and the answers are on the screen."""
+        return bool(self._options.options) and not self._typing and \
+            self._index == len(self._pages) - 1
 
     def handle_events(self, events: list[pygame.event.Event]) -> None:
         if self._done:
             self._finish()   # nothing to show
             return
         for key in controls.pressed_keys(events):
+            if self._choosing:
+                if self._options.handle_key(key):
+                    self.game.audio.play("menu_select")
+                    self._finish()
+                    return
+                continue
             if key not in controls.CONFIRM:
                 continue
             if self._typing:
-                self._shown = len(self._text)
+                self._shown = self._page.length
                 continue
             self.game.audio.play("menu_move", self.ADVANCE_VOLUME)
             self._index += 1
@@ -95,15 +164,17 @@ class Dialogue(State):
                 return
 
     def _voice(self) -> str:
-        speaker = self._lines[self._index][0]
+        speaker = self._page.speaker
         if not speaker:
             return self.NARRATION_VOICE
         return self.VOICES[sum(map(ord, speaker)) % len(self.VOICES)]
 
     def _finish(self) -> None:
         """Close the box, then tell whoever opened it."""
-        on_complete = self._on_complete
+        on_complete, on_choice = self._on_complete, self._on_choice
         self.game.state_machine.pop()
+        if on_choice:
+            on_choice(self._options.selected)
         if on_complete:
             on_complete()
 
@@ -111,11 +182,11 @@ class Dialogue(State):
         self._timer += dt
         if not self._done and self._typing:
             before = int(self._shown)
-            self._shown = min(len(self._text), self._shown + dt * s.TEXT_SPEED_CPS / 1000)
+            self._shown = min(self._page.length, self._shown + dt * self.game.preferences.text_cps / 1000)
             after = int(self._shown)
             # A blip every few letters, pitched per speaker
             if after // self.BLIP_EVERY > before // self.BLIP_EVERY and \
-                    self._text[after - 1:after].isalnum():
+                    self._page.text[after - 1:after].isalnum():
                 self.game.audio.play(self._voice())
 
     # ── Rendering ────────────────────────────────────────────────────────────
@@ -124,46 +195,69 @@ class Dialogue(State):
         # Don't clear — draw on top of the state below
         if self._done:
             return
-        speaker, text = self._lines[self._index]
-        box = pygame.Rect(self.MARGIN, s.SCREEN_HEIGHT - self.BOX_HEIGHT - self.MARGIN,
-                          s.SCREEN_WIDTH - self.MARGIN * 2, self.BOX_HEIGHT)
+        speaker = self._page.speaker
+        box = self._box
         draw_panel(surface, box, ornate=True)
 
-        text_x = box.x + 24
+        text_x = self._text_x(speaker)
         look = self._looks.get(speaker)
         if look is not None:
-            text_x = self._draw_portrait(surface, box, look) + 20
+            self._draw_portrait(surface, box, look)
         if speaker:
             self._draw_name_tab(surface, speaker, (text_x - 10, box.y))
 
-        text_font = font(30)
+        text_font = font(self.TEXT_SIZE)
         color = s.COLOR_WHITE if speaker else self.NARRATION_COLOR
         remaining = int(self._shown)
         y = box.y + 26
-        for line in wrap_text(text, text_font, box.right - 24 - text_x)[:self.MAX_LINES]:
-            visible = line[:max(0, remaining)]
-            remaining -= len(line) + 1   # +1 for the space the wrap swallowed
+        for row in self._page.rows:
+            visible = row[:max(0, remaining)]
+            remaining -= len(row) + 1   # +1 for the space the wrap swallowed
             if visible:
                 draw_shadowed_text(surface, visible, text_font, (text_x, y), color)
             y += text_font.get_linesize()
 
-        if not self._typing:
+        if self._choosing:
+            self._draw_options(surface, box)
+        elif not self._typing:
             arrow = continue_arrow()
             bob = round(math.sin(self._timer / self.ARROW_BOB_MS)) * s.SCALE
             surface.blit(arrow, arrow.get_rect(bottomright=(box.right - 18,
                                                             box.bottom - 12 + bob)))
 
-    def _draw_portrait(self, surface: pygame.Surface, box: pygame.Rect, look: Look) -> int:
-        """Framed bust at the left of the box; returns the frame's right edge."""
+    def _draw_options(self, surface: pygame.Surface, box: pygame.Rect) -> None:
+        """The answers, in a panel over the right end of the text box."""
+        text_font = font(self.TEXT_SIZE)
+        pad_x, pad_y = self.OPTIONS_PADDING
+        options = self._options.options
+        panel = pygame.Rect(0, 0,
+                            max(text_font.size(option)[0] for option in options)
+                            + self.CURSOR_WIDTH + pad_x * 2,
+                            len(options) * self.OPTION_HEIGHT + pad_y * 2)
+        panel.bottomright = (box.right, box.top - self.OPTIONS_GAP)
+        draw_panel(surface, panel, ornate=True)
+        cursor = laurel(flip=True)
+        for i, option in enumerate(options):
+            selected = i == self._options.selected
+            row = pygame.Rect(panel.x + pad_x, panel.y + pad_y + i * self.OPTION_HEIGHT,
+                              panel.w - pad_x * 2, self.OPTION_HEIGHT)
+            draw_shadowed_text(surface, option, text_font, (row.x + self.CURSOR_WIDTH, row.centery),
+                               s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND, anchor="midleft")
+            if selected:
+                sway = round(math.sin(self._timer / self.CURSOR_SWAY_MS) * 2)
+                surface.blit(cursor, cursor.get_rect(
+                    midright=(row.x + self.CURSOR_WIDTH - 8 + sway, row.centery)))
+
+    def _draw_portrait(self, surface: pygame.Surface, box: pygame.Rect, look: Look) -> None:
+        """Framed bust at the left of the box."""
         frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
-        frame.midleft = (box.x + 18, box.centery)
+        frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
         pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
         talking = self._typing and int(self._timer // self.MOUTH_MS) % 2 == 1
         blinking = self._timer % self.BLINK_EVERY_MS < self.BLINK_MS
         bust = portrait(look, talking, blinking)
         surface.blit(bust, bust.get_rect(midbottom=frame.midbottom))
         pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame, 2)
-        return frame.right
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:

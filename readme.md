@@ -42,7 +42,7 @@ makes sure every data file and sprite loads.
 | WASD / Arrows     | Move (also diagonally), navigate menus |
 | E / Enter         | Interact                               |
 | Enter / Space / E | Confirm, advance dialogue              |
-| ESC               | Back to main menu                      |
+| ESC               | Pause menu (items, save...), step back |
 | M                 | Sound on / off                         |
 
 ## What's playable
@@ -50,7 +50,12 @@ makes sure every data file and sprite loads.
 - **Tutorial:** the garden, Niko's disappearance, figs picked from the fig
   trees, the olive-wood branch, and a turn-based fight with the Vátrachos (a
   very large frog).
-- **Kyrillos village:** free roam and talking to villagers.
+- **The next morning:** Kallinos' house, Kyrillos village and the Temple of
+  Athena, with a first quest from Elder Theron.
+- **Combat:** skills paid for with Menos (battle fury), status effects, enemies
+  with their own moves, level ups.
+- **Pause menu:** items, equipment, status, quests, three save slots plus
+  auto-save, volume and text speed.
 
-Next up: persistent progress across maps, data-driven cutscenes and quests,
-deeper combat, and the rest of Act I.
+Next up: the harbor, the olive grove, a market with a shop, side quests, and
+the rest of Act I.

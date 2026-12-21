@@ -1,0 +1,30 @@
+{
+  "on_enter": [{"script": "first_morning", "once": true}],
+
+  "scripts": {
+    "first_morning": [
+      {"toast": "The next morning..."},
+      {"wait": 900},
+      {"face": "mother", "to": "player"},
+      {"say": [
+        ["Mother", "Up at last! Half the village has been by to ask about your frog."],
+        ["Kallinos", "It was a very big frog."],
+        ["Mother", "So Niko says. It grows every time he tells it."],
+        ["Mother", "Elder Theron was asking for you, too. Go and see what he wants."]
+      ]}
+    ],
+
+    "rest": [
+      {"choice": [
+        ["Lie down for a while", [
+          "fade_out",
+          "heal",
+          {"wait": 700},
+          "fade_in",
+          {"toast": "You feel rested."}
+        ]],
+        ["Not now"]
+      ], "ask": ["", "Your bed. It still looks inviting."]}
+    ]
+  }
+}

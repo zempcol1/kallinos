@@ -173,6 +173,10 @@ def _effects() -> dict[str, tuple[list[float], float]]:
                        for i, n in enumerate(("A3", "F3", "D3"))])
     chime = _concat(*[(_tone(_freq(n), 1.6, "sine", 0.004, 0.7), i * 0.16)
                       for i, n in enumerate(("A5", "C#6", "E6", "A6"))])
+    level_up = _concat(*[(_pluck(_freq(n), 0.8, 0.997), i * 0.09)
+                         for i, n in enumerate(("D4", "G4", "B4", "D5", "G5"))],
+                       *[(_pluck(_freq(n), 1.6, 0.998), 0.55) for n in ("G4", "B4", "D5", "G5")],
+                       (_tone(_freq("G6"), 0.9, "sine", 0.004, 0.4), 0.55))
     return {
         "menu_move": (_tone(1400, 0.04, "square", 0.002, 0.012), 0.18),
         "menu_select": (_concat((_tone(880, 0.07, "triangle", 0.003, 0.04), 0),
@@ -194,13 +198,26 @@ def _effects() -> dict[str, tuple[list[float], float]]:
                         (_tone(130, 0.14, "sine", 0.002, 0.06, glide=-0.4), 0)), 0.45),
         "hurt": (_concat((_noise(0.07, 0.03, 0.5, "hurt"), 0),
                          (_tone(90, 0.16, "square", 0.002, 0.07, glide=-0.3), 0)), 0.4),
+        "crit": (_concat((_noise(0.12, 0.04, 0.2, "crit"), 0),
+                         (_tone(150, 0.22, "sine", 0.002, 0.09, glide=-0.5), 0),
+                         (_tone(980, 0.12, "triangle", 0.002, 0.05, glide=-0.4), 0)), 0.52),
+        "miss": (_noise(0.16, 0.07, 0.4, "miss"), 0.2),
+        "guard": (_concat((_tone(300, 0.09, "square", 0.002, 0.03), 0),
+                          (_noise(0.06, 0.02, 0.6, "guard"), 0)), 0.24),
+        "puff": (_tone(90, 0.4, "square", 0.05, 0.2, glide=0.9), 0.24),
+        "status": (_concat((_tone(520, 0.16, "triangle", 0.005, 0.08, glide=-0.4), 0),
+                           (_tone(390, 0.2, "triangle", 0.005, 0.1, glide=-0.4), 0.1)), 0.26),
         "croak": (croak, 0.32),
         "heal": (_concat(*[(_tone(f, 0.25, "sine", 0.004, 0.12), i * 0.07)
                            for i, f in enumerate((784, 988, 1175, 1568))]), 0.28),
         "thud": (_concat((_tone(80, 0.16, "sine", 0.002, 0.07, glide=-0.3), 0),
                          (_noise(0.06, 0.02, 0.7, "thud"), 0)), 0.4),
+        "door": (_concat((_tone(150, 0.12, "triangle", 0.002, 0.04, glide=-0.2), 0),
+                         (_noise(0.16, 0.06, 0.75, "hinge"), 0.03),
+                         (_tone(95, 0.14, "sine", 0.002, 0.05), 0.12)), 0.35),
         "chime": (chime, 0.26),
         "victory": (victory, 0.42),
+        "level_up": (level_up, 0.42),
         "defeat": (defeat, 0.4),
     }
 
@@ -252,6 +269,8 @@ _TRACKS = {
         "lead": "lyre",
     },
 }
+
+TRACK_NAMES = tuple(_TRACKS)
 
 
 class _NoteCache:
@@ -334,6 +353,8 @@ class Audio:
     def __init__(self, enabled: bool = True) -> None:
         self.enabled = enabled and pygame.mixer.get_init() is not None
         self.muted = False
+        self._music_level = 1.0     # the player's volume settings, 0–1
+        self._effects_level = 1.0
         self._sounds: dict[str, pygame.mixer.Sound] = {}
         self._tracks: dict[str, pygame.mixer.Sound] = {}
         self._rendered: dict[str, bytes] = {}
@@ -383,7 +404,7 @@ class Audio:
         if self._wanted and self._wanted != self._playing and self._wanted in self._tracks:
             self._music_channel.play(self._tracks[self._wanted], loops=-1,
                                      fade_ms=self.MUSIC_FADE_MS)
-            self._music_channel.set_volume(0 if self.muted else s.MUSIC_VOLUME)
+            self._apply_music_volume()
             self._playing = self._wanted
 
     def play(self, name: str, volume: float = 1.0) -> None:
@@ -391,7 +412,7 @@ class Audio:
         if not self.enabled or self.muted or name not in self._sounds:
             return
         sound = self._sounds[name]
-        sound.set_volume(s.SFX_VOLUME * volume)
+        sound.set_volume(s.SFX_VOLUME * self._effects_level * volume)
         sound.play()
 
     def play_music(self, name: str | None) -> None:
@@ -413,4 +434,14 @@ class Audio:
         if not self.enabled:
             return
         self.muted = not self.muted
-        self._music_channel.set_volume(0 if self.muted else s.MUSIC_VOLUME)
+        self._apply_music_volume()
+
+    def set_levels(self, music: float, effects: float) -> None:
+        """The player's volume settings, each 0–1 on top of the game's own mix."""
+        self._music_level, self._effects_level = music, effects
+        if self.enabled:
+            self._apply_music_volume()
+
+    def _apply_music_volume(self) -> None:
+        self._music_channel.set_volume(
+            0 if self.muted else s.MUSIC_VOLUME * self._music_level)

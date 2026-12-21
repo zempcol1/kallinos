@@ -21,6 +21,7 @@ class ItemPickup:
     def __init__(self, item_id: str, tile_x: int, tile_y: int,
                  color: tuple[int, int, int]) -> None:
         self.item_id = item_id
+        self.world_id = f"{item_id}@{tile_x},{tile_y}"
         self.x = tile_x * s.SCALED_TILE + s.SCALED_TILE // 2
         self.y = tile_y * s.SCALED_TILE + s.SCALED_TILE // 2
         self.color = color  # Fallback when the item has no sprite
@@ -57,6 +58,7 @@ class ItemPickup:
         item_data = scene.give_item(self.item_id)
         if item_data:
             self.collected = True
+            scene.mark_taken(self)
             scene.show_toast(f"Picked up {item_data['name']}")
             scene.game.audio.play("pickup")
 

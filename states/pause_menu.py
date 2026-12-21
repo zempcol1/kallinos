@@ -1,0 +1,148 @@
+"""Pause menu — the shell around the pages in ``states/pause_pages.py``."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+import pygame
+
+import settings as s
+from game.state_machine import State
+from states.pause_pages import PAGES, Page
+from systems import controls
+from ui.effects import draw_veil
+from ui.menu import Menu
+from ui.widgets import draw_list, draw_panel, draw_shadowed_text, font
+
+if TYPE_CHECKING:
+    from game.game import Game
+
+
+class PauseMenu(State):
+    """Overlay on the map: page names on the left, the chosen page on the right.
+
+    Push with params ``{"scene": Exploration}``. Moving through the names
+    previews each page; confirming steps into it, Esc steps back out. A new
+    page (quests, map...) is a ``Page`` subclass added to ``PAGES``.
+    """
+
+    VEIL_ALPHA = 150
+    NAV_PANEL = pygame.Rect(16, 48, 214, 496)
+    PAGE_PANEL = pygame.Rect(242, 48, 542, 496)
+    PAGE_MARGIN = (24, 20)
+    TITLE_HEIGHT = 40              # page title and the rule below it
+    HINT_Y = s.SCREEN_HEIGHT - 38
+    NAV_ROW_HEIGHT = 44
+    HINT = "Up / Down  choose     Enter  open     Esc  close"
+    ASK_PANEL = pygame.Rect(180, 218, 440, 164)
+    NO, YES = "No", "Yes"
+
+    def __init__(self, game: Game) -> None:
+        super().__init__(game)
+        self.scene = None
+        self._pages: list[Page] = [page(self) for page in PAGES]
+        self._nav = Menu(game.audio, [page.title for page in self._pages])
+        self._inside = False                        # the keys go to the page, not the names
+        self._answer = Menu(game.audio, [self.NO, self.YES], horizontal=True)
+        self._question = ""
+        self._on_yes: Callable[[], None] | None = None
+        self.time = 0.0
+
+    def enter(self, params: dict | None = None) -> None:
+        self.scene = (params or {}).get("scene")
+        self.time = 0.0
+        self._inside = False
+        self._question = ""
+        self._nav.reset()
+        self._page.open()
+        self.game.audio.play("menu_select")
+
+    @property
+    def _page(self) -> Page:
+        return self._pages[self._nav.selected]
+
+    # ── For the pages ────────────────────────────────────────────────────────
+
+    def ask(self, question: str, on_yes: Callable[[], None]) -> None:
+        """A yes/no box over the menu; starts on No, so Enter twice never overwrites."""
+        self._question, self._on_yes = question, on_yes
+        self._answer.reset()
+
+    # ── Input ────────────────────────────────────────────────────────────────
+
+    def handle_events(self, events: list[pygame.event.Event]) -> None:
+        for key in controls.pressed_keys(events):
+            if self._question:
+                self._handle_answer(key)
+            elif self._inside:
+                if not self._page.handle_key(key) and key in controls.BACK:
+                    self._inside = False
+                    self.game.audio.play("menu_move")
+            elif key in controls.BACK:
+                self.game.state_machine.pop()
+            else:
+                self._handle_nav(key)
+            if self.game.state_machine.current is not self:
+                return      # closed, or a save was loaded: the other keys are not ours
+
+    def _handle_nav(self, key: int) -> None:
+        before = self._nav.selected
+        if self._nav.handle_key(key) or key in controls.RIGHT:
+            self._inside = self._page.step_in()
+            self.game.audio.play("menu_select" if self._inside or self._question else "deny")
+        elif self._nav.selected != before:
+            self._page.open()
+
+    def _handle_answer(self, key: int) -> None:
+        confirmed = self._answer.handle_key(key)
+        if not confirmed and key not in controls.BACK:
+            return
+        self._question = ""
+        if confirmed and self._answer.choice == self.YES:
+            self._on_yes()
+
+    def update(self, dt: float) -> None:
+        self.time += dt
+        self._page.update(dt)
+
+    # ── Rendering ────────────────────────────────────────────────────────────
+
+    def render(self, surface: pygame.Surface) -> None:
+        draw_veil(surface, self.VEIL_ALPHA)
+        nav = self.NAV_PANEL
+        draw_panel(surface, nav, ornate=True)
+        draw_list(surface, self._nav, pygame.Rect(nav.x + 14, nav.y + 26, nav.w - 28, nav.h),
+                  self.NAV_ROW_HEIGHT, self.time, active=not self._inside)
+
+        panel, page = self.PAGE_PANEL, self._page
+        draw_panel(surface, panel, ornate=True)
+        area = panel.inflate(-2 * self.PAGE_MARGIN[0], -2 * self.PAGE_MARGIN[1])
+        draw_shadowed_text(surface, page.title, font(30), area.topleft, s.COLOR_TITLE_GOLD)
+        rule_y = area.y + self.TITLE_HEIGHT - 6
+        pygame.draw.line(surface, s.COLOR_ACCENT_GOLD, (area.x, rule_y), (area.right, rule_y), 2)
+        area.y += self.TITLE_HEIGHT + 6
+        area.h -= self.TITLE_HEIGHT + 6
+        page.draw(surface, area, self._inside)
+
+        draw_shadowed_text(surface, page.hint if self._inside else self.HINT, font(22),
+                           (s.SCREEN_WIDTH // 2, self.HINT_Y), s.COLOR_TEXT_DIM, anchor="midtop")
+        if self._question:
+            self._draw_question(surface)
+
+    def _draw_question(self, surface: pygame.Surface) -> None:
+        draw_veil(surface, self.VEIL_ALPHA)
+        panel = self.ASK_PANEL
+        draw_panel(surface, panel, ornate=True)
+        y = panel.y + 26
+        for line in self._question.split("\n"):
+            draw_shadowed_text(surface, line, font(24), (panel.centerx, y), anchor="midtop")
+            y += font(24).get_linesize()
+        for i, option in enumerate(self._answer.options):
+            chosen = i == self._answer.selected
+            x = panel.centerx + (i * 2 - 1) * 70
+            draw_shadowed_text(surface, option, font(30), (x, panel.bottom - 34),
+                               s.COLOR_TITLE_GOLD if chosen else s.COLOR_SAND, anchor="center")
+            if chosen:
+                pygame.draw.line(surface, s.COLOR_TITLE_GOLD, (x - 26, panel.bottom - 16),
+                                 (x + 26, panel.bottom - 16), 2)

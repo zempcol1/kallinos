@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 
 import pygame
 
-from systems.sprites.pixel_art import cached, from_grid, outline, scale
+from systems.sprites.pixel_art import Palette, cached, from_grid, mirrored, outline, scale
 
 _OLIVE_BRANCH = [
     "................",
@@ -72,17 +73,83 @@ _FIGS_PALETTE = {
 }
 
 
-def _olive_branch() -> pygame.Surface:
-    return outline(from_grid(_OLIVE_BRANCH, _OLIVE_BRANCH_PALETTE), (45, 34, 28))
+# A sleeveless leather cuirass: shoulder straps, stitched chest, pteruges below (left half)
+_LEATHER_CUIRASS = [
+    "........",
+    "..sss...",
+    "..sbs...",
+    "..sbbs..",
+    ".sbLbbss",
+    ".sbLbbbb",
+    ".sbbLbbb",
+    "..sbbbbt",
+    "..sbLbbt",
+    "..sbbLLt",
+    "..sbbbbt",
+    "..gGgGgG",
+    "..sbsbsb",
+    "..sbsbsb",
+    "..dbdbdb",
+    "...d.d.d",
+]
+
+_LEATHER_CUIRASS_PALETTE = {
+    "b": (158, 104, 62),
+    "L": (196, 142, 92),
+    "s": (112, 70, 44),
+    "d": (84, 52, 36),
+    "t": (92, 58, 38),
+    "g": (222, 172, 68),
+    "G": (168, 122, 44),
+}
+
+# A little bronze owl on a cord, wide-eyed like the ones on Athenian coins (left half)
+_OWL_CHARM = [
+    "......cc",
+    ".....c..",
+    ".....c..",
+    "......cG",
+    "..g...gg",
+    "..ggGggg",
+    "..gYYYgg",
+    "..gYpYgy",
+    "..gYYYgy",
+    "..Gggggg",
+    "..GgLgLg",
+    "..GggLgL",
+    "..GGgLgL",
+    "...GGggg",
+    ".....y..",
+    "........",
+]
+
+_OWL_CHARM_PALETTE = {
+    "c": (140, 104, 70),
+    "g": (206, 158, 74),
+    "G": (152, 108, 46),
+    "L": (236, 200, 120),
+    "Y": (250, 240, 206),
+    "p": (40, 28, 24),
+    "y": (232, 124, 52),
+}
+
+_OUTLINE = (45, 34, 28)
+
+# Item id -> its 16×16 grid and palette. A generator can be any callable.
+_GRIDS = {
+    "olive_branch": (_OLIVE_BRANCH, _OLIVE_BRANCH_PALETTE),
+    "figs": (_FIGS, _FIGS_PALETTE),
+    "leather_cuirass": (mirrored(_LEATHER_CUIRASS), _LEATHER_CUIRASS_PALETTE),
+    "owl_charm": (mirrored(_OWL_CHARM), _OWL_CHARM_PALETTE),
+}
 
 
-def _figs() -> pygame.Surface:
-    return outline(from_grid(_FIGS, _FIGS_PALETTE), (45, 34, 28))
+def _from_grid(rows: list[str], palette: Palette) -> pygame.Surface:
+    return outline(from_grid(rows, palette), _OUTLINE)
 
 
 ITEM_GENERATORS: dict[str, Callable[[], pygame.Surface]] = {
-    "olive_branch": _olive_branch,
-    "figs": _figs,
+    item_id: functools.partial(_from_grid, *grid) for item_id, grid in _GRIDS.items()
 }
 
 

@@ -1,0 +1,13 @@
+{
+  "quests": [
+    {
+      "id": "elders_summons",
+      "title": "The Elder's Summons",
+      "start": {"flag": "theron_invited"},
+      "stages": [
+        {"text": "Speak with Elder Theron inside the temple.", "done": {"flag": "theron_told"}}
+      ],
+      "reward": {"xp": 5}
+    }
+  ]
+}

@@ -14,12 +14,16 @@ from entities.interactable import Interactable
 from entities.item_pickup import ItemPickup
 from entities.npc import NPC
 from entities.player import Player
+from entities.prop import Prop
+from entities.reactions import spoken
+from entities.warp import Warp
 from game.state_machine import State
-from story import MAP_SCRIPTS, MapScript
-from systems import content, controls
+from story import MapScript
+from systems import content, controls, progression, save
 from systems.ambience import Ambience
 from systems.camera import Camera
-from systems.map_system import TILE_EARTH, TILE_PATH, TileMap
+from systems.map_system import TileMap
+from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
 from ui.effects import ScreenFade
 from ui.widgets import draw_fade_strip, draw_shadowed_text, draw_text_box, font
@@ -31,9 +35,10 @@ if TYPE_CHECKING:
 class Exploration(State):
     """Generic map mode. Story logic lives in the map's ``MapScript``.
 
-    Enter with params: ``{"map": "<map name>"}`` (default: the session's
-    current map). The player comes from ``game.session`` so stats and
-    inventory persist across maps.
+    Enter with params: ``{"map": "<map name>", "spawn": "<spawn name>"}``
+    (default: the session's current map and the map's ``player_start``). The
+    player comes from ``game.session`` so stats, inventory and story flags
+    persist across maps.
     """
 
     TOAST_MS = 2500
@@ -44,6 +49,8 @@ class Exploration(State):
     HUD_DIAMOND = 5       # half-size of the gold diamond before the location
     STEP_FRAMES = (1, 3)  # walk-cycle frames where a foot touches down
     GRASS_STEP_VOLUME = 0.5
+    QUEST_TOASTS = {STARTED: "New quest: {}", ADVANCED: "Quest updated: {}",
+                    COMPLETED: "Quest complete: {}"}
     CONTROLS_HINT = "WASD / Arrows  move     E / Enter  interact     M  sound     Esc  menu"
 
     def __init__(self, game: Game) -> None:
@@ -55,10 +62,13 @@ class Exploration(State):
         self._script: MapScript | None = None
         self._ambience: Ambience | None = None
         self._target: Interactable | None = None   # what the interact key would use now
+        self._shut_warp: Warp | None = None        # locked way the player was just told about
+        self._music: str | None = None             # the map's track, or a script's choice
         self._prompt_timer = 0.0
         self._step_frame = 0
-        self._toast_text = ""
+        self._toasts: list[str] = []    # shown one after the other
         self._toast_expires = 0  # pygame ticks; wall-clock so it also expires under overlays
+        self._quests = QuestLog(game.session)
         self._fade = ScreenFade()
 
     @property
@@ -66,41 +76,104 @@ class Exploration(State):
         return self.game.session.player
 
     def enter(self, params: dict | None = None) -> None:
-        map_name = (params or {}).get("map", self.game.session.current_map)
+        params = params or {}
+        session = self.game.session
+        map_name = params.get("map", session.current_map)
+        spawn_name = params.get("spawn")
 
-        self.tile_map = TileMap.load(map_name)
+        self.tile_map = TileMap.load(map_name, session.check)
         self._camera = Camera(self.tile_map.pixel_width, self.tile_map.pixel_height)
 
-        self.player.place(*self.tile_map.player_start)
-        self.player.facing = "down"
+        spawn = self.tile_map.spawn(spawn_name)
+        self.player.place(spawn.x, spawn.y)
+        self.player.facing = spawn.facing
         self.player.stop()
-        self.game.session.checkpoint(map_name)
+        self._stand_at(params.get("position"))
+        self._camera.follow(self.player.x, self.player.y)
+        traveled = map_name != session.current_map
+        session.checkpoint(map_name, spawn_name)
+        if traveled:
+            self.game.save_game(save.AUTO)
 
         self._npcs = [NPC.from_data(nd) for nd in self.tile_map.npc_data]
         self._pickups = [ItemPickup(pd["item_id"], pd["x"], pd["y"], tuple(pd["color"]))
                          for pd in self.tile_map.item_pickup_data]
+        self._remove_taken()
 
-        script_cls = MAP_SCRIPTS.get(self.tile_map.script, MapScript)
-        self._script = script_cls(self)
         self._ambience = Ambience(self.tile_map.ambience, self.tile_map.props, map_name)
-        self.game.audio.play_music(self.tile_map.music)
-
         self._target = None
+        self._shut_warp = None
         self._step_frame = 0
-        self._toast_text = ""
-        self._toast_expires = 0
+        self._toasts = []
+        self._quests = QuestLog(session)
+        self.set_music(self.tile_map.music)
+
+        self._script = MapScript(self)
+        self._script.on_load()
         self._fade.fade_in(self._on_faded_in)
 
     def resume(self) -> None:
-        """Back from an overlay (combat changes the music): the map's track again."""
-        self.game.audio.play_music(self.tile_map.music)
+        """Back from an overlay (combat changes the music): the scene's track again."""
+        self.game.audio.play_music(self._music)
+
+    def _stand_at(self, position: list | None) -> None:
+        """Back to where a manual save was made, unless the map has changed there since."""
+        if not position:
+            return
+        player = self.player
+        spawn = player.x, player.y, player.facing
+        player.x, player.y, player.facing = position
+        if player.rect.collidelist(self.tile_map.collisions) != -1:
+            player.x, player.y, player.facing = spawn
+
+    @property
+    def can_save(self) -> bool:
+        """Not in the middle of a scripted scene, which a save could not pick up again."""
+        return not self.script_running
+
+    def set_music(self, track: str | None) -> None:
+        """Play a track until the map is left, also after dialogue and fights (None: silence)."""
+        self._music = track
+        self.game.audio.play_music(track)
 
     def _on_faded_in(self) -> None:
-        if self.tile_map.intro_toast:
+        session = self.game.session
+        visited = f"visited:{self.tile_map.name}"
+        if self.tile_map.intro_toast and not session.get_flag(visited):
             self.show_toast(self.tile_map.intro_toast)
+        session.set_flag(visited)
         self._script.on_start()
 
     # ── Helpers for map scripts and interactables ────────────────────────────
+
+    def change_map(self, map_name: str, spawn: str | None = None) -> None:
+        """Fade out and arrive on another map, at one of its named spawns."""
+        self.fade_out(lambda: self.enter({"map": map_name, "spawn": spawn}))
+
+    def run_script(self, script: str | list, on_done: Callable[[], None] | None = None) -> None:
+        """Play a story script: its name in this map's script file, or a list of commands."""
+        self.player.stop()
+        self._script.run(script, on_done)
+
+    @property
+    def script_running(self) -> bool:
+        """Whether the story is in charge: the player can't move or interact."""
+        return self._script.running
+
+    def mark_taken(self, thing: ItemPickup | Prop) -> None:
+        """Remember that a pickup, fig tree or chest is used up, also after leaving the map."""
+        self.game.session.set_flag(self._taken_flag(thing))
+
+    def _taken_flag(self, thing: ItemPickup | Prop) -> str:
+        return f"taken:{self.tile_map.name}:{thing.world_id}"
+
+    def _remove_taken(self) -> None:
+        """Arriving on a map: what was taken on an earlier visit stays taken."""
+        taken = self.game.session.get_flag
+        self._pickups = [p for p in self._pickups if not taken(self._taken_flag(p))]
+        for prop in self.tile_map.props:
+            if prop.can_harvest and taken(self._taken_flag(prop)):
+                prop.pick()
 
     def get_npc(self, npc_id: str) -> NPC | None:
         for npc in self._npcs:
@@ -109,25 +182,46 @@ class Exploration(State):
         return None
 
     def show_toast(self, text: str) -> None:
-        self._toast_text = text
-        self._toast_expires = pygame.time.get_ticks() + self.TOAST_MS
+        """Show a short message at the top; a second one waits for its turn."""
+        if not self._toasts:
+            self._toast_expires = pygame.time.get_ticks() + self.TOAST_MS
+        self._toasts.append(text)
+
+    def _current_toast(self) -> str | None:
+        now = pygame.time.get_ticks()
+        if self._toasts and now >= self._toast_expires:
+            self._toasts.pop(0)
+            self._toast_expires = now + self.TOAST_MS
+        return self._toasts[0] if self._toasts else None
 
     def give_item(self, item_id: str | None) -> dict | None:
-        """Put an item in the player's inventory (weapons are equipped at once).
+        """Put an item in the player's inventory (gear goes into an empty slot at once).
 
         Returns the item's data, or None for an unknown id.
         """
         item_data = content.items().get(item_id)
         if item_data:
             self.player.inventory.add_item(item_id)
-            if item_data.get("type") == "weapon":
-                self.player.inventory.equip_weapon(item_id)
+            if self.player.inventory.equipped(item_data["type"]) is None:
+                self.player.inventory.equip(item_id)
         return item_data
+
+    def give_xp(self, amount: int) -> None:
+        """XP earned outside of a fight; says so if it brings a new level."""
+        for level_up in progression.gain_xp(self.player, amount):
+            self.show_toast(f"Level {level_up.level}!")
+            self.game.audio.play("victory")
 
     def push_dialogue(self, lines: list[tuple[str, str]],
                       on_complete: Callable[[], None] | None = None) -> None:
         """Show dialogue; ``on_complete`` is called once the last line is dismissed."""
         self._push("dialogue", {"lines": lines, "on_complete": on_complete,
+                                "looks": self._speaker_looks()})
+
+    def push_choice(self, question: tuple[str, str], options: list[str],
+                    on_choice: Callable[[int], None]) -> None:
+        """Ask the player something; ``on_choice`` gets the index of their answer."""
+        self._push("dialogue", {"lines": [question], "options": options, "on_choice": on_choice,
                                 "looks": self._speaker_looks()})
 
     def _speaker_looks(self) -> dict[str, Look]:
@@ -151,6 +245,10 @@ class Exploration(State):
         """Fade to black, then call ``callback``."""
         self._fade.fade_out(callback)
 
+    def fade_in(self, callback: Callable[[], None]) -> None:
+        """Bring the map back after a ``fade_out``, then call ``callback``."""
+        self._fade.fade_in(callback)
+
     def _push(self, state_name: str, params: dict) -> None:
         """Push an overlay state (dialogue/combat), freezing the player in place."""
         self.player.stop()
@@ -164,24 +262,46 @@ class Exploration(State):
 
         for key in controls.pressed_keys(events):
             if key in controls.CANCEL:
-                self.game.state_machine.change("main_menu")
+                self._push("pause_menu", {"scene": self})
                 return
-            if key in controls.INTERACT and self._script.allows_control():
+            if key in controls.INTERACT and not self.script_running:
                 target = self._find_target()
                 if target is not None:
                     target.interact(self)
 
     def _find_target(self) -> Interactable | None:
-        """The pickup under the player, or the fig tree / person they face."""
-        candidates: list[Interactable] = [*self._pickups, *self.tile_map.props, *self._npcs]
-        return next((thing for thing in candidates if thing.in_reach(self.player)), None)
+        """The closest pickup, person or object the player can use from here."""
+        candidates: list[Interactable] = [*self._pickups, *self._npcs, *self.tile_map.props]
+        reach = pygame.Vector2(self.player.reach_rect().center)
+        return min((thing for thing in candidates if thing.in_reach(self.player)),
+                   key=lambda thing: reach.distance_squared_to(thing.interaction_rect().center),
+                   default=None)
+
+    def _check_warps(self) -> None:
+        """Walk through doors and map edges, or be told that the way is shut."""
+        warp = next((w for w in self.tile_map.warps if w.entered_by(self.player)), None)
+        if warp is None:
+            if not any(self.player.rect.colliderect(w.zone) for w in self.tile_map.warps):
+                self._shut_warp = None
+            return
+        if self.game.session.check(warp.condition):
+            if warp.sound:
+                self.game.audio.play(warp.sound)
+            self.player.stop()
+            self._target = None
+            self.change_map(warp.to_map, warp.to_spawn)
+        elif warp is not self._shut_warp:
+            self._shut_warp = warp      # say it once, not on every frame at the door
+            if warp.locked:
+                self.push_dialogue(spoken(warp.locked))
 
     def update(self, dt: float) -> None:
         if self._fade.active:
             self._fade.update(dt)
             return
+        self.game.session.play_time += dt
 
-        if self._script.allows_control():
+        if not self.script_running:
             # NPCs block, except one already overlapping the player (no getting stuck)
             feet = self.player.rect
             blockers = [npc.rect for npc in self._npcs
@@ -189,30 +309,48 @@ class Exploration(State):
             self.player.handle_input(pygame.key.get_pressed(), dt,
                                      self.tile_map.collisions + blockers)
             self._target = self._find_target()
+            self._check_warps()
         else:
-            self.player.stop()
+            self.player.follow_path(dt)
             self._target = None
         self._prompt_timer += dt
 
         sprite_rect, feet_y = self.player.sprite_rect, self.player.depth
         for prop in self.tile_map.props:
             prop.update_fade(sprite_rect, feet_y)
-        self._camera.follow(self.player.x, self.player.y)
+        self._script.update_camera(self._camera)
         self._update_footsteps()
         view = pygame.Rect(self._camera.x, self._camera.y, s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
         self._ambience.update(dt, view)
         for pickup in self._pickups:
             pickup.update(dt)
         for npc in self._npcs:
-            npc.update(dt)
-        self._script.update(dt)
+            npc.follow_path(dt)
+        if not self._fade.active:       # not while leaving through a door
+            self._script.update(dt)
+        self._update_quests()
+
+    def _update_quests(self) -> None:
+        """Announce quest progress and hand out rewards."""
+        for event in self._quests.refresh():
+            self.show_toast(self.QUEST_TOASTS[event.kind].format(event.quest["title"]))
+            if event.kind == COMPLETED:
+                self._give_reward(event.quest.get("reward", {}))
+            self.game.audio.play("chime" if event.kind == COMPLETED else "pickup")
+
+    def _give_reward(self, reward: dict) -> None:
+        self.player.drachma += reward.get("drachma", 0)
+        self.give_xp(reward.get("xp", 0))
+        for item_id in reward.get("items", []):
+            item_data = self.give_item(item_id)
+            self.show_toast(f"Received {item_data['name']}")
 
     def _update_footsteps(self) -> None:
         """Each time a foot lands, kick up dust on bare ground."""
         frame = self.player.frame if self.player.moving else 0
         if frame != self._step_frame and frame in self.STEP_FRAMES:
             feet = self.player.rect
-            bare = self.tile_map.tile_at(feet.centerx, feet.bottom) in (TILE_PATH, TILE_EARTH)
+            bare = self.tile_map.is_bare(feet.centerx, feet.bottom)
             if bare:
                 self._ambience.dust(feet.centerx, feet.bottom - s.SCALE)
             # Steps sound firmer on bare ground than on grass
@@ -241,10 +379,11 @@ class Exploration(State):
         on_top = self.game.state_machine.current is self
         if self._target is not None and on_top:
             self._render_prompt(surface, cam_x, cam_y)
-        self._render_hud(surface, show_controls=on_top and self._script.allows_control())
+        self._render_hud(surface, show_controls=on_top and not self.script_running)
 
-        if self._toast_text and pygame.time.get_ticks() < self._toast_expires:
-            draw_text_box(surface, self._toast_text, font(30),
+        toast = self._current_toast()
+        if toast:
+            draw_text_box(surface, toast, font(30),
                           center=(s.SCREEN_WIDTH // 2, self.TOAST_Y), fill=s.COLOR_TOAST_BG)
         self._fade.render(surface)
 
@@ -264,6 +403,12 @@ class Exploration(State):
         pygame.draw.polygon(surface, s.COLOR_ACCENT_GOLD,
                             [(x, cy - r), (x + r, cy), (x, cy + r), (x - r, cy)])
         draw_shadowed_text(surface, self.tile_map.display_name, font(24), (x + 12, y))
+
+        # The goal of the first running quest, top right
+        active = self._quests.active
+        if active:
+            draw_shadowed_text(surface, self._quests.goal(active[0]), font(22),
+                               (s.SCREEN_WIDTH - x, y), s.COLOR_SAND, anchor="topright")
 
         # Controls hint, only while the player is in control (not under dialogue)
         if not show_controls:

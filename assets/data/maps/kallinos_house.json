@@ -44,8 +44,8 @@
   "npcs": [
     {
       "id": "mother", "name": "Mother", "x": 6, "y": 3,
-      "color": [150, 88, 104], "trim": [226, 196, 128], "hair": [74, 48, 34], "skin": [226, 184, 146],
-      "hair_style": "curly", "face": "plain",
+      "color": [158, 66, 60], "trim": [214, 160, 72], "hair": [78, 48, 34], "skin": [220, 172, 128],
+      "hair_style": "bun", "face": "warm", "outfit": "peplos", "headband": [222, 176, 92],
       "dialogue": [
         {"condition": {"flag": "theron_told"}, "lines": ["You have your thinking face on. What did the Elder want?", ["Kallinos", "I'm not sure he told me."]]},
         {"lines": ["Go on, don't keep Elder Theron waiting. He is at the temple."]}

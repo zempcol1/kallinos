@@ -1,30 +1,31 @@
 """Humanoid character sprites: 16×24 logical, 8 directions × 4 walk frames.
 
-Every person is a shared body grid plus a hair-style overlay, colored by a
-``Look``; a new NPC is just a new ``Look``. The five drawn views are down,
-down_right, right, up_right and up; the left-facing views are mirrored.
-Outfit details (the exomis' bare shoulder, a headband, a charm) are small
-per-view rules applied on top. Grid legend:
+Every person is a head, a garment, legs and a hair-style overlay, colored by a ``Look``; a
+new NPC is just a new ``Look``. The five drawn views are down, down_right, right, up_right
+and up; the left-facing views are mirrored. The grids only name the material and whether a
+pixel is a little lighter or darker than its surroundings; the light on the whole figure
+picks the tone from the material's ramp (``_paint``). Grid legend:
 
-    o outline   h hair   H hair highlight   D hair shadow
+    o outline   h hair   H lighter hair   D darker hair
     s skin      S skin shadow   e eye   m mouth   f freckle   B beard
-    t tunic     T tunic shadow  U tunic light   r tunic trim
-    b belt      l sandal / bare foot            . transparent (overlay: keep)
+    t cloth     T cloth shadow  U cloth light   r woven hem   q bronze fibula
+    n linen worn underneath     N its shadow    b belt
+    l sandal / bare foot        w, W headband   v, V laurel   . transparent (overlay: keep)
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import pygame
 
 import settings as s
-from systems.sprites.pixel_art import Color, cached, from_grid, scale, shade
+from systems.sprites.looks import Look
+from systems.sprites.palette import BRONZE, FOLIAGE, INK, LINEN, Ramp, hair_ramp, ramp, skin_ramp
+from systems.sprites.pixel_art import Color, cached, lerp, scale
 
 DIRECTIONS = ("down", "down_right", "right", "up_right", "up",
               "up_left", "left", "down_left")
 WALK_FRAMES = 4  # stand, step A, stand, step B
-HAIR_STYLES = ("short", "tousled", "curly", "elder")
+HAIR_STYLES = ("short", "tousled", "curly", "elder", "bun")
 
 # Mirrored views: drawn as their right-facing twin, flipped
 _MIRRORED = {"left": "right", "down_left": "down_right", "up_left": "up_right"}
@@ -38,12 +39,12 @@ _HEAD_DOWN = [
     "...oossssssoo...",
     "..osssssssssso..",
     "..osssssssssso..",
-    "..oshhsssshhso..",
+    "..osssssssssso..",
+    ".oSssssssssssSo.",
     ".oSssessssessSo.",
-    ".oSssessssessSo.",
-    "..osfssssssfso..",
-    "..oSBBsmmsBBSo..",
-    "...oSBBBBBBSo...",
+    "..ossessssesSo..",
+    "..osBfssSsfBSo..",
+    "...oSBBmmBBSo...",
     "....ooSSSSoo....",
 ]
 
@@ -54,12 +55,12 @@ _HEAD_DOWN_RIGHT = [
     "...oossssssoo...",
     "..osssssssssso..",
     "..osssssssssso..",
-    "..ossshhssshho..",
+    "..osssssssssso..",
+    ".oSssssssssssso.",
     ".oSssssesssesso.",
-    ".oSssssesssesso.",
-    "..osssfsssssSo..",
-    "..oSsBBBsmmBso..",
-    "....oSBBBBBSo...",
+    "..ossssesssesSo.",
+    "..osBBfssSsfSo..",
+    "...oSBBBBmmSo...",
     ".....ooSSSSo....",
 ]
 
@@ -70,12 +71,12 @@ _HEAD_RIGHT = [
     "....oossssssoo..",
     "...osssssssssso.",
     "...osssssssssso.",
-    "...osssssshhsso.",
+    "...osssssssssso.",
+    "...ossSSsssssso.",
     "...ossSSsssesso.",
-    "...ossSSsssessso",
-    "...oSsssssfssso.",
-    "....oSssssBBmo..",
-    ".....oSsBBBBo...",
+    "...oSsssssseSsso",
+    "....oSsssBBfsSo.",
+    ".....oSsBBBmo...",
     "......oSSSo.....",
 ]
 
@@ -95,80 +96,160 @@ _HEAD_BACK = [
     "....ooSSSSoo....",
 ]
 
-# ── Torsos (rows 13-20) ──────────────────────────────────────────────────────
+# ── Garments (rows 13-20) ────────────────────────────────────────────────────
 
-_TORSO_FRONT = [
-    "...oottssttoo...",
-    "..otTUttttUTto..",
-    "..otTttttttTto..",
-    "..osTttttttTso..",
-    "..osbbbbbbbbso..",
-    "..oSTttttttTSo..",
-    "...oTttttttTo...",
-    "...orrrrrrrro...",
-]
+# Knee-length and pinned at the shoulders, the arms bare: chiton and exomis
+_CHITON = {
+    "front": [
+        "...ooqtSStqoo...",
+        "..osUttSSttTSo..",
+        "..osUtTttUtTSo..",
+        "..osUtTttUtTSo..",
+        "..osbbbbbbbbSo..",
+        "..osUtTttUtTSo..",
+        "...oUtTttUtTo...",
+        "...orrrrrrrro...",
+    ],
+    "back": [
+        "...ooqttttqoo...",
+        "..osUttttttTSo..",
+        "..osUtTttUtTSo..",
+        "..osUtTttUtTSo..",
+        "..osbbbbbbbbSo..",
+        "..osUtTttUtTSo..",
+        "...oUtTttUtTo...",
+        "...orrrrrrrro...",
+    ],
+    "right": [
+        ".....oUqqtTo....",
+        ".....oUssTTo....",
+        ".....oUssTTo....",
+        ".....oUssTTo....",
+        ".....obssbbo....",
+        ".....oUsSTTo....",
+        ".....oUTtUtTo...",
+        ".....orrrrrro...",
+    ],
+}
+# The peplos: long, with an overfold that ends in a woven hem below the belt
+_PEPLOS = {
+    "front": [
+        "...ooqtSStqoo...",
+        "..osUttSSttTSo..",
+        "..osUttttttTSo..",
+        "...oUtTttTtTo...",
+        "..osbbbbbbbbSo..",
+        "..osrrrrrrrrSo..",
+        "...oUtTttTtTo...",
+        "...oUtTttTtTo...",
+        "..oUttTttTttTo..",
+        "..orrrrrrrrrro..",
+    ],
+    "back": [
+        "...ooqttttqoo...",
+        "..osUttttttTSo..",
+        "..osUttttttTSo..",
+        "...oUtTttTtTo...",
+        "..osbbbbbbbbSo..",
+        "..osrrrrrrrrSo..",
+        "...oUtTttTtTo...",
+        "...oUtTttTtTo...",
+        "..oUttTttTttTo..",
+        "..orrrrrrrrrro..",
+    ],
+    "right": [
+        ".....oUqqtTo....",
+        ".....oUssTTo....",
+        ".....oUssTTo....",
+        ".....oUssTTo....",
+        ".....obssbbo....",
+        ".....orsSrro....",
+        ".....oUTtUTo....",
+        ".....oUTttUTo...",
+        "....oUtTttUTo...",
+        "....orrrrrrro...",
+    ],
+}
+# The himation: a heavy mantle over the left shoulder, a linen chiton underneath
+_HIMATION = {
+    "front": [
+        "...ooqnnnrtoo...",
+        "..osnNnnrtUtTo..",
+        "..osnNnrttUtTo..",
+        "..osnnrtUttTTo..",
+        "..osnrtUttTtTo..",
+        "..oSrtUttTttTo..",
+        "...oUttUttTtTo..",
+        "...oUtTttUttTo..",
+        "...orrrrrrrrro..",
+        "...oNnNnNnNnNo..",
+    ],
+    "back": [
+        "...ootrnnnqoo...",
+        "..oUttrnnNnSo...",
+        "..oUtttrnNnSo...",
+        "..oUtUttrnnSo...",
+        "..oUttUttrnSo...",
+        "..oUtTtUttrSo...",
+        "..oUttTttUtTo...",
+        "..oUttTttUtTo...",
+        "..orrrrrrrrro...",
+        "..oNnNnNnNnNo...",
+    ],
+    "right": [
+        ".....oUttrno....",
+        ".....oUtUtro....",
+        ".....oUttUto....",
+        ".....oUtUtTo....",
+        ".....oUttUto....",
+        ".....oUtTtUo....",
+        ".....oUtTttTo...",
+        "....oUttTttTo...",
+        "....orrrrrrro...",
+        "....oNnNnNnNo...",
+    ],
+}
+GARMENTS = {"chiton": _CHITON, "exomis": _CHITON, "peplos": _PEPLOS, "himation": _HIMATION}
 
-_TORSO_BACK = [
-    "...oottttttoo...",
-    "..otTUttttUTto..",
-    "..otTttttttTto..",
-    "..osTttttttTso..",
-    "..osbbbbbbbbso..",
-    "..oSTttttttTSo..",
-    "...oTttttttTo...",
-    "...orrrrrrrro...",
+# Arm swing by walk frame, for bare arms: (x, y, char) from the sprite's top left
+_FRONT_SWING = [
+    (),
+    ((12, 18, "o"), (13, 18, "."), (3, 19, "S"), (2, 19, "o")),
+    (),
+    ((3, 18, "o"), (2, 18, "."), (12, 19, "S"), (13, 19, "o")),
 ]
-
-_TORSO_RIGHT = [
-    ".....otUUtto....",
-    ".....oTUttto....",
-    ".....oTttTto....",
-    ".....oTssTto....",
-    ".....obssbbo....",
-    ".....oTsSTto....",
-    ".....oTooTtto...",
-    ".....orrrrrro...",
-]
-
-# Arm swing, by walk frame: replacement rows (indexed from the sprite top)
-_FRONT_ARMS = [
-    {},
-    {15: "..osTttttttTto..", 16: "..osTttttttTto..", 17: "..oSbbbbbbbbso..",
-     18: "...oTttttttTso..", 19: "...oTttttttTSo.."},
-    {},
-    {15: "..otTttttttTso..", 16: "..otTttttttTso..", 17: "..osbbbbbbbbSo..",
-     18: "..osTttttttTo...", 19: "..oSTttttttTo..."},
-]
-_SIDE_ARMS = [
-    {},
-    {14: ".....oUTttto....", 15: "....oUTtttto....", 16: "....osTtttto....",
-     17: "....oSbbbbbo....", 18: ".....oTtttto....", 19: ".....oTttttto..."},
-    {},
-    {14: ".....otTUUto....", 15: ".....otttUUo....", 16: ".....otttTsso...",
-     17: ".....obbbbSso...", 18: ".....otttttoo...", 19: ".....oTttttto..."},
+_SIDE_SWING = [
+    (),
+    ((7, 15, "t"), (8, 15, "s"), (9, 15, "s"), (7, 16, "t"), (8, 16, "T"), (9, 16, "s"),
+     (10, 16, "s"), (7, 17, "b"), (8, 17, "b"), (9, 17, "s"), (10, 17, "s"), (7, 18, "t"),
+     (8, 18, "T"), (10, 18, "S")),
+    (),
+    ((7, 15, "s"), (8, 15, "T"), (6, 16, "s"), (7, 16, "s"), (8, 16, "T"), (5, 17, "s"),
+     (6, 17, "s"), (7, 17, "b"), (8, 17, "b"), (4, 17, "o"), (5, 18, "S"), (4, 18, "o"),
+     (7, 18, "t"), (8, 18, "T"), (5, 19, "o")),
 ]
 
 # ── Legs (rows 21-23): stand, step A, step B ─────────────────────────────────
 
 _FRONT_LEGS = [
-    ["....ossoosso....",
+    ["....ossoosSo....",
      "....olloollo....",
      "....oooooooo...."],
     ["....ossoollo....",
      "....olloooo.....",
      "....oooo........"],
-    ["....olloosso....",
+    ["....olloosSo....",
      ".....oooollo....",
      "........oooo...."],
 ]
 _DIAGONAL_LEGS = [
-    [".....ossoosso...",
+    [".....ossoosSo...",
      ".....ollooollo..",
      ".....ooooooooo.."],
     [".....ossoolllo..",
      "....olloooooo...",
      "....oooo........"],
-    ["....olllosso....",
+    ["....olllosSo....",
      "....oooooollo...",
      "........ooooo..."],
 ]
@@ -183,69 +264,74 @@ _SIDE_LEGS = [
      "....ollo..ollo..",
      "....oooo..oooo.."],
 ]
+# Under a long garment only the feet show (row 23)
+_FRONT_FEET = ["....olloollo....", "....ollooooo....", "....ooooollo...."]
+_SIDE_FEET = ["......ollllo....", "....olloolllo...", "....olllollo...."]
 
 # Frame index -> leg pose index (stand, step A, stand, step B)
 _WALK_POSES = (0, 1, 0, 2)
+_GARMENT_ROW, _LEGS_ROW = 13, 21
 
 # ── Hair overlays (rows 0-12) ────────────────────────────────────────────────
 
 _HAIR: dict[str, dict[str, list[str]]] = {
-    # Kallinos: a messy mop with a cowlick, strands falling over the forehead
+    # Kallinos: a mop that has not met a comb, spikes on all sides
     "tousled": {
         "down": [
-            "..........o.....",
-            "....o.oo..oHo...",
-            "...ohohhoohHho..",
-            "..ohhHhhhhhHhho.",
-            ".ohhhHhhhhhhHhho",
-            ".ohhhhhhhhhhhhDo",
-            ".oDh....h...hDo.",
+            ".....oo..oo.....",
+            "..oooHhoohHooo..",
+            "ohhHhhHhhhHhhho.",
+            ".ohhHhhhhhhHhhDo",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhDhhhhDhhhDo.",
+            ".oDh.Dh...h.hDo.",
             ".oD..........Do.",
         ],
         "down_right": [
-            "...........o....",
-            ".....o.oo..oHo..",
-            "...oohohhoohHho.",
-            "..ohhHhhhhhhHhho",
-            ".ohhhhHhhhhhhhHo",
-            ".ohhhhhhhhhhhhDo",
-            ".oDhhh....h...o.",
-            ".oDD...........o",
+            "......oo..oo....",
+            "..ooooHhoohHoo..",
+            "ohhHhhHhhhhHhho.",
+            ".ohhHhhhhhhhHhDo",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhhDhhhhDhhDo.",
+            ".oDhhh.Dh..h.Do.",
+            ".oDDh.........o.",
+            "..oD............",
         ],
         "right": [
-            ".........o......",
-            ".....o.oohoo....",
-            "....oohhhHhhoo..",
-            "...ohhhhHHhhhho.",
-            "..ohhhhhhhhhhhDo",
-            "..ohhhhhhhhhhoo.",
-            "..ohhhhhhDho....",
-            "..oDhhhoo.o.....",
+            ".....oo..oo.....",
+            "...ooHhoohHoo...",
+            "..ohHhhHhhhHhoo.",
+            "oohhhHhhhhhhhhDo",
+            ".ohhhhhhhhhhhDo.",
+            "..ohhhhhhhhDhho.",
+            "..ohhhhhhDh.oo..",
+            "..oDhhhDo.......",
             "..oDhDo.........",
             "...oDo..........",
         ],
         "up_right": [
-            "...........o....",
-            ".....o.oo..oHo..",
-            "...oohohhoohHho.",
-            "..ohhHhhhhhhHhho",
-            ".ohhhhHhhhhhhhho",
-            ".ohhhhhhhhhhhhDo",
-            ".ohhhhhhhhhhhhDo",
-            ".ohhhhhhhhhhDo..",
-            "..ohhhhhhhhDo...",
-            "..oDhDhhDhDo....",
-            "...oDoDDoDo.....",
+            "......oo..oo....",
+            "..ooooHhoohHoo..",
+            "ohhHhhHhhhhHhho.",
+            ".ohhHhhhhhhhHhDo",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhhDhhhhDhhDo.",
+            "..ohhhhhhhhhDo..",
+            "..oDhhhDhhhhDo..",
+            "..oDhDhhDhDDo...",
+            "...oDoDDoDDo....",
         ],
         "up": [
-            "..........o.....",
-            "....o.oo..oHo...",
-            "...ohohhoohHho..",
-            "..ohhHhhhhhHhho.",
-            ".ohhhHhhhhhhHhho",
-            ".ohhhhhhhhhhhhDo",
-            ".ohhhhhhhhhhhhDo",
-            "..oDhhhhhhhhDo..",
+            ".....oo..oo.....",
+            "..oooHhoohHooo..",
+            "ohhHhhHhhhHhhho.",
+            ".ohhHhhhhhhHhhDo",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhhhhhhhhhhDo.",
+            ".ohhhDhhhhDhhDo.",
+            "..ohhhDhhhDhDo..",
             "..oDhhhhhhhhDo..",
             "..oDhDhhDhhDDo..",
             "...oDoDDoDDoo...",
@@ -257,21 +343,21 @@ _HAIR: dict[str, dict[str, list[str]]] = {
             "................",
             "................",
             ".....oooooo.....",
-            "...oohHhhHhoo...",
-            "..ohhHhhHhhhHho.",
-            "..ohHhhHhhDo....",
-            "..oDhhho........",
-            ".oD..........Do.",
+            "...oohhHHhhoo...",
+            "..ohhHHhhhhhho..",
+            "..ohHhhhhhhDDo..",
+            "..ohhhhhDD..Do..",
+            ".oDhhD.......Do.",
         ],
         "down_right": [
             "................",
             "................",
             ".....oooooo.....",
-            "...oohHhhhHoo...",
-            "..ohhHhhhHhhHho.",
-            "..ohhhHhhhhhDo..",
-            "..oDhhhhho......",
-            ".oDD............",
+            "...oohhHHhhoo...",
+            "..ohhhHHhhhhho..",
+            "..ohhHhhhhhhDo..",
+            "..ohhhhhhDD..o..",
+            ".oDDhhD.........",
         ],
         "right": [
             "................",
@@ -317,47 +403,47 @@ _HAIR: dict[str, dict[str, list[str]]] = {
         "down": [
             "....oo.oo.oo....",
             "...ohHohHohHo...",
-            "..ohDhhDhhDhhDo.",
-            ".ohHhDhHhDhHhDho",
-            "ohDhhHhDhhHhDhho",
-            "ohhDhhhhDhhhhDDo",
-            "ohDho.....ohDDo.",
+            "..ohhDhhhhDhhDo.",
+            ".ohHhhDhHhhDhhDo",
+            "ohhDhHhDhhDhHhDo",
+            "ohHhDhhhDhHhDhDo",
+            "ohhDo.....ohhDo.",
             "oDDo.......oDDo.",
             ".oo.........oo..",
         ],
         "down_right": [
             "....oo.oo.oo....",
             "...ohHohHohHo...",
-            "..ohDhhDhhDhhDo.",
-            ".ohHhDhHhDhHhDho",
-            "ohDhhHhDhhHhDhho",
-            "ohhDhhhhDhhhhDDo",
+            "..ohhDhhhhDhhDo.",
+            ".ohHhhDhHhhDhhDo",
+            "ohhDhHhDhhDhHhDo",
+            "ohHhDhhhDhHhDhDo",
             "ohDhDho.....ohDo",
             "oDDhDo.......oo.",
             ".oDDo...........",
         ],
         "right": [
             "....oo.oo.oo....",
-            "...ohhohhohhoo..",
-            "..ohHhhHhhhhhho.",
-            ".ohhhhhhhHhhhho.",
-            "ohHhhhhhhhhhhDo.",
-            "ohhhhhhhhhhDDo..",
-            "ohhhhhhhhDoo....",
-            "ohDhhhhDo.......",
-            "oDDhDDo.........",
+            "...ohHohHohHo...",
+            "..ohhDhhhhDhhDo.",
+            ".ohHhhDhHhhDhho.",
+            "ohhDhHhDhhDhHDo.",
+            "ohHhDhhhDhHhDo..",
+            "ohhDhHhDhDoo....",
+            "ohHhDhHhDo......",
+            "oDhDDhDo........",
             ".oDDDo..........",
             "..ooo...........",
         ],
         "up_right": [
             "....oo.oo.oo....",
             "...ohHohHohHo...",
-            "..ohDhhDhhDhhDo.",
-            ".ohHhDhHhDhHhDho",
-            "ohDhhHhDhhHhDhho",
-            "ohhDhhhhDhhhhDDo",
-            "ohHhhDhHhhDhhHDo",
-            "ohhDhhHhhDhhDo..",
+            "..ohhDhhhhDhhDo.",
+            ".ohHhhDhHhhDhhDo",
+            "ohhDhHhDhhDhHhDo",
+            "ohHhDhhhDhHhDhDo",
+            "ohhDhhDhHhDhhDDo",
+            "ohHhDhhhDhHhDo..",
             "oDhhDhhDhhDDo...",
             ".oDDhDDhDDDo....",
             "..oDDooDDoo.....",
@@ -365,15 +451,82 @@ _HAIR: dict[str, dict[str, list[str]]] = {
         "up": [
             "....oo.oo.oo....",
             "...ohHohHohHo...",
-            "..ohDhhDhhDhhDo.",
-            ".ohHhDhHhDhHhDho",
-            "ohDhhHhDhhHhDhho",
-            "ohhDhhhhDhhhhDDo",
-            "ohHhhDhHhhDhhHDo",
-            "ohhDhhHhhDhhHhDo",
+            "..ohhDhhhhDhhDo.",
+            ".ohHhhDhHhhDhhDo",
+            "ohhDhHhDhhDhHhDo",
+            "ohHhDhhhDhHhDhDo",
+            "ohhDhhDhHhDhhDDo",
+            "ohHhDhhhDhHhDhDo",
             "oDhhDhhDhhDhhDDo",
             ".oDDhDDhDDhDDDo.",
             "..oDDooDDooDDo..",
+        ],
+    },
+    # Mother: parted in the middle and swept up into a bun
+    "bun": {
+        "down": [
+            "......oooo......",
+            ".....ohHhDo.....",
+            "...oohDDDDhoo...",
+            "..ohhHhhhhHhho..",
+            ".ohhHhhhhhhHhDo.",
+            ".ohhhhDssDhhhDo.",
+            ".ohhhDssssDhhDo.",
+            ".ohhs......shDo.",
+            ".oDh........DDo.",
+            "..oh........Do..",
+        ],
+        "down_right": [
+            "....oooo........",
+            "...ohHhDo.......",
+            "...ohhDDoooo....",
+            "..oohDhhhHhhoo..",
+            ".ohhHhhhhhhHhho.",
+            ".ohhhhhhDsDhhDo.",
+            ".ohhhhhDsssDhDo.",
+            ".oDhhhs.....sDo.",
+            ".oDDhs.......oo.",
+            "..oDh...........",
+            "...oo...........",
+        ],
+        "right": [
+            "................",
+            "......oooooo....",
+            ".ooo.ohhhHhhoo..",
+            "ohHhohhhHhhhhho.",
+            "ohhhDhhHhhhhhho.",
+            "ohhhDhhhhhhhDDo.",
+            "oDhhDhhhhhDDs...",
+            ".oDDDhhhDDs.....",
+            "..oooDhDs.......",
+            "....oDDo........",
+            ".....oo.........",
+        ],
+        "up_right": [
+            "................",
+            "....ooooooo.....",
+            "...ohHhhhhhoo...",
+            "..ohhoooohhhho..",
+            ".ohhohHhhohhhho.",
+            ".ohhohhhhohhhDo.",
+            ".ohhohhhDohhhDo.",
+            ".oDhhoooohhhDo..",
+            "..oDhhhhhhhDo...",
+            "...oDDhhhDDo....",
+            "....ooDDDoo.....",
+        ],
+        "up": [
+            "................",
+            ".....oooooo.....",
+            "...oohHhhhhoo...",
+            "..ohhhoooohhho..",
+            ".ohhhohHhhohhho.",
+            ".ohhhohhhhohhDo.",
+            ".ohhhohhhDohhDo.",
+            ".oDhhhoooohhDDo.",
+            "..oDhhhhhhhhDo..",
+            "...oDDhhhhDDo...",
+            "....ooDDDDoo....",
         ],
     },
     # Elder: bald crown with a shine, white hair around the sides and back
@@ -382,35 +535,37 @@ _HAIR: dict[str, dict[str, list[str]]] = {
             "................",
             "................",
             "................",
-            "......HH........",
+            "................",
             "................",
             "................",
             ".oh..........ho.",
+            ".ohhHHH..HHHhho.",
             ".ohh........hho.",
-            ".ohh........hho.",
+            "..oh........ho..",
             "..oh........ho..",
         ],
         "down_right": [
             "................",
             "................",
             "................",
-            ".......HH.......",
+            "................",
             "................",
             "................",
             ".ohh............",
+            ".ohhh.HHH.HHH...",
             ".ohhh...........",
-            ".ohhh...........",
+            "..ohh...........",
             "..ohh...........",
         ],
         "right": [
             "................",
             "................",
             "................",
-            "........HH......",
-            "...oHH..........",
-            "..ohhHH.........",
+            "................",
+            "................",
+            "...oHHh.........",
             "..ohhhh.........",
-            "..ohhhh.........",
+            "..ohhhh..HHHH...",
             "..ohhhD.........",
             "...ohD..........",
             "....o...........",
@@ -419,7 +574,7 @@ _HAIR: dict[str, dict[str, list[str]]] = {
             "................",
             "................",
             "................",
-            "......HH........",
+            "................",
             "................",
             "..oh.........o..",
             ".ohhhhhhhhhhho..",
@@ -432,7 +587,7 @@ _HAIR: dict[str, dict[str, list[str]]] = {
             "................",
             "................",
             "................",
-            "......HH........",
+            "................",
             "................",
             "..oh........ho..",
             ".ohhhhhhhhhhhho.",
@@ -455,7 +610,7 @@ _EXOMIS = {
     "up_right": ((range(9, 15), range(13, 17)), [(9, 14), (10, 15), (11, 16)]),
     "up": ((range(9, 14), range(13, 17)), [(8, 14), (9, 15), (10, 16)]),
 }
-_TO_SKIN = {"t": "s", "U": "s", "T": "S"}
+_TO_SKIN = {"t": "s", "U": "s", "T": "S", "q": "s"}
 
 # Charm: a cord ("k") and an olive-wood pendant ("c")
 _CHARM = {
@@ -464,69 +619,53 @@ _CHARM = {
     "right": [(10, 13, "k"), (10, 14, "c")],
 }
 
-# Headband: the hair on this row becomes the band; knot tails hang behind
-_HEADBAND_ROW = {"down": 4, "down_right": 4, "right": 4, "up_right": 4, "up": 4}
+# Headband: the hair on its row becomes the band; knot tails hang behind
+_HEADBAND_ROW = 4
+_RIBBON_ROW = 3         # the bun is tied higher up
 _HEADBAND_KNOT = {
     "right": [(2, 5, "w"), (2, 6, "W"), (1, 7, "W")],
     "up_right": [(6, 5, "w"), (7, 6, "W"), (6, 7, "W")],
     "up": [(7, 5, "w"), (8, 6, "W"), (7, 7, "W")],
 }
+# A laurel wreath sits around a bald crown: (row, first column, last column)
+_WREATH = {"down": (5, 2, 13), "down_right": (5, 2, 13), "right": (5, 3, 14),
+           "up_right": (5, 2, 13), "up": (5, 2, 13)}
+
+# A long beard covers the collar
+_BEARD = {
+    "down": {11: "...oBBBBBBBBo...", 12: "....oBBBBBBo....", 13: ".....oBBBBo.....",
+             14: "......oBBo......"},
+    "down_right": {11: "....oBBBBBBBo...", 12: ".....oBBBBBBo...", 13: "......oBBBBo....",
+                   14: ".......oBBo....."},
+    "right": {11: "......oBBBBBo...", 12: ".......oBBBBo...", 13: "........oBBBo...",
+              14: ".........oBo...."},
+}
 
 
-@dataclass(frozen=True)
-class Look:
-    """Palette and accessories for one character. Must be hashable (cached).
-
-    ``outfit`` is ``"chiton"`` (default) or ``"exomis"`` (one bare shoulder).
-    """
-
-    tunic: Color
-    hair: Color = (70, 48, 30)
-    skin: Color = (226, 186, 146)
-    belt: Color = (139, 94, 52)
-    sandal: Color = (110, 74, 44)
-    trim: Color | None = None          # tunic hem; defaults to a darker tunic
-    hair_style: str = "short"
-    bearded: bool = False
-    outfit: str = "chiton"
-    headband: Color | None = None
-    charm: bool = False
-    barefoot: bool = False
-    freckles: bool = False
-    face: str = "plain"                # portrait expression set
-
-    def palette(self) -> dict[str, Color]:
-        hair_light = shade(self.hair, 0.3)
-        skin_shadow = shade(self.skin, -0.18)
-        band = self.headband or self.hair
-        return {
-            "o": (40, 28, 24),
-            "h": self.hair,
-            "H": hair_light,
-            "D": shade(self.hair, -0.3),
-            "s": self.skin,
-            "S": skin_shadow,
-            "e": (34, 24, 20),
-            "m": shade(self.skin, -0.32),
-            "f": shade(self.skin, -0.14) if self.freckles else self.skin,
-            "B": hair_light if self.bearded else self.skin,
-            "t": self.tunic,
-            "T": shade(self.tunic, -0.2),
-            "U": shade(self.tunic, 0.2),
-            "r": self.trim or shade(self.tunic, -0.35),
-            "b": self.belt,
-            "l": self.skin if self.barefoot else self.sandal,
-            "w": band,
-            "W": shade(band, -0.25),
-            "k": (70, 48, 32),
-            "c": (176, 136, 82),
-        }
+def _materials(look: Look) -> dict[str, tuple[Ramp, int]]:
+    """Grid character -> (material, tones lighter or darker than the light says)."""
+    skin, hair, cloth = skin_ramp(look.skin), hair_ramp(look.hair), ramp(look.tunic)
+    hem = ramp(look.trim) if look.trim else ramp(cloth.dark)
+    band = ramp(look.headband or look.hair)
+    belt = ramp(look.belt)
+    foot = skin if look.barefoot else ramp(look.sandal)
+    return {
+        "h": (hair, 0), "H": (hair, 1), "D": (hair, -1),
+        "s": (skin, 0), "S": (skin, -1), "l": (foot, 0),
+        "t": (cloth, 0), "U": (cloth, 1), "T": (cloth, -1),
+        "r": (hem, 0), "n": (LINEN, 1), "N": (LINEN, 0), "b": (belt, 0), "q": (BRONZE, 2),
+        "w": (band, 0), "W": (band, -1), "v": (FOLIAGE, 1), "V": (FOLIAGE, -1),
+        "B": (hair, 0) if look.bearded else (skin, 0),
+        "f": (skin, 0),
+    }
 
 
-PLAYER_LOOK = Look(tunic=(196, 188, 164), hair=(92, 58, 32), skin=(214, 166, 120),
-                   belt=(150, 118, 76),
-                   hair_style="tousled", outfit="exomis", headband=(192, 92, 60),
-                   charm=True, barefoot=True, freckles=True, face="cheeky")
+def _inks(look: Look) -> dict[str, Color]:
+    """Grid character -> color, for the few things the light does not touch."""
+    skin = skin_ramp(look.skin)
+    return {"o": INK, "e": (40, 26, 26), "m": lerp(skin.deep, skin.dark, 0.75),
+            "k": (74, 48, 38), "c": BRONZE.light,
+            **({"f": lerp(skin.mid, skin.dark, 0.6)} if look.freckles else {})}
 
 
 def _overlay(base: list[str], top: list[str]) -> list[str]:
@@ -534,13 +673,6 @@ def _overlay(base: list[str], top: list[str]) -> list[str]:
     rows = list(base)
     for y, row in enumerate(top):
         rows[y] = "".join(b if t == "." else t for b, t in zip(rows[y], row))
-    return rows
-
-
-def _patch(rows: list[str], replacements: dict[int, str]) -> list[str]:
-    rows = list(rows)
-    for y, row in replacements.items():
-        rows[y] = row
     return rows
 
 
@@ -554,9 +686,9 @@ def _set(rows: list[str], x: int, y: int, ch: str) -> None:
 
 
 def _dress(rows: list[str], look: Look, view: str) -> list[str]:
-    """Apply outfit rules: bare shoulder, headband, charm."""
+    """Apply outfit rules: bare shoulder, headband, wreath, charm, beard."""
     rows = list(rows)
-    if look.outfit == "exomis" and view in _EXOMIS:
+    if look.outfit == "exomis":
         (cols, ys), edge = _EXOMIS[view]
         for y in ys:
             for x in cols:
@@ -566,40 +698,78 @@ def _dress(rows: list[str], look: Look, view: str) -> list[str]:
         for x, y in edge:
             if rows[y][x] in "tU":
                 _set(rows, x, y, "T")
-    if look.headband and view in _HEADBAND_ROW:
-        y = _HEADBAND_ROW[view]
+    if look.headband:
+        y = _RIBBON_ROW if look.hair_style == "bun" else _HEADBAND_ROW
         right_side = len(rows[y]) * 2 // 3
         for x, ch in enumerate(rows[y]):
             if ch in "hHD":
                 _set(rows, x, y, "W" if x >= right_side else "w")
-        for x, ky, ch in _HEADBAND_KNOT.get(view, ()):
+        for x, ky, ch in _HEADBAND_KNOT.get(view, ()) if look.hair_style != "bun" else ():
             _set(rows, x, ky, ch)
+    if look.wreath:
+        y, first, last = _WREATH[view]
+        for x in range(first, last + 1):
+            _set(rows, x, y, "v" if x % 2 else "V")
+            if x % 4 == 1:
+                _set(rows, x, y - 1, "v")
     if look.charm:
         for x, y, ch in _CHARM.get(view, ()):
             _set(rows, x, y, ch)
+    if look.bearded:
+        beard = _BEARD.get(view, {})
+        rows = [_overlay([row], [beard[y]])[0] if y in beard else row
+                for y, row in enumerate(rows)]
     return rows
 
 
 def _grid(look: Look, view: str, frame: int) -> list[str]:
-    pose = _WALK_POSES[frame % WALK_FRAMES]
-    arms = frame % WALK_FRAMES
-    hair = _HAIR.get(look.hair_style, _HAIR["short"])[view]
-    if view == "right":
-        top = _patch(_HEAD_RIGHT + _TORSO_RIGHT, _SIDE_ARMS[arms])
-        legs = _SIDE_LEGS[pose]
+    """The rows of one view and walk frame, dressed."""
+    frame %= WALK_FRAMES
+    pose = _WALK_POSES[frame]
+    side, back = view == "right", view.startswith("up")
+    garment = GARMENTS[look.outfit]["right" if side else "back" if back else "front"]
+    long = len(garment) > _LEGS_ROW - _GARMENT_ROW
+    if side:
+        head, legs = _HEAD_RIGHT, [_SIDE_FEET[pose]] if long else _SIDE_LEGS[pose]
     else:
-        back = view.startswith("up")
-        head = _HEAD_BACK if back else (_HEAD_DOWN_RIGHT if view == "down_right" else _HEAD_DOWN)
-        torso = _patch(_HEAD_DOWN + (_TORSO_BACK if back else _TORSO_FRONT),
-                       _FRONT_ARMS[arms])[13:]
-        if view in ("down_right", "up_right"):
-            torso = _shift(torso, 1)
-            legs = _DIAGONAL_LEGS[pose]
-        else:
-            legs = _FRONT_LEGS[pose]
-        top = head + torso
-    rows = _overlay(top + legs, hair)
-    return _dress(rows, look, view)
+        head = _HEAD_BACK if back else _HEAD_DOWN_RIGHT if view == "down_right" else _HEAD_DOWN
+        legs = [_FRONT_FEET[pose]] if long else _FRONT_LEGS[pose]
+    body = garment + legs
+    if view in ("down_right", "up_right"):
+        body = _shift(garment, 1) + (_shift(legs, 1) if long else _DIAGONAL_LEGS[pose])
+    rows = head + body
+    if look.outfit != "himation":       # the mantle keeps the arms still
+        dx = 1 if view in ("down_right", "up_right") else 0
+        for x, y, ch in (_SIDE_SWING if side else _FRONT_SWING)[frame]:
+            _set(rows, x + dx, y, ch)
+    hair = _HAIR.get(look.hair_style, _HAIR["short"])[view]
+    return _dress(_overlay(rows, hair), look, view)
+
+
+def _light(x: int, y: int) -> int:
+    """Tones up or down for a pixel of a 16×24 figure, lit from the top-left."""
+    if y < _GARMENT_ROW:                # the head is a ball
+        slope = (x - 6.5) * 0.62 + (y - 4.5) * 0.5
+        return 1 if slope < -2 else -1 if slope > 4.4 else 0
+    return 1 if x <= 4 else -1 if x >= 11 else 0
+
+
+def _paint(rows: list[str], look: Look) -> pygame.Surface:
+    """Color a grid: each material's tone follows the light on the figure."""
+    materials, inks = _materials(look), _inks(look)
+    width = len(rows[0])
+    surf = pygame.Surface((width, len(rows)), pygame.SRCALPHA)
+    for y, row in enumerate(rows):
+        if len(row) != width:
+            raise ValueError(f"Figure row {y} is {len(row)} wide, expected {width}: {row!r}")
+        for x, ch in enumerate(row):
+            if ch in inks:
+                surf.set_at((x, y), inks[ch])
+            elif ch in materials:
+                colors, offset = materials[ch]
+                tone = 2 + offset + _light(x, y)
+                surf.set_at((x, y), colors[max(0, min(len(colors) - 1, tone))])
+    return surf
 
 
 @cached
@@ -607,55 +777,10 @@ def character(look: Look, direction: str = "down", frame: int = 0,
               factor: int = s.SCALE) -> pygame.Surface:
     """A walk-cycle frame for a character facing ``direction``, scaled by ``factor``."""
     view = _MIRRORED.get(direction, direction)
-    surf = from_grid(_grid(look, view, frame), look.palette())
-    if direction in _MIRRORED:
-        surf = pygame.transform.flip(surf, True, False)
-    return scale(surf, factor)
-
-
-# ── Battle poses (side view, facing right) ──────────────────────────────────
-
-# Rows 13-20 for each pose; the near arm reaches forward to hold a weapon
-_POSES = {
-    "ready": [
-        ".....otUUtto....",
-        ".....oTUtUUUoo..",
-        ".....oTttTsssso.",
-        ".....oTtttoSSso.",
-        ".....obbbbbooo..",
-        ".....oTtttto....",
-        ".....oTttttto...",
-        ".....orrrrrro...",
-    ],
-    "strike": [
-        ".....otUUtto....",
-        ".....oTUttto....",
-        ".....oTttUUUo...",
-        ".....oTttTssso..",
-        ".....obbbbossso.",
-        ".....oTtttooSo..",
-        ".....oTttttto...",
-        ".....orrrrrro...",
-    ],
-}
-# Where the weapon's grip goes, in logical pixels of the pose sprite
-POSE_HANDS = {"ready": (13, 15), "strike": (12, 17)}
-_POSE_EXOMIS = (range(6, 14), range(13, 18))
-
-
-@cached
-def battle_pose(look: Look, pose: str = "ready", factor: int = s.COMBAT_SCALE) -> pygame.Surface:
-    """Kallinos (or anyone) in a fighting stance, side view, arm out for a weapon."""
-    hair = _HAIR.get(look.hair_style, _HAIR["short"])["right"]
-    rows = _overlay(_HEAD_RIGHT + _POSES[pose] + _SIDE_LEGS[1], hair)
-    rows = _dress(rows, look, "right")
-    if look.outfit == "exomis":
-        cols, ys = _POSE_EXOMIS
-        for y in ys:
-            for x in cols:
-                if rows[y][x] in "tU" and x > 8:
-                    _set(rows, x, y, "s")
-    return scale(from_grid(rows, look.palette()), factor)
+    rows = _grid(look, view, frame)
+    if direction in _MIRRORED:          # before painting: the light stays where it is
+        rows = [row[::-1] for row in rows]
+    return scale(_paint(rows, look), factor)
 
 
 @cached

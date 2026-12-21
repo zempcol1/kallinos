@@ -20,7 +20,6 @@ CLAY = (201, 112, 64)
 CLAY_LIGHT = (219, 138, 84)
 CLAY_WORN = (184, 97, 57)
 GLAZE = (32, 23, 24)
-GLAZE_SHEEN = (54, 40, 40)
 WHITE = (238, 224, 198)
 RED = (132, 44, 42)
 
@@ -148,7 +147,8 @@ def _owl(brush: _Brush, x: int, y: int) -> None:
 _LETTERS = {        # the uneven capitals painters wrote next to their figures
     "Α": ["..b..", ".b.b.", ".bbb.", "b...b", "b...b"], "Ι": ["b", "b", "b", "b", "b"],
     "Κ": ["b.b", "b.b", "bb.", "b.b", "b.b"], "Λ": ["..b..", ".b.b.", ".b.b.", "b...b", "b...b"],
-    "Μ": ["b...b", "bb.bb", "b.b.b", "b...b", "b...b"], "Ν": ["b..b", "bb.b", "b.bb", "b..b", "b..b"],
+    "Μ": ["b...b", "bb.bb", "b.b.b", "b...b", "b...b"],
+    "Ν": ["b..b", "bb.b", "b.bb", "b..b", "b..b"],
     "Ο": [".b.", "b.b", "b.b", "b.b", ".b."], "Σ": ["bbbb", ".b..", "..b.", ".b..", "bbbb"],
     "Υ": ["b.b", "b.b", ".b.", ".b.", ".b."],
 }
@@ -290,8 +290,8 @@ def _ship(brush: _Brush) -> None:
     for row, (y, step) in enumerate(((73, 12), (78, 12))):
         for i in range(-1, SCENE_WIDTH // step + 2):
             wx = i * step + row * 6
-            brush.shape([(wx - 6, y + 4), (wx - 3, y), (wx + 1, y - 2), (wx + 4, y), (wx + 2, y + 1),
-                         (wx + 6, y + 4)], GLAZE if row else RED)
+            brush.shape([(wx - 6, y + 4), (wx - 3, y), (wx + 1, y - 2), (wx + 4, y),
+                         (wx + 2, y + 1), (wx + 6, y + 4)], GLAZE if row else RED)
     _dolphin(brush, 36, 58, 17)
     _dolphin(brush, 236, 66, 15, flip=True)
     _dolphin(brush, 246, 26, 12)
@@ -321,8 +321,8 @@ def _temple(brush: _Brush, x: int, base: int) -> None:
         cx = x - 29 + i * 11.6
         brush.shape([(cx - 2, base - 28), (cx + 2, base - 28), (cx + 2.5, base - 6),
                      (cx - 2.5, base - 6)], WHITE, rounded=False)
-    brush.shape([(x - 34, base - 34), (x + 34, base - 34), (x + 34, base - 28), (x - 34, base - 28)],
-                rounded=False)
+    brush.shape([(x - 34, base - 34), (x + 34, base - 34), (x + 34, base - 28),
+                 (x - 34, base - 28)], rounded=False)
     for i in range(12):
         brush.line([(x - 31 + i * 5.7, base - 33), (x - 31 + i * 5.7, base - 30)], WHITE)
     brush.shape([(x - 37, base - 34), (x, base - 47), (x + 37, base - 34)], rounded=False)
@@ -384,7 +384,8 @@ def _boy(brush: _Brush) -> None:
     # Athena's tree, old and hollow, with her owl above
     tx = 200
     brush.shape([(tx - 17, 81), (tx - 9, 71), (tx - 9, 56), (tx - 17, 43), (tx - 10, 41),
-                 (tx, 49), (tx + 10, 39), (tx + 16, 42), (tx + 9, 56), (tx + 10, 69), (tx + 19, 81)])
+                 (tx, 49), (tx + 10, 39), (tx + 16, 42), (tx + 9, 56), (tx + 10, 69),
+                 (tx + 19, 81)])
     brush.line([(tx - 5, 78), (tx - 4, 62), (tx - 7, 52)])
     brush.line([(tx + 6, 78), (tx + 4, 66), (tx + 7, 54), (tx + 10, 46)])
     brush.shape([(tx - 1, 60), (tx + 2, 62), (tx + 1, 70), (tx - 2, 68)], CLAY)

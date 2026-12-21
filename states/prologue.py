@@ -29,7 +29,6 @@ class Prologue(State):
     TEXT_Y = 446
     LINE_SPACING = 36
     HINT_Y = s.SCREEN_HEIGHT - 34
-    BACKGROUND = (22, 16, 18)
     INK = (240, 226, 200)
 
     GLIDE_MS = 2200             # from one picture to the next
@@ -123,7 +122,7 @@ class Prologue(State):
         return min(x, frieze().get_width() - s.SCREEN_WIDTH)
 
     def render(self, surface: pygame.Surface) -> None:
-        surface.fill(self.BACKGROUND)
+        surface.fill(s.COLOR_GLAZE)
         band = frieze()
         view = pygame.Rect(round(self._view_x()), 0, s.SCREEN_WIDTH, band.get_height())
         surface.blit(band, (0, self.BAND_Y), view)

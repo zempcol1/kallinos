@@ -18,7 +18,7 @@ from systems.inventory_system import SLOTS
 from systems.preferences import TEXT_SPEEDS, VOLUME_STEPS
 from systems.quests import QuestLog
 from systems.sprites import item as item_sprite
-from systems.sprites import portrait
+from systems.sprites import laurel, portrait
 from ui.menu import Menu
 from ui.widgets import draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font
 
@@ -99,6 +99,17 @@ class NoticePage(Page):
                                s.COLOR_TITLE_GOLD, anchor="midbottom")
 
 
+def draw_slot(surface: pygame.Surface, center: tuple[int, int], sprite: pygame.Surface | None,
+              size: int) -> None:
+    """A square niche for an item's picture, empty without a sprite."""
+    niche = pygame.Rect(0, 0, size, size)
+    niche.center = center
+    pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG if sprite else s.COLOR_GLAZE, niche)
+    pygame.draw.rect(surface, s.COLOR_RULE, niche, 2)
+    if sprite:
+        surface.blit(sprite, sprite.get_rect(center=center))
+
+
 def draw_stat_change(surface: pygame.Surface, player: Player, slot: str, item: dict | None,
                      pos: tuple[int, int]) -> None:
     """What the player's stats would become with ``item`` in ``slot`` (None: empty)."""
@@ -125,6 +136,7 @@ class ItemsPage(NoticePage):
     ROWS = 6
     ROW_HEIGHT = 36
     DETAIL_HEIGHT = 142
+    PICTURE = 58                    # the niche around the chosen item's picture
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
@@ -197,11 +209,10 @@ class ItemsPage(NoticePage):
         self.draw_notice(surface, area)
 
     def _draw_detail(self, surface: pygame.Surface, area: pygame.Rect, item: dict) -> None:
-        pygame.draw.line(surface, s.COLOR_BUTTON_HOVER, area.topleft, area.topright, 2)
-        text_x = area.x + s.SCALED_TILE + 18
-        sprite = item_sprite(item["id"])
-        if sprite:
-            surface.blit(sprite, (area.x, area.y + 14))
+        pygame.draw.line(surface, s.COLOR_RULE, area.topleft, area.topright, 2)
+        text_x = area.x + self.PICTURE + 16
+        draw_slot(surface, (area.x + self.PICTURE // 2, area.y + 14 + self.PICTURE // 2),
+                  item_sprite(item["id"]), self.PICTURE)
         y = draw_wrapped_text(surface, item["description"], font(24), (text_x, area.y + 14),
                               area.right - text_x, s.COLOR_TEXT_LIGHT)
         if item["type"] in SLOTS and not self.player.inventory.is_equipped(item["id"]):
@@ -217,6 +228,7 @@ class EquipmentPage(Page):
 
     title = "Equipment"
     NOTHING = "Nothing"
+    PICTURE = 42                    # the niche around each worn item's picture
     ROW_HEIGHT = 60
     LIST_ROW_HEIGHT = 34
     LIST_ROWS = 4
@@ -279,15 +291,15 @@ class EquipmentPage(Page):
         for i, slot in enumerate(SLOTS):
             item = inventory.equipped(slot)
             y = rows.y + i * self.ROW_HEIGHT
-            if item and (sprite := item_sprite(item["id"], 2)):
-                surface.blit(sprite, sprite.get_rect(topright=(rows.right, y - 4)))
+            draw_slot(surface, (rows.right - self.PICTURE // 2, y + 12),
+                      item_sprite(item["id"], 2) if item else None, self.PICTURE)
             draw_shadowed_text(surface, item["name"] if item else "Empty", font(24),
-                               (rows.right - 42, y + 4),
-                               s.COLOR_WHITE if item else s.COLOR_TEXT_DISABLED,
+                               (rows.right - self.PICTURE - 12, y + 4),
+                               s.COLOR_TEXT_LIGHT if item else s.COLOR_TEXT_DISABLED,
                                anchor="topright")
 
         below = pygame.Rect(area.x, rows.bottom + 4, area.w, area.bottom - rows.bottom - 4)
-        pygame.draw.line(surface, s.COLOR_BUTTON_HOVER, below.topleft, below.topright, 2)
+        pygame.draw.line(surface, s.COLOR_RULE, below.topleft, below.topright, 2)
         stats_pos = (below.x, area.bottom - 24)
         if self._choosing:
             draw_list(surface, self._choices,
@@ -320,9 +332,9 @@ class StatusPage(Page):
         pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame.inflate(4, 4), 2)
 
         x = frame.right + 24
-        draw_shadowed_text(surface, player.name, font(30), (x, frame.y), s.COLOR_WHITE)
+        draw_shadowed_text(surface, player.name, font(30), (x, frame.y), s.COLOR_TITLE_GOLD)
         draw_shadowed_text(surface, f"Level {player.level}", font(24), (area.right, frame.y + 6),
-                           s.COLOR_TITLE_GOLD, anchor="topright")
+                           s.COLOR_SAND, anchor="topright")
         for y, label, value, limit, color in (
                 (frame.y + 42, "HP", player.hp, player.max_hp, s.COLOR_HP_RED),
                 (frame.y + 72, "XP", player.xp, player.xp_to_next, s.COLOR_XP_GREEN)):
@@ -459,7 +471,7 @@ class SavePage(NoticePage):
                   active and not self._acting)
         for i, saved in enumerate(self._saves):
             y = rows.y + i * self.ROW_HEIGHT
-            text_x = rows.x + 48
+            text_x = rows.x + laurel().get_width()
             if saved.loadable:
                 level = saved.session.get("stats", {}).get("level", 1)
                 played = format_time(saved.session.get("play_time", 0))
@@ -474,7 +486,7 @@ class SavePage(NoticePage):
             draw_shadowed_text(surface, text, font(22), (text_x, y + 34),
                                s.COLOR_TEXT_LIGHT if saved.loadable else s.COLOR_TEXT_DISABLED)
         if self._acting:
-            x = area.x + 48
+            x = area.x + laurel().get_width()
             for i, action in enumerate(self._actions.options):
                 chosen = i == self._actions.selected
                 rect = draw_shadowed_text(surface, action, font(30), (x, area.bottom - 34),

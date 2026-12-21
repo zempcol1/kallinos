@@ -122,22 +122,22 @@ class TileMap:
             return self.ground[row][col]
         return None
 
-    def _ground_sprite(self, col: int, row: int) -> pygame.Surface:
-        """The tile's sprite, which can depend on its neighbours and its position."""
+    def _draw_ground(self, ground: pygame.Surface, col: int, row: int) -> None:
+        """One tile, which can depend on its neighbours and its position."""
+        spot = (col * s.SCALED_TILE, row * s.SCALED_TILE)
         tile_id = self.ground[row][col]
         kind = GROUND_TYPES.get(tile_id)
         if kind is None:
-            return missing_tile()
-
-        def is_edge(dc: int, dr: int) -> bool:
-            other = self._tile_id(col + dc, row + dr)
-            if kind.edge_ids is not None:
-                return other in kind.edge_ids
-            return other is not None and other != tile_id
-
-        surround = tuple(is_edge(dc, dr) for dc, dr in _SIDES + _CORNERS)
+            ground.blit(missing_tile(), spot)
+            return
+        neighbours = [self._tile_id(col + dc, row + dr) for dc, dr in _SIDES + _CORNERS]
+        edges = tuple(other in kind.edge_ids if kind.edge_ids is not None
+                      else other is not None and other != tile_id for other in neighbours)
         roll = (col * 73856093) ^ (row * 19349663)      # stable variety per position
-        return kind.draw(surround, roll)
+        ground.blit(kind.draw(edges, roll), spot)
+        spills = tuple(other in kind.spill_ids for other in neighbours)
+        if any(spills):
+            ground.blit(kind.spill(spills, edges, roll), spot)
 
     def _solid_ground(self) -> list[pygame.Rect]:
         """Collision rects for solid ground tiles, one per horizontal run."""
@@ -184,8 +184,7 @@ class TileMap:
         ground = self._ground_layer
         for row in range(self.height):
             for col in range(self.width):
-                ground.blit(self._ground_sprite(col, row),
-                            (col * s.SCALED_TILE, row * s.SCALED_TILE))
+                self._draw_ground(ground, col, row)
         self.collisions += self._solid_ground()
 
         # Shadows are drawn at logical size into one mask, so overlapping

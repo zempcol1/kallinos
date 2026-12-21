@@ -14,6 +14,13 @@ FADE_SPEED = 0.5       # veil alpha per ms: a full fade takes about half a secon
 _MOTE_SPREAD = 0.618   # golden-ratio step: spreads motes evenly without a pattern
 _GLINT_EVERY = 3       # with ``glints``, every third mote is white
 
+# A drifting olive leaf turns through these shapes (offsets in painted pixels)
+_LEAF_TURNS = (((0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0)),
+               ((0, 2), (1, 1), (1, 2), (2, 0), (2, 1)),
+               ((0, 0), (0, 1), (1, 1), (1, 2), (1, 3)),
+               ((0, 0), (1, 0), (1, 1), (2, 1), (2, 2)))
+_LEAF_TURN_MS = 260
+
 
 def ease_out(t: float) -> float:
     """Cubic ease-out of a 0–1 progress (clamped): fast start, soft landing."""
@@ -106,3 +113,26 @@ def draw_motes(surface: pygame.Surface, origin: tuple[float, float],
         mote.fill(s.COLOR_WHITE if glints and i % _GLINT_EVERY == 0 else s.COLOR_TITLE_GOLD)
         mote.set_alpha(int(math.sin(life * math.pi) * alpha))
         surface.blit(mote, (round(x), round(y)))
+
+
+def draw_leaves(surface: pygame.Surface, time: float, *, count: int, fall_ms: float,
+                colors: tuple[tuple, ...], pixel: int = 1) -> None:
+    """Olive leaves drifting down across the whole surface, carried to the right.
+
+    Args:
+        time: animation clock in ms.
+        count: number of leaves.
+        fall_ms: time a leaf takes from top to bottom.
+        colors: leaf tones, taken in turn.
+        pixel: size of one painted pixel on this surface.
+    """
+    width, height = surface.get_size()
+    for i in range(count):
+        life = (time / fall_ms + i * _MOTE_SPREAD) % 1.0
+        sway = math.sin(life * math.tau * 2 + i * 2) * width * 0.03
+        x = (width * ((i * _MOTE_SPREAD * 1.7) % 1.0 + life * 0.45) + sway) % width
+        y = life * height * 1.1 - height * 0.05
+        x, y = int(x / pixel) * pixel, int(y / pixel) * pixel
+        color = colors[i % len(colors)]
+        for dx, dy in _LEAF_TURNS[int(time / _LEAF_TURN_MS + i) % len(_LEAF_TURNS)]:
+            surface.fill(color, (x + dx * pixel, y + dy * pixel, pixel, pixel))

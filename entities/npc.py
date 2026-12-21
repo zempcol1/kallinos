@@ -20,8 +20,8 @@ class NPC(Character):
     """A non-player character that stands on the map and can be talked to."""
 
     STROLL = 0.8        # walks this much slower than the player
-    _LOOK_COLORS = ("hair", "skin", "trim")               # map JSON keys copied into the Look
-    _LOOK_STYLES = ("hair_style", "bearded", "face")
+    _LOOK_COLORS = ("hair", "skin", "trim", "headband")   # map JSON keys copied into the Look
+    _LOOK_STYLES = ("hair_style", "bearded", "face", "outfit", "wreath")
 
     def __init__(self, npc_id: str, name: str, tile_x: int, tile_y: int,
                  look: Look, dialogue: list | None = None, facing: str = "down") -> None:

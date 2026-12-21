@@ -15,12 +15,13 @@ What makes sprites from different modules belong together is decided here:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 import pygame
 
-from systems.sprites.pixel_art import Color, lerp
+from systems.sprites.pixel_art import Color, lerp, seeded
 
 INK = (45, 34, 28)                  # the outline around every sprite
 SHADOW = (44, 32, 66)               # what shaded colors lean towards
@@ -119,3 +120,56 @@ def ball_light(center: tuple[float, float], radius: tuple[float, float],
         nz = max(0.0, 1 - nx * nx - ny * ny) ** 0.5
         return ambient + strength * (-0.5 * nx - 0.62 * ny + 0.6 * nz - 0.25)
     return light
+
+
+def skin_ramp(skin: Color) -> Ramp:
+    """Five tones of skin: blood keeps the shadows red-brown rather than violet."""
+    return Ramp(lerp(skin, (92, 36, 40), 0.66), lerp(skin, (138, 62, 52), 0.42), tuple(skin[:3]),
+                lerp(skin, (255, 226, 178), 0.42), lerp(skin, (255, 242, 210), 0.72))
+
+
+def hair_ramp(hair: Color) -> Ramp:
+    """Five tones of hair: dark hair glows in its own color instead of fading to grey."""
+    if sum(hair[:3]) > 480:                 # white hair: the shine is white, the shade blue-grey
+        return Ramp(lerp(hair, (84, 78, 104), 0.72), lerp(hair, (120, 112, 128), 0.5),
+                    lerp(hair, (168, 160, 164), 0.25), tuple(hair[:3]),
+                    lerp(hair, (255, 255, 250), 0.7))
+    light, glow = (tuple(min(255, int(c * gain + lift)) for c in hair[:3])
+                   for gain, lift in ((1.32, 14), (1.75, 32)))
+    return Ramp(lerp(hair, (26, 14, 30), 0.62), lerp(hair, (34, 18, 34), 0.34), tuple(hair[:3]),
+                light, glow)
+
+
+def patches(seed: object, cell: float) -> Callable[[float, float], float]:
+    """Smooth random values 0–1 over a surface, in soft blotches about ``cell`` px wide.
+
+    Compared against a threshold it gives clusters: worn plaster, sun-bleached
+    roof tiles, trodden earth. The pattern repeats after 16 cells.
+    """
+    rng = seeded("patches", seed)
+    size = 16
+    grid = [[rng.random() for _ in range(size)] for _ in range(size)]
+
+    def value(x: float, y: float) -> float:
+        gx, gy = x / cell, y / cell
+        ix, iy = math.floor(gx), math.floor(gy)
+        fx, fy = gx - ix, gy - iy
+        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+        row, below = grid[iy % size], grid[(iy + 1) % size]
+        left, right = ix % size, (ix + 1) % size
+        top = row[left] + (row[right] - row[left]) * fx
+        bottom = below[left] + (below[right] - below[left]) * fx
+        return top + (bottom - top) * fy
+    return value
+
+
+def cast_shade(surf: pygame.Surface, rect: pygame.Rect | tuple[int, int, int, int],
+               strength: float = 0.3) -> None:
+    """Darken an area with the violet of the shadows, e.g. under an eave.
+
+    Transparent pixels stay transparent.
+    """
+    rect = pygame.Rect(rect).clip(surf.get_rect())
+    veil = pygame.Surface(rect.size, pygame.SRCALPHA)
+    veil.fill((*lerp((255, 255, 255), (126, 100, 128), strength), 255))
+    surf.blit(veil, rect, special_flags=pygame.BLEND_RGBA_MULT)

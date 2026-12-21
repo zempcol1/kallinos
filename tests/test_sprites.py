@@ -9,17 +9,19 @@ import settings as s
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    dirt_path, earth, enemy, grass, interact_bubble, item, laurel, portrait, title,
+    dirt_path, earth, enemy, fret_corner, grass, ground_shadow, interact_bubble, item, laurel,
+    meander, medallion, portrait, title, wreath,
 )
-from systems.sprites.characters import HAIR_STYLES
-from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES
+from systems.sprites.characters import GARMENTS, HAIR_STYLES
+from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.pixel_art import from_grid
-from systems.sprites.portraits import PORTRAIT_SCALE
+from systems.sprites.portrait_dress import OUTFITS
+from systems.sprites.portrait_hair import HAIR
+from systems.sprites.portraits import FACES, LIDS, MOUTHS, PORTRAIT_SCALE
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
-FACES = ("plain", "cheeky", "bold", "worried", "wise")
 # One sensible size per object type, as used in the maps
 OBJECT_SIZES = {"house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well": (2, 2),
                 "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
@@ -28,7 +30,9 @@ OBJECT_SIZES = {"house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well":
                 "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2), "table": (2, 1),
                 "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2), "loom": (2, 2),
                 "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2), "column": (1, 3),
-                "athena_statue": (3, 4)}
+                "athena_statue": (3, 4), "herm": (1, 2), "votive_shrine": (1, 2),
+                "bronze_tripod": (1, 2), "pithoi": (2, 2), "olive_press": (2, 2),
+                "beehives": (2, 2), "grape_arbor": (3, 3), "market_stall": (3, 3)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -40,7 +44,7 @@ def has_pixels(surface: pygame.Surface) -> bool:
 def test_object_types_draw(type_name):
     kind = OBJECT_TYPES[type_name]
     geometry = ((True, False, True, False),) if kind.tiled else OBJECT_SIZES[type_name]
-    for variant in range(3):
+    for variant in range(6):
         assert has_pixels(kind.draw(*geometry, variant))
     if kind.footprint:
         assert kind.footprint(*geometry)
@@ -65,6 +69,20 @@ def test_characters_walk_in_all_directions(hair_style):
     assert len(sizes) == 1      # every frame the same size: no jitter while walking
 
 
+@pytest.mark.parametrize("outfit", sorted(GARMENTS))
+def test_outfits_on_the_map_and_in_battle(outfit):
+    look = Look(tunic=(200, 120, 80), outfit=outfit, wreath=True)
+    sizes = {character(look, direction, frame).get_size()
+             for direction in DIRECTIONS for frame in range(WALK_FRAMES)}
+    assert len(sizes) == 1
+    assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
+
+
+def test_portraits_know_every_style_of_the_map_sprites():
+    assert set(HAIR) == set(HAIR_STYLES)
+    assert set(OUTFITS) == set(GARMENTS)
+
+
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
     assert has_pixels(battle_pose(PLAYER_LOOK, "ready"))
@@ -73,19 +91,34 @@ def test_player_look_everywhere_it_is_drawn():
     assert app_icon(s.ICON_SIZE).get_size() == (s.ICON_SIZE, s.ICON_SIZE)
 
 
-@pytest.mark.parametrize("face", FACES)
-def test_portraits(face):
-    look = Look(tunic=(80, 130, 200), face=face, hair_style="elder", bearded=True)
-    for talking in (False, True):
-        for blinking in (False, True):
-            bust = portrait(look, talking, blinking)
+@pytest.mark.parametrize("face", sorted(FACES))
+@pytest.mark.parametrize("bearded", (False, True))
+def test_portraits_talk_and_blink(face, bearded):
+    look = Look(tunic=(80, 130, 200), face=face, bearded=bearded, freckles=True)
+    frames = set()
+    for mouth in range(MOUTHS):
+        for lids in range(LIDS):
+            bust = portrait(look, mouth, lids)
             assert bust.get_size() == (PORTRAIT_SIZE * PORTRAIT_SCALE,) * 2
+            frames.add(pygame.image.tobytes(bust, "RGBA"))
+    assert len(frames) == MOUTHS * LIDS     # every step looks different
+
+
+@pytest.mark.parametrize("hair_style", sorted(HAIR))
+@pytest.mark.parametrize("outfit", sorted(OUTFITS))
+def test_portraits_wear_everything(hair_style, outfit):
+    for extras in ({}, {"headband": (180, 60, 50), "charm": True}, {"wreath": True}):
+        look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, **extras)
+        assert has_pixels(portrait(look))
 
 
 def test_enemies_and_items():
     for enemy_id in ENEMY_GENERATORS:
         for frame in range(ENEMY_IDLE_FRAMES[enemy_id]):
             assert has_pixels(enemy(enemy_id, frame, s.COMBAT_SCALE))
+        idle = enemy(enemy_id)
+        for pose in POSES:                              # poses share the idle frame's canvas
+            assert enemy(enemy_id, pose=pose).get_size() == idle.get_size()
     assert has_pixels(enemy("not_drawn_yet"))           # placeholder blob
     for item_id in ITEM_GENERATORS:
         assert has_pixels(item(item_id))
@@ -101,14 +134,21 @@ def test_ground_types_draw(tile_id):
 
 
 def test_tiles_icons_and_scenes():
-    edges = (True, False, True, False)
-    for surface in (grass(0), grass(3), grass(4), dirt_path(edges), earth(edges, 1),
+    near = (True, False, True, False) * 2
+    for surface in (grass(0), grass(6), grass(8), dirt_path(near), earth(near, 1),
                     interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
                     title.sky(), title.sea(), title.islands(), title.headland(),
                     title.foreground(), title.logo(), title.gull(0), title.cloud(40, 1)):
         assert has_pixels(surface)
     backdrop = combat_backdrop((190, 410), (566, 252))
     assert backdrop.get_size() == (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
+
+
+def test_ornaments():
+    assert has_pixels(wreath()) and has_pixels(medallion(20, 2)) and has_pixels(ground_shadow(17))
+    assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
+    for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
+        assert width - meander(10).get_width() < meander(width).get_width() <= width
 
 
 def test_ragged_grids_are_rejected():

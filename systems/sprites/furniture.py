@@ -1,8 +1,8 @@
-"""Things inside (and in front of) buildings: furniture, signs, temple fittings.
+"""Things inside a house: furniture, the hearth, the loom, rugs, and daylight at the door.
 
 Interiors are cut-away rooms: tall pieces that stand against the back wall
-(shelf, loom, statue) are placed so that their lower tile is on the floor and
-the rest covers the wall face.
+(shelf, loom) are placed so that their lower tile is on the floor and the rest
+covers the wall face. The temple's fittings are in sanctuary.py.
 """
 
 from __future__ import annotations
@@ -10,36 +10,29 @@ from __future__ import annotations
 import pygame
 
 import settings as s
-from systems.sprites.pixel_art import (
-    cached, canvas, from_grid, mirrored, outline, scale, seeded, shade, stamp,
+from systems.sprites import details
+from systems.sprites.palette import (
+    BLUE_PAINT, BRONZE, CLAY, DARKNESS, INK, LINEN, MARBLE, RED_PAINT, STONE, WOOD, Ramp,
+    ramp, tone,
 )
-from systems.sprites.structures import (
-    BRONZE, GOLD, LEAF, MARBLE, MARBLE_DEEP, MARBLE_LIGHT, MARBLE_SHADE, OUTLINE, PAINT_BLUE,
-    PAINT_BLUE_DARK, PAINT_RED, STONE, STONE_DARK, STONE_DEEP, STONE_LIGHT, TERRACOTTA,
-    TERRACOTTA_DARK, TERRACOTTA_LIGHT, WOOD, WOOD_DARK, WOOD_LIGHT, amphora_jar,
-)
+from systems.sprites.pixel_art import cached, canvas, outline, scale, seeded, stamp
 
 T = s.TILE_SIZE
 
-# ── Palette ──────────────────────────────────────────────────────────────────
-LINEN = (232, 222, 198)
-LINEN_LIGHT = (248, 242, 226)
-LINEN_SHADE = (204, 190, 162)
-BRONZE_DARK = (140, 100, 46)
-BRONZE_LIGHT = (236, 200, 120)
-ASH = (74, 64, 62)
-EMBER = (222, 92, 40)
-CLOTHS = (  # variant → (dye, stripe): blankets, rugs, the cloth on the loom
-    ((176, 84, 62), (232, 200, 140)),       # madder red
-    ((70, 106, 150), (224, 214, 186)),      # woad blue
-    ((122, 136, 76), (232, 214, 160)),      # olive
+FIGS = Ramp((52, 28, 52), (82, 44, 74), (118, 64, 98), (158, 100, 134), (204, 156, 172))
+BREAD = ramp((196, 138, 76))
+SAFFRON = (234, 200, 130)
+CLOTHS = (  # variant → (dye, pattern): blankets, rugs, the cloth on the loom
+    (RED_PAINT, SAFFRON),                   # madder red
+    (BLUE_PAINT, LINEN.light),              # woad blue
+    (ramp((124, 130, 74)), SAFFRON),        # olive
 )
 
 Rects = list[tuple[int, int, int, int]]
 Shapes = list[tuple[str, tuple[int, int, int, int]]]
 
 
-def _cloth(variant: int) -> tuple[tuple, tuple]:
+def _cloth(variant: int) -> tuple[Ramp, tuple]:
     return CLOTHS[variant % len(CLOTHS)]
 
 
@@ -71,6 +64,23 @@ def floor_shadow(w: int, h: int, variant: int = 0) -> Shapes:
 def post_shadow(w: int, h: int, variant: int = 0) -> Shapes:
     pw, ph = w * T, h * T
     return [("ellipse", (pw // 2 - 5, ph - 4, 14, 5))]
+
+
+# ── Wood ─────────────────────────────────────────────────────────────────────
+
+def beam(surf: pygame.Surface, rect: tuple[int, int, int, int], colors: Ramp = WOOD) -> None:
+    """A squared timber with a lit upper-left edge and a dark lower-right one."""
+    rect = pygame.Rect(rect)
+    pygame.draw.rect(surf, colors.mid, rect)
+    if rect.w >= rect.h:
+        pygame.draw.line(surf, colors.light, rect.topleft, (rect.right - 1, rect.top))
+        if rect.h > 1:
+            pygame.draw.line(surf, colors.dark, (rect.left, rect.bottom - 1),
+                             (rect.right - 1, rect.bottom - 1))
+    else:
+        pygame.draw.line(surf, colors.light, rect.topleft, (rect.left, rect.bottom - 1))
+        pygame.draw.line(surf, colors.dark, (rect.right - 1, rect.top),
+                         (rect.right - 1, rect.bottom - 1))
 
 
 # ── Fire ─────────────────────────────────────────────────────────────────────
@@ -129,39 +139,40 @@ def bed(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Wooden bed with its head at the top; two tiles wide sleeps two."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
-    dye, stripe = _cloth(variant)
-    pygame.draw.rect(surf, WOOD, (1, 6, pw - 2, ph - 8))
-    pygame.draw.rect(surf, LINEN, (3, 8, pw - 6, ph - 14))                   # mattress
-    # Headboard
-    pygame.draw.rect(surf, WOOD, (1, 2, pw - 2, 6))
-    pygame.draw.line(surf, WOOD_LIGHT, (1, 2), (pw - 2, 2))
-    pygame.draw.line(surf, WOOD_DARK, (1, 7), (pw - 2, 7))
-    # Pillows
+    dye, pattern = _cloth(variant)
+    beam(surf, (1, 6, pw - 2, ph - 8))
+    pygame.draw.rect(surf, LINEN.mid, (3, 8, pw - 6, ph - 14))                # mattress
+    beam(surf, (1, 2, pw - 2, 6))                                            # headboard
+    for x in range(4, pw - 4, 6):
+        pygame.draw.line(surf, WOOD.dark, (x, 4), (x + 2, 4))
     slot = (pw - 6) // w
-    for i in range(w):
-        pillow = pygame.Rect(3 + i * slot + 1, 8, slot - 2, 5)
-        pygame.draw.rect(surf, LINEN_LIGHT, pillow, border_radius=1)
-        pygame.draw.line(surf, LINEN_SHADE, (pillow.left, pillow.bottom),
-                         (pillow.right - 1, pillow.bottom))
-        surf.set_at((pillow.centerx, pillow.centery), LINEN_SHADE)
-    # Blanket, folded back at the top, with woven stripes
-    blanket = pygame.Rect(2, 16, pw - 4, ph - 21)
-    pygame.draw.rect(surf, dye, blanket)
-    pygame.draw.rect(surf, LINEN_LIGHT, (blanket.left, blanket.top - 1, blanket.w, 2))
-    pygame.draw.line(surf, shade(dye, -0.25), (blanket.left, blanket.top + 1),
-                     (blanket.right - 1, blanket.top + 1))
-    for y in range(blanket.top + 4, blanket.bottom - 1, 5):
-        pygame.draw.line(surf, stripe, (blanket.left, y), (blanket.right - 1, y))
-    pygame.draw.line(surf, shade(dye, 0.2), blanket.topleft, (blanket.left, blanket.bottom - 1))
-    pygame.draw.line(surf, shade(dye, -0.3), (blanket.right - 1, blanket.top + 1),
-                     (blanket.right - 1, blanket.bottom - 1))
-    # Footboard
-    pygame.draw.rect(surf, WOOD, (1, ph - 6, pw - 2, 4))
-    pygame.draw.line(surf, WOOD_LIGHT, (1, ph - 6), (pw - 2, ph - 6))
-    pygame.draw.line(surf, WOOD_DARK, (1, ph - 3), (pw - 2, ph - 3))
+    for i in range(w):                                                       # pillows
+        pillow = pygame.Rect(3 + i * slot + 1, 8, slot - 2, 6)
+        pygame.draw.rect(surf, LINEN.light, pillow, border_radius=2)
+        pygame.draw.line(surf, LINEN.glow, (pillow.left + 1, pillow.top),
+                         (pillow.right - 4, pillow.top))
+        pygame.draw.line(surf, LINEN.dark, (pillow.left + 1, pillow.bottom - 1),
+                         (pillow.right - 2, pillow.bottom - 1))
+        pygame.draw.line(surf, LINEN.mid, (pillow.centerx - 1, pillow.top + 2),
+                         (pillow.centerx + 1, pillow.top + 3))
+    # Coverlet: folded back at the top, a woven key across it, soft folds down its length
+    cover = pygame.Rect(2, 16, pw - 4, ph - 21)
+    pygame.draw.rect(surf, dye.mid, cover)
+    pygame.draw.rect(surf, dye.light, (cover.left, cover.top, 3, cover.h))
+    pygame.draw.rect(surf, dye.dark, (cover.right - 3, cover.top, 3, cover.h))
+    for x in range(cover.left + 6, cover.right - 4, 7):
+        pygame.draw.line(surf, dye.light, (x, cover.top + 9), (x, cover.bottom - 1))
+        pygame.draw.line(surf, dye.dark, (x + 1, cover.top + 10), (x + 1, cover.bottom - 1))
+    pygame.draw.rect(surf, LINEN.light, (cover.left, cover.top - 1, cover.w, 3))
+    pygame.draw.line(surf, LINEN.dark, (cover.left, cover.top + 1),
+                     (cover.right - 1, cover.top + 1))
+    band = cover.top + 3
+    pygame.draw.rect(surf, dye.dark, (cover.left, band, cover.w, 5))
+    details.meander(surf, cover.left + 1, cover.right - 1, band + 1, pattern)
+    beam(surf, (1, ph - 6, pw - 2, 4))                                       # footboard
     for x in (1, pw - 3):
-        pygame.draw.rect(surf, WOOD_DARK, (x, ph - 2, 2, 1))
-    return scale(outline(surf, OUTLINE))
+        pygame.draw.rect(surf, WOOD.deep, (x, ph - 2, 2, 1))
+    return scale(outline(surf, INK))
 
 
 @cached
@@ -169,44 +180,48 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """Plank table. Variant 0 is laid (bread, olives, a jug), 1 is bare."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
-    top = pygame.Rect(1, 1, pw - 2, ph - 7)
-    for x in (2, pw - 5):                                                    # legs
-        pygame.draw.rect(surf, WOOD_DARK, (x, top.bottom, 3, 5))
-        pygame.draw.line(surf, WOOD, (x, top.bottom), (x, top.bottom + 4))
-    pygame.draw.rect(surf, WOOD_LIGHT, top)
+    top = pygame.Rect(1, 2, pw - 2, ph - 8)
+    for x in (3, pw - 6):                                                    # legs
+        beam(surf, (x, top.bottom, 3, 5))
+    pygame.draw.rect(surf, WOOD.light, top)
+    pygame.draw.line(surf, WOOD.glow, top.topleft, (top.right - 1, top.top))
     for y in range(top.top + 3, top.bottom, 3):                              # planks
-        pygame.draw.line(surf, WOOD, (top.left, y), (top.right - 1, y))
-    pygame.draw.line(surf, shade(WOOD_LIGHT, 0.25), top.topleft, (top.right - 1, top.top))
-    pygame.draw.rect(surf, WOOD, (top.left, top.bottom, top.w, 2))
-    pygame.draw.line(surf, WOOD_DARK, (top.left, top.bottom + 1), (top.right - 1, top.bottom + 1))
+        pygame.draw.line(surf, WOOD.mid, (top.left, y), (top.right - 1, y))
+        surf.set_at((top.left + 5 + y * 3 % 17, y - 1), WOOD.mid)
+    pygame.draw.rect(surf, WOOD.mid, (top.left, top.bottom, top.w, 2))
+    pygame.draw.line(surf, WOOD.dark, (top.left, top.bottom + 1),
+                     (top.right - 1, top.bottom + 1))
     if variant % 2 == 0:
-        cy = top.centery
-        pygame.draw.rect(surf, LINEN, (3, top.top + 1, pw - 6, top.h - 2))   # table cloth
-        pygame.draw.line(surf, LINEN_SHADE, (3, top.bottom - 2), (pw - 4, top.bottom - 2))
-        pygame.draw.ellipse(surf, (190, 134, 74), (5, cy - 2, 8, 5))         # round loaf
-        pygame.draw.line(surf, (226, 180, 116), (7, cy - 2), (10, cy - 2))
-        pygame.draw.line(surf, (140, 90, 50), (7, cy), (10, cy))
-        bowl = pygame.Rect(pw // 2, cy - 1, 7, 4)
-        pygame.draw.ellipse(surf, TERRACOTTA, bowl)
-        for dx, color in ((2, LEAF), (3, (66, 52, 74)), (4, LEAF)):
-            surf.set_at((bowl.x + dx, bowl.y + 1), color)
-        pygame.draw.rect(surf, TERRACOTTA, (pw - 9, cy - 3, 4, 6))           # jug
-        pygame.draw.line(surf, TERRACOTTA_LIGHT, (pw - 9, cy - 3), (pw - 9, cy + 2))
-        pygame.draw.line(surf, TERRACOTTA_DARK, (pw - 5, cy - 2), (pw - 5, cy))
-    return scale(outline(surf, OUTLINE))
+        cloth = pygame.Rect(4, top.top, pw - 8, top.h + 2)                   # runner with a key
+        pygame.draw.rect(surf, LINEN.light, cloth)
+        pygame.draw.line(surf, LINEN.glow, cloth.topleft, (cloth.right - 1, cloth.top))
+        details.meander(surf, cloth.left, cloth.right, cloth.bottom - 3, RED_PAINT.mid)
+        cy = top.centery - 1
+        stamp(surf, [".gllm..", "glklkm.", "lmlmlmd", ".mdddd."],            # scored loaf
+              {"g": BREAD.glow, "l": BREAD.light, "m": BREAD.mid, "d": BREAD.dark,
+               "k": BREAD.dark}, (6, cy - 1))
+        stamp(surf, [".oxoo.", "klllmk", ".kmmk."],                          # bowl of olives
+              {"o": (84, 96, 54), "x": (60, 44, 66), "k": details.GLAZE, "l": CLAY.light,
+               "m": CLAY.mid}, (15, cy))
+        stamp(surf, [".kk..", ".lk.k", "glmkk", "kkkkk", "lmmd.", ".kk.."],   # wine jug
+              {"k": details.GLAZE, "l": CLAY.light, "g": CLAY.glow, "m": CLAY.mid,
+               "d": CLAY.dark}, (pw - 10, top.top - 1))
+    return scale(outline(surf, INK))
 
 
 @cached
 def stool(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
-    """Three-legged stool."""
+    """Folding stool with a woven seat."""
     surf = canvas(w, h)
-    for x in (4, 10):
-        pygame.draw.rect(surf, WOOD_DARK, (x, 9, 2, 5))
-    pygame.draw.rect(surf, WOOD, (7, 10, 2, 5))
-    pygame.draw.ellipse(surf, WOOD, (3, 5, 10, 6))
-    pygame.draw.ellipse(surf, WOOD_LIGHT, (3, 4, 10, 6))
-    pygame.draw.line(surf, WOOD, (6, 6), (9, 6))
-    return scale(outline(surf, OUTLINE))
+    for x0, x1, color in ((4, 11, WOOD.dark), (11, 4, WOOD.mid)):            # crossed legs
+        pygame.draw.line(surf, color, (x0, 9), (x1, 14))
+        pygame.draw.line(surf, WOOD.deep, (x0 + 1, 9), (x1 + 1, 14))
+    pygame.draw.rect(surf, RED_PAINT.mid, (3, 5, 11, 5), border_radius=1)
+    pygame.draw.line(surf, RED_PAINT.light, (3, 5), (12, 5))
+    for x in range(4, 13, 3):
+        pygame.draw.line(surf, SAFFRON, (x, 6), (x, 8))
+    pygame.draw.line(surf, RED_PAINT.dark, (4, 9), (13, 9))
+    return scale(outline(surf, INK))
 
 
 def stool_footprint(w: int, h: int) -> Rects:
@@ -220,37 +235,42 @@ def hearth(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     pw, ph = surf.get_size()
     rng = seeded("hearth", w, h, variant)
     ring = pygame.Rect(2, ph - 20, pw - 4, 15)
-    pygame.draw.ellipse(surf, STONE_DEEP, ring.move(0, 4))
-    pygame.draw.rect(surf, STONE_DEEP, (ring.left, ring.centery, ring.w, 4))
+    pygame.draw.ellipse(surf, STONE.deep, ring.move(0, 4))
+    pygame.draw.rect(surf, STONE.deep, (ring.left, ring.centery, ring.w, 4))
     for x in range(ring.left + 1, ring.right - 3, 5):                        # front stones
         bulge = 7 - abs(x + 2 - ring.centerx) // 3
-        tone = shade(STONE, rng.uniform(-0.15, 0.1))
-        pygame.draw.rect(surf, tone, (x, ring.centery + bulge - 4, 4, 4))
-        pygame.draw.line(surf, shade(tone, 0.25), (x, ring.centery + bulge - 4),
-                         (x + 3, ring.centery + bulge - 4))
-    pygame.draw.ellipse(surf, STONE_LIGHT, ring)
+        shift = (x < ring.centerx + 2) - (x > ring.centerx + 7) - (rng.random() < 0.25)
+        body, lit = STONE[max(1, 2 + shift)], STONE[max(1, 3 + shift)]
+        pygame.draw.rect(surf, body, (x, ring.centery + bulge - 4, 4, 4))
+        pygame.draw.line(surf, lit, (x, ring.centery + bulge - 4),
+                         (x + 2, ring.centery + bulge - 4))
+    pygame.draw.ellipse(surf, STONE.light, ring)
+    pygame.draw.arc(surf, STONE.glow, ring, 1.4, 3.4)
     for x in range(ring.left + 3, ring.right - 2, 5):                        # joints
         for y in (ring.top, ring.bottom - 3):
-            pygame.draw.line(surf, STONE_DARK, (x, y), (x, y + 2))
+            pygame.draw.line(surf, STONE.dark, (x, y), (x, y + 2))
     pit = ring.inflate(-8, -6)
-    pygame.draw.ellipse(surf, STONE_DARK, pit.inflate(2, 2))
-    pygame.draw.ellipse(surf, ASH, pit)
-    for i in range(7):                                                       # glowing embers
-        x = pit.left + 3 + i * (pit.w - 7) // 6
-        surf.set_at((x, pit.centery + (i % 3)), EMBER if (i + frame) % 3 else (250, 170, 70))
+    pygame.draw.ellipse(surf, STONE.dark, pit.inflate(2, 2))
+    pygame.draw.ellipse(surf, DARKNESS.light, pit)
+    pygame.draw.arc(surf, DARKNESS.deep, pit, 0, 3.2)
+    for i in range(9):                                                       # glowing embers
+        x = pit.left + 3 + i * (pit.w - 7) // 8
+        glowing = (i + frame) % 3 == 0
+        surf.set_at((x, pit.centery + (i * 2 % 3)), (255, 190, 90) if glowing else (222, 92, 40))
     cx = pw // 2
-    pygame.draw.line(surf, WOOD_DARK, (cx - 5, pit.centery + 2), (cx + 4, pit.centery))
-    pygame.draw.line(surf, WOOD, (cx - 4, pit.centery), (cx + 5, pit.centery + 2))
+    pygame.draw.line(surf, WOOD.deep, (cx - 6, pit.centery + 2), (cx + 4, pit.centery))
+    pygame.draw.line(surf, WOOD.mid, (cx - 4, pit.centery), (cx + 6, pit.centery + 2))
     for dx in (-3, 4):
         flame(surf, cx + dx, pit.centery, frame + (dx > 0))
     if variant % 2 == 0:
-        pygame.draw.line(surf, BRONZE_DARK, (cx, 1), (cx - 9, pit.centery + 1))   # tripod
-        pygame.draw.line(surf, BRONZE_DARK, (cx, 1), (cx + 9, pit.centery + 1))
-        pygame.draw.line(surf, BRONZE, (cx, 1), (cx, 5))
-        pygame.draw.rect(surf, (72, 58, 54), (cx - 4, 5, 9, 6), border_radius=2)
-        pygame.draw.line(surf, (128, 106, 92), (cx - 4, 5), (cx + 4, 5))
-        surf.set_at((cx - 3, 7), (128, 106, 92))
-    return scale(outline(surf, OUTLINE))
+        for side in (-1, 1):                                                 # bronze tripod
+            pygame.draw.line(surf, BRONZE.dark, (cx, 1), (cx + side * 9, pit.centery + 1))
+        pygame.draw.line(surf, BRONZE.mid, (cx, 1), (cx, 5))
+        stamp(surf, [".bbbbbbb.", "kKkkkkkkd", "KKkkkkkkd", "kKkkkkkkd", ".kkkkkdd.",
+                     "..dddod.."],
+              {"b": BRONZE.mid, "K": (134, 108, 98), "k": (84, 66, 66), "d": (52, 40, 48),
+               "o": (222, 122, 56)}, (cx - 4, 5))
+    return scale(outline(surf, INK))
 
 
 def hearth_footprint(w: int, h: int) -> Rects:
@@ -260,32 +280,32 @@ def hearth_footprint(w: int, h: int) -> Rects:
 
 @cached
 def shelf(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """Storage shelves against a wall: jars below, bowls and folded cloth above."""
+    """Storage shelves against a wall: painted jars below, cups and folded cloth above."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
-    pygame.draw.rect(surf, (58, 42, 38), (2, 4, pw - 4, ph - 7))
-    boards = (ph - 21, ph - 5)
-    for x in range(6, pw - 4, 8):
-        amphora_jar(surf, x, boards[1] - 1, tall=((x // 8 + variant) % 2 == 0))
-    dye, stripe = _cloth(variant)
+    dye, pattern = _cloth(variant)
+    pygame.draw.rect(surf, WOOD.deep, (2, 4, pw - 4, ph - 7))
+    upper, lower = ph - 21, ph - 5
+    for y in (5, upper + 2):                                                 # shade in the bays
+        pygame.draw.rect(surf, tone(WOOD.deep, -0.4), (3, y, pw - 6, 2))
+    for i, x in enumerate(range(7, pw - 5, 9)):
+        details.jar(surf, x, lower - 1, tall=(i + variant) % 2 == 0)
     x = 4
-    while x < pw - 7:                                                        # upper shelf
-        if (x // 7 + variant) % 2:
-            pygame.draw.rect(surf, dye, (x, boards[0] - 4, 6, 4))
-            pygame.draw.line(surf, stripe, (x, boards[0] - 3), (x + 5, boards[0] - 3))
+    for i in range((pw - 6) // 8):                                           # upper shelf
+        if (i + variant) % 2:
+            for row, color in enumerate((dye.light, dye.mid, pattern, dye.dark)):
+                pygame.draw.line(surf, color, (x, upper - 4 + row), (x + 6, upper - 4 + row))
         else:
-            pygame.draw.rect(surf, TERRACOTTA, (x + 1, boards[0] - 2, 4, 2))
-            pygame.draw.line(surf, TERRACOTTA_LIGHT, (x, boards[0] - 3), (x + 5, boards[0] - 3))
-        x += 7
-    for y in boards:
-        pygame.draw.rect(surf, WOOD, (2, y, pw - 4, 2))
-        pygame.draw.line(surf, WOOD_LIGHT, (2, y), (pw - 3, y))
-    pygame.draw.rect(surf, WOOD, (1, 3, pw - 2, 2))
-    pygame.draw.line(surf, WOOD_LIGHT, (1, 3), (pw - 2, 3))
+            stamp(surf, ["kkkkkkk", "klllmdk", ".kmmk..", "..kk..."],         # a drinking cup
+                  {"k": details.GLAZE, "l": CLAY.light, "m": CLAY.mid, "d": CLAY.dark},
+                  (x, upper - 4))
+        x += 9
+    for y in (upper, lower):
+        beam(surf, (2, y, pw - 4, 2))
+    beam(surf, (1, 3, pw - 2, 2))
     for x in (1, pw - 3):
-        pygame.draw.rect(surf, WOOD, (x, 3, 2, ph - 5))
-        pygame.draw.line(surf, WOOD_LIGHT, (x, 3), (x, ph - 3))
-    return scale(outline(surf, OUTLINE))
+        beam(surf, (x, 3, 2, ph - 5))
+    return scale(outline(surf, INK))
 
 
 @cached
@@ -293,99 +313,92 @@ def loom(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Warp-weighted loom: cloth growing down from the top beam, clay weights below."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
-    dye, stripe = _cloth(variant)
-    left, right = 5, pw - 6
-    cloth_bottom = 5 + (ph - 10) // 2
-    for x in range(left, right + 1, 2):                                      # warp threads
-        pygame.draw.line(surf, LINEN_SHADE, (x, 5), (x, ph - 7))
-    for x in range(left, right + 1, 4):
-        pygame.draw.rect(surf, TERRACOTTA, (x, ph - 7, 2, 3))
-        surf.set_at((x, ph - 7), TERRACOTTA_LIGHT)
-    pygame.draw.rect(surf, dye, (left, 5, right - left + 1, cloth_bottom - 5))
-    for y in (8, cloth_bottom - 3):
-        pygame.draw.line(surf, stripe, (left, y), (right, y))
-    for i, x in enumerate(range(left + 1, right, 3)):                        # wave pattern
-        surf.set_at((x, 11 + i % 2), stripe)
-        surf.set_at((x + 1, 12 - i % 2), stripe)
-    pygame.draw.line(surf, LINEN_LIGHT, (left, cloth_bottom), (right, cloth_bottom))
-    pygame.draw.rect(surf, WOOD, (2, cloth_bottom + 4, pw - 4, 2))           # heddle bar
-    pygame.draw.line(surf, WOOD_LIGHT, (2, cloth_bottom + 4), (pw - 3, cloth_bottom + 4))
+    dye, pattern = _cloth(variant)
+    left, right = 5, pw - 5
+    cloth = pygame.Rect(left, 5, right - left, (ph - 8) // 2 + 1)
+    for x in range(left, right, 2):                                          # warp threads
+        pygame.draw.line(surf, LINEN.light if x % 4 == 1 else LINEN.dark, (x, 5), (x, ph - 7))
+    for x in range(left, right, 4):
+        stamp(surf, ["lm", "md", "md"], {"l": CLAY.light, "m": CLAY.mid, "d": CLAY.dark},
+              (x, ph - 7))
+    pygame.draw.rect(surf, dye.mid, cloth)
+    pygame.draw.line(surf, dye.light, cloth.topleft, (cloth.left, cloth.bottom - 1))
+    pygame.draw.rect(surf, dye.dark, (cloth.right - 3, cloth.top, 3, cloth.h))
+    pygame.draw.line(surf, pattern, (cloth.left, cloth.top + 1),
+                     (cloth.right - 1, cloth.top + 1))
+    details.meander(surf, cloth.left, cloth.right, cloth.top + 4, pattern, tall=True)
+    pygame.draw.line(surf, pattern, (cloth.left, cloth.top + 10),
+                     (cloth.right - 1, cloth.top + 10))
+    pygame.draw.line(surf, LINEN.glow, (cloth.left, cloth.bottom),
+                     (cloth.right - 1, cloth.bottom))
+    beam(surf, (2, cloth.bottom + 3, pw - 4, 2))                             # heddle bar
     for x in (2, pw - 4):                                                    # uprights
-        pygame.draw.rect(surf, WOOD, (x, 2, 2, ph - 3))
-        pygame.draw.line(surf, WOOD_LIGHT, (x, 2), (x, ph - 2))
-    pygame.draw.rect(surf, WOOD, (1, 2, pw - 2, 3))
-    pygame.draw.line(surf, WOOD_LIGHT, (1, 2), (pw - 2, 2))
-    pygame.draw.line(surf, WOOD_DARK, (1, 4), (pw - 2, 4))
-    return scale(outline(surf, OUTLINE))
+        beam(surf, (x, 2, 2, ph - 3))
+    beam(surf, (1, 2, pw - 2, 3))
+    return scale(outline(surf, INK))
 
 
 @cached
 def rug(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
-    """Woven rug with a bordered field and fringes on its short ends."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    dye, stripe = _cloth(variant)
-    wide = pw >= ph
-    body = pygame.Rect(2, 1, pw - 4, ph - 2) if wide else pygame.Rect(1, 2, pw - 2, ph - 4)
-    if wide:                                                                 # fringes
-        for y in range(body.top, body.bottom, 2):
-            surf.set_at((0, y), LINEN)
-            surf.set_at((1, y), LINEN_SHADE)
-            surf.set_at((pw - 2, y), LINEN)
-            surf.set_at((pw - 1, y), LINEN_SHADE)
+    """Woven rug: a Greek key along its long sides, diamonds in the field, fringed ends."""
+    across = canvas(max(w, h), min(w, h))           # drawn lying, turned if the rug is tall
+    pw, ph = across.get_size()
+    dye, pattern = _cloth(variant)
+    body = pygame.Rect(2, 1, pw - 4, ph - 2)
+    for y in range(body.top, body.bottom, 2):
+        for x, color in ((0, LINEN.mid), (1, LINEN.dark), (pw - 2, LINEN.mid),
+                         (pw - 1, LINEN.dark)):
+            across.set_at((x, y), color)
+    pygame.draw.rect(across, dye.dark, body)
+    pygame.draw.rect(across, dye.mid, body.inflate(-2, -2))
+    if ph > T:                                      # wide enough for the key on both sides
+        for y in (body.top + 2, body.bottom - 5):
+            pygame.draw.line(across, dye.dark, (body.left + 1, y - 1), (body.right - 2, y - 1))
+            pygame.draw.line(across, dye.dark, (body.left + 1, y + 3), (body.right - 2, y + 3))
+            details.meander(across, body.left + 2, body.right - 2, y, pattern)
     else:
-        for x in range(body.left, body.right, 2):
-            surf.set_at((x, 0), LINEN)
-            surf.set_at((x, 1), LINEN_SHADE)
-            surf.set_at((x, ph - 2), LINEN)
-            surf.set_at((x, ph - 1), LINEN_SHADE)
-    pygame.draw.rect(surf, shade(dye, -0.25), body)
-    pygame.draw.rect(surf, dye, body.inflate(-2, -2))
-    pygame.draw.rect(surf, stripe, body.inflate(-4, -4), 1)
-    # A row of diamonds along the middle
-    cx, cy = body.center
-    length = (body.w if wide else body.h) // 2 - 7
-    for step in range(0, length + 1, 6):
-        for side in {-1, 1}:
-            x, y = (cx + side * step, cy) if wide else (cx, cy + side * step)
-            stamp(surf, [".s.", "sds", ".s."], {"s": stripe, "d": shade(dye, -0.35)},
-                  (x - 1, y - 1))
-    return scale(surf)
+        pygame.draw.rect(across, pattern, body.inflate(-4, -4), 1)
+    for x in (body.left + 2, body.right - 3):
+        pygame.draw.line(across, pattern, (x, body.top + 2), (x, body.bottom - 3))
+    for x in range(body.left + 8, body.right - 8, 9):
+        stamp(across, ["..p..", ".pdp.", "pdldp", ".pdp.", "..p.."],
+              {"p": pattern, "d": dye.deep, "l": dye.light}, (x - 1, body.centery - 2))
+    return scale(across if w >= h else pygame.transform.rotate(across, 90))
 
 
 @cached
 def chest(w: int = 1, h: int = 1, variant: int = 0, ripe: bool = True) -> pygame.Surface:
-    """Wooden chest with bronze bands; ``ripe=False`` draws it open and empty."""
+    """Painted wooden chest with bronze bands; ``ripe=False`` draws it open and empty."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
     box = pygame.Rect(1, ph - 9, pw - 2, 8)
-    pygame.draw.rect(surf, WOOD, box)
-    pygame.draw.line(surf, WOOD_DARK, (box.left, box.top + 4), (box.right - 1, box.top + 4))
-    pygame.draw.line(surf, WOOD_LIGHT, box.topleft, (box.left, box.bottom - 1))
-    pygame.draw.rect(surf, WOOD_DARK, (box.left, box.bottom - 1, box.w, 1))
-    lid = pygame.Rect(1, 3, pw - 2, 5) if ripe else pygame.Rect(1, 1, pw - 2, 4)
+    beam(surf, box)
+    pygame.draw.line(surf, WOOD.dark, (box.left, box.top + 3), (box.right - 1, box.top + 3))
+    details.meander(surf, box.left + 3, box.right - 3, box.top + 4, WOOD.glow)
     if ripe:
-        pygame.draw.rect(surf, WOOD_LIGHT, lid, border_top_left_radius=2,
+        lid = pygame.Rect(1, 3, pw - 2, 5)
+        pygame.draw.rect(surf, WOOD.light, lid, border_top_left_radius=2,
                          border_top_right_radius=2)
-        pygame.draw.line(surf, shade(WOOD_LIGHT, 0.25), (lid.left + 2, lid.top),
-                         (lid.right - 3, lid.top))
-        pygame.draw.line(surf, WOOD_DARK, (lid.left, lid.bottom - 1),
+        pygame.draw.line(surf, WOOD.glow, (lid.left + 2, lid.top), (lid.right - 4, lid.top))
+        pygame.draw.line(surf, WOOD.dark, (lid.left, lid.bottom - 1),
                          (lid.right - 1, lid.bottom - 1))
     else:
-        pygame.draw.rect(surf, WOOD_DARK, lid)                               # lid tipped back
-        pygame.draw.line(surf, WOOD, lid.topleft, (lid.right - 1, lid.top))
-        pygame.draw.rect(surf, (34, 24, 26), (box.left + 1, lid.bottom, box.w - 2, 4))
-        pygame.draw.line(surf, WOOD_LIGHT, (box.left, box.top + 1), (box.right - 1, box.top + 1))
-    for x in (box.left + 2, box.right - 4):                                  # bronze bands
-        pygame.draw.rect(surf, BRONZE, (x, box.top + 1, 2, box.h - 2))
-        if ripe:
-            pygame.draw.rect(surf, BRONZE_LIGHT, (x, lid.top, 2, lid.h - 1))
-        else:
-            pygame.draw.rect(surf, BRONZE_DARK, (x, lid.top, 2, lid.h))
+        lid = pygame.Rect(1, 1, pw - 2, 4)                                   # lid tipped back
+        pygame.draw.rect(surf, WOOD.dark, lid)
+        pygame.draw.line(surf, WOOD.light, lid.topleft, (lid.right - 1, lid.top))
+        pygame.draw.rect(surf, DARKNESS.deep, (box.left + 1, lid.bottom, box.w - 2, 4))
+        pygame.draw.line(surf, WOOD.glow, (box.left, box.top + 1), (box.right - 1, box.top + 1))
+    for x in (box.left + 1, box.right - 3):                                  # bronze bands
+        pygame.draw.line(surf, BRONZE.light, (x, box.top + 1), (x, box.bottom - 1))
+        pygame.draw.line(surf, BRONZE.dark, (x + 1, box.top + 1), (x + 1, box.bottom - 1))
+        pygame.draw.line(surf, BRONZE.glow if ripe else BRONZE.dark, (x, lid.top + (x < 3)),
+                         (x, lid.bottom - 1))
+        pygame.draw.line(surf, BRONZE.mid if ripe else BRONZE.deep, (x + 1, lid.top),
+                         (x + 1, lid.bottom - 1))
     if ripe:
-        pygame.draw.rect(surf, BRONZE_LIGHT, (pw // 2 - 1, box.top - 1, 2, 3))
-        surf.set_at((pw // 2, box.top + 1), WOOD_DARK)
-    return scale(outline(surf, OUTLINE))
+        pygame.draw.rect(surf, BRONZE.light, (pw // 2 - 1, box.top - 1, 3, 3))
+        surf.set_at((pw // 2, box.top + 1), WOOD.deep)
+    return scale(outline(surf, INK))
 
 
 @cached
@@ -397,7 +410,7 @@ def doorway(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """
     surf = canvas(w, h)
     pw, ph = surf.get_size()
-    sill, sill_light = (WOOD, WOOD_LIGHT) if variant % 2 == 0 else (MARBLE_SHADE, MARBLE_LIGHT)
+    sill, sill_light = (WOOD.mid, WOOD.glow) if variant % 2 == 0 else (MARBLE.dark, MARBLE.glow)
     for y in range(ph):
         depth = (ph - 1 - y) / ph                    # 0 at the door, 1 far into the room
         inset = round(depth * 3)
@@ -406,243 +419,3 @@ def doorway(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     pygame.draw.rect(surf, sill, (0, ph - T, pw, 3))
     pygame.draw.line(surf, sill_light, (0, ph - T), (pw - 1, ph - T))
     return scale(surf)
-
-
-# ── Village signs ────────────────────────────────────────────────────────────
-
-@cached
-def sign(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
-    """Wooden sign on a post; variant 1 points right, 2 points left."""
-    surf = canvas(w, h)
-    pygame.draw.rect(surf, WOOD, (7, 9, 2, 6))
-    pygame.draw.line(surf, WOOD_LIGHT, (7, 9), (7, 14))
-    points = {
-        1: [(1, 2), (11, 2), (14, 5), (11, 9), (1, 9)],
-        2: [(14, 2), (4, 2), (1, 5), (4, 9), (14, 9)],
-    }.get(variant % 3, [(1, 2), (14, 2), (14, 9), (1, 9)])
-    pygame.draw.polygon(surf, WOOD_LIGHT, points)
-    ys = [y for _, y in points]
-    left, right = min(x for x, _ in points), max(x for x, _ in points)
-    pygame.draw.line(surf, shade(WOOD_LIGHT, 0.3), points[0], points[1])
-    pygame.draw.line(surf, WOOD, (left + 3, max(ys)), (right - 3, max(ys)))
-    for y, (x0, x1) in ((4, (4, 7)), (4, (9, 10)), (6, (4, 5)), (6, (7, 11))):   # letters
-        pygame.draw.line(surf, WOOD_DARK, (x0, y), (x1, y))
-    return scale(outline(surf, OUTLINE))
-
-
-@cached
-def notice_board(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """Public notice board under a little tiled roof, with pinned papyri."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    for x in (3, pw - 5):
-        pygame.draw.rect(surf, WOOD, (x, 6, 2, ph - 8))
-        pygame.draw.line(surf, WOOD_LIGHT, (x, 6), (x, ph - 3))
-    board = pygame.Rect(3, 9, pw - 6, ph - 19)
-    pygame.draw.rect(surf, WOOD_DARK, board)
-    pygame.draw.rect(surf, WOOD, board.inflate(-2, -2))
-    rng = seeded("notices", w, h, variant)
-    x = board.left + 2
-    while x < board.right - 6:
-        note = pygame.Rect(x, board.top + rng.randint(1, 3), rng.randint(5, 7), rng.randint(6, 8))
-        pygame.draw.rect(surf, LINEN, note)
-        pygame.draw.line(surf, LINEN_SHADE, (note.right - 1, note.top), note.bottomright)
-        for y in range(note.top + 2, note.bottom - 1, 2):
-            pygame.draw.line(surf, (120, 100, 84), (note.left + 1, y),
-                             (note.right - 2 - rng.randint(0, 2), y))
-        surf.set_at((note.centerx, note.top), PAINT_RED)
-        x += note.w + 1
-    pygame.draw.polygon(surf, TERRACOTTA, [(1, 8), (5, 2), (pw - 6, 2), (pw - 2, 8)])
-    pygame.draw.line(surf, TERRACOTTA_LIGHT, (5, 2), (pw - 6, 2))
-    for x in range(4, pw - 3, 4):
-        pygame.draw.line(surf, TERRACOTTA_DARK, (x, 4), (x, 7))
-    pygame.draw.line(surf, TERRACOTTA_DARK, (1, 8), (pw - 2, 8))
-    return scale(outline(surf, OUTLINE))
-
-
-# ── Temple ───────────────────────────────────────────────────────────────────
-
-@cached
-def altar(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """Marble altar with a painted band, an olive garland and offerings."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    top = pygame.Rect(1, ph - 22, pw - 2, 8)
-    block = pygame.Rect(3, top.bottom, pw - 6, 10)
-    pygame.draw.rect(surf, MARBLE, block)
-    pygame.draw.line(surf, MARBLE_LIGHT, block.topleft, (block.left, block.bottom - 1))
-    pygame.draw.rect(surf, MARBLE_SHADE, (block.right - 3, block.top, 3, block.h))
-    pygame.draw.line(surf, MARBLE_DEEP, block.topleft, (block.right - 1, block.top))
-    for i, x in enumerate(range(block.left + 3, block.right - 3)):           # garland
-        dip = (i % 8 - 4) ** 2 // 4
-        surf.set_at((x, block.top + 5 - dip), LEAF if i % 2 else shade(LEAF, 0.25))
-    pygame.draw.rect(surf, MARBLE, (1, ph - 5, pw - 2, 4))                    # plinth
-    pygame.draw.line(surf, MARBLE_LIGHT, (1, ph - 5), (pw - 2, ph - 5))
-    pygame.draw.line(surf, MARBLE_DEEP, (1, ph - 2), (pw - 2, ph - 2))
-    pygame.draw.rect(surf, MARBLE_LIGHT, top)                                # table top
-    pygame.draw.rect(surf, MARBLE, top.inflate(-4, -4))
-    pygame.draw.rect(surf, PAINT_BLUE, (top.left, top.bottom - 2, top.w, 2))
-    for x in range(top.left + 1, top.right - 1, 4):
-        pygame.draw.line(surf, GOLD, (x, top.bottom - 2), (x + 1, top.bottom - 2))
-    cx, cy = top.centerx, top.top + 2
-    pygame.draw.ellipse(surf, BRONZE, (cx - 5, cy - 2, 10, 5))               # bowl of figs
-    pygame.draw.line(surf, BRONZE_LIGHT, (cx - 3, cy - 2), (cx + 2, cy - 2))
-    for dx in (-2, 0, 2):
-        surf.set_at((cx + dx, cy - 1), (104, 62, 116))
-    for dx, dy in ((-11, 0), (-10, 1), (-9, 0), (-8, 1), (8, 1), (9, 0), (10, 1), (11, 0)):
-        if 0 < cx + dx < pw - 1:
-            surf.set_at((cx + dx, cy + dy), LEAF if dy else shade(LEAF, 0.3))   # olive sprigs
-    return scale(outline(surf, OUTLINE))
-
-
-def altar_footprint(w: int, h: int) -> Rects:
-    pw, ph = w * T, h * T
-    return [(1, ph - 14, pw - 2, 13)]
-
-
-@cached
-def brazier(w: int = 1, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.Surface:
-    """Bronze fire bowl on a tripod."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    cx, bowl_y = pw // 2, ph - 17
-    for dx in (-4, 4):
-        pygame.draw.line(surf, BRONZE_DARK, (cx + dx, bowl_y + 4), (cx + dx * 5 // 4, ph - 2))
-    pygame.draw.line(surf, BRONZE, (cx, bowl_y + 5), (cx, ph - 2))
-    pygame.draw.line(surf, BRONZE_DARK, (cx - 4, ph - 7), (cx + 4, ph - 7))
-    flame(surf, cx - 2, bowl_y, frame + 1)
-    flame(surf, cx + 2, bowl_y, frame + 3)
-    flame(surf, cx, bowl_y, frame)
-    pygame.draw.rect(surf, BRONZE, (cx - 6, bowl_y, 12, 3))
-    pygame.draw.rect(surf, BRONZE_DARK, (cx - 5, bowl_y + 3, 10, 2))
-    pygame.draw.line(surf, BRONZE_LIGHT, (cx - 6, bowl_y), (cx + 5, bowl_y))
-    pygame.draw.line(surf, BRONZE_DARK, (cx - 3, bowl_y + 5), (cx + 2, bowl_y + 5))
-    return scale(outline(surf, OUTLINE))
-
-
-@cached
-def column(w: int = 1, h: int = 3, variant: int = 0) -> pygame.Surface:
-    """Free-standing fluted Doric column with a painted capital."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    shaft = pygame.Rect(pw // 2 - 5, 6, 10, ph - 10)
-    pygame.draw.rect(surf, MARBLE, shaft)
-    for dx, color in ((0, MARBLE_SHADE), (1, MARBLE_LIGHT), (3, MARBLE_SHADE), (4, MARBLE_LIGHT),
-                      (6, MARBLE_SHADE), (8, MARBLE_SHADE), (9, MARBLE_DEEP)):
-        pygame.draw.line(surf, color, (shaft.left + dx, shaft.top),
-                         (shaft.left + dx, shaft.bottom - 1))
-    for y in range(shaft.top + 14, shaft.bottom - 4, 14):                    # drum joints
-        pygame.draw.line(surf, MARBLE_SHADE, (shaft.left, y), (shaft.right - 1, y))
-    pygame.draw.rect(surf, MARBLE_LIGHT, (pw // 2 - 7, 1, 14, 3))            # abacus
-    pygame.draw.line(surf, MARBLE_DEEP, (pw // 2 - 7, 3), (pw // 2 + 6, 3))
-    pygame.draw.rect(surf, PAINT_BLUE, (pw // 2 - 6, 4, 12, 2))
-    pygame.draw.line(surf, PAINT_RED, (pw // 2 - 5, 6), (pw // 2 + 4, 6))
-    pygame.draw.rect(surf, MARBLE, (pw // 2 - 7, ph - 5, 14, 4))             # base
-    pygame.draw.line(surf, MARBLE_LIGHT, (pw // 2 - 7, ph - 5), (pw // 2 + 6, ph - 5))
-    pygame.draw.line(surf, MARBLE_DEEP, (pw // 2 - 7, ph - 2), (pw // 2 + 6, ph - 2))
-    return scale(outline(surf, OUTLINE))
-
-
-_ATHENA = [  # left half; the crest, helmet, aegis and belt are gilded
-    ".........r",
-    ".......rrr",
-    "......rrRR",
-    "......rRgg",
-    ".....LgggG",
-    ".....gLggg",
-    ".....ggGgg",
-    ".....gmmmm",
-    ".....gmkLm",
-    ".....gmmLm",
-    ".....gsmmm",
-    "......smms",
-    ".......sss",
-    ".......mmm",
-    "....Lmmmmm",
-    "..LmmGgGgg",
-    ".LmmgGgggG",
-    ".Lms.gGggg",
-    ".Lms.GggGg",
-    ".Lms..GgGg",
-    ".Lms.mmmmm",
-    ".smm.mLmmm",
-    "..mm.ggggg",
-    "..sm.mLmsm",
-    ".....mLmsm",
-    ".....mLmsm",
-    "....LmLmsm",
-    "....LmLmsm",
-    "....LmLmsm",
-    "....LmLmsm",
-    "...LmmLmsm",
-    "...LmmLmsm",
-    "...LmmLmsm",
-    "...LmmLmsm",
-    "...LmmLmsm",
-    "...LmsLmsm",
-    "...bbbbbbb",
-    "...LmsLmsm",
-    "...ssssmms",
-]
-_ATHENA_PALETTE = {"L": MARBLE_LIGHT, "m": MARBLE, "s": MARBLE_SHADE, "k": (96, 90, 96),
-                   "g": GOLD, "G": BRONZE_DARK, "r": PAINT_RED, "R": shade(PAINT_RED, -0.25),
-                   "b": PAINT_BLUE}
-_OWL = [
-    "o.o",
-    "ooo",
-    "kok",
-    "oLo",
-    "ooo",
-    ".y.",
-]
-
-
-@cached
-def athena_statue(w: int = 3, h: int = 4, variant: int = 0) -> pygame.Surface:
-    """Athena in helmet and aegis with spear and shield, an owl on her hand."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    cx, foot = pw // 2, ph - 14
-    figure = from_grid(mirrored(_ATHENA), _ATHENA_PALETTE)
-    fw, fh = figure.get_size()
-    dim = pygame.Surface((fw // 3, fh), pygame.SRCALPHA)                     # shaded right side
-    dim.fill((206, 200, 206, 255))
-    figure.blit(dim, (fw - fw // 3, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    left, top = cx - fw // 2, foot - fh
-
-    # Round shield leaning at her side, painted with a gorgon-red star
-    shield = pygame.Rect(cx + 5, foot - 17, 17, 17)
-    pygame.draw.ellipse(surf, BRONZE_DARK, shield)
-    pygame.draw.ellipse(surf, GOLD, shield.inflate(-2, -2))
-    pygame.draw.ellipse(surf, PAINT_BLUE, shield.inflate(-6, -6))
-    pygame.draw.line(surf, BRONZE_LIGHT, (shield.left + 4, shield.top + 2),
-                     (shield.left + 8, shield.top + 1))
-    stamp(surf, ["g.g", "ggg", ".g."], {"g": GOLD}, (shield.centerx, shield.centery - 1))
-
-    surf.blit(figure, (left, top))
-    # Spear in the hand on the left, owl on the raised hand on the right
-    spear_x = left
-    pygame.draw.line(surf, WOOD, (spear_x, top + 1), (spear_x, foot - 1))
-    pygame.draw.rect(surf, BRONZE_LIGHT, (spear_x - 1, top - 1, 3, 4))
-    surf.set_at((spear_x, top - 2), BRONZE_LIGHT)
-    pygame.draw.rect(surf, MARBLE_LIGHT, (spear_x, top + 20, 3, 3))
-    pygame.draw.rect(surf, MARBLE_SHADE, (left + fw - 5, top + 15, 7, 3))
-    pygame.draw.line(surf, MARBLE, (left + fw - 5, top + 15), (left + fw + 1, top + 15))
-    stamp(surf, _OWL, {"o": GOLD, "k": (60, 44, 36), "L": BRONZE_LIGHT, "y": BRONZE_DARK},
-          (left + fw - 2, top + 9))
-
-    # Pedestal: a stepped marble block with a painted meander
-    pygame.draw.rect(surf, MARBLE_LIGHT, (5, foot, pw - 10, 3))
-    pygame.draw.rect(surf, MARBLE, (7, foot + 3, pw - 14, 8))
-    pygame.draw.line(surf, MARBLE_DEEP, (7, foot + 3), (pw - 8, foot + 3))
-    pygame.draw.rect(surf, MARBLE_SHADE, (pw - 10, foot + 4, 3, 7))
-    for x in range(9, pw - 13, 5):
-        stamp(surf, ["bbbb", "b..b", "b.bb"], {"b": PAINT_BLUE_DARK}, (x, foot + 5))
-    pygame.draw.rect(surf, MARBLE, (4, ph - 3, pw - 8, 2))
-    pygame.draw.line(surf, MARBLE_LIGHT, (4, ph - 3), (pw - 5, ph - 3))
-    return scale(outline(surf, OUTLINE))
-
-
-def statue_footprint(w: int, h: int) -> Rects:
-    pw, ph = w * T, h * T
-    return [(4, ph - 13, pw - 8, 12)]

@@ -44,8 +44,8 @@
   "npcs": [
     {
       "id": "elder_theron", "name": "Elder Theron", "x": 8, "y": 5, "condition": {"flag": "theron_invited"},
-      "color": [180, 180, 180], "hair": [214, 210, 200], "skin": [198, 152, 112],
-      "hair_style": "elder", "bearded": true, "face": "wise",
+      "color": [190, 178, 158], "hair": [226, 222, 214], "skin": [200, 150, 106],
+      "hair_style": "elder", "bearded": true, "face": "wise", "wreath": true, "outfit": "himation", "trim": [112, 62, 96],
       "dialogue": [
         {"condition": {"flag": "theron_told"}, "lines": ["Keep that branch close, Kallinos. Olive wood has a long memory."]},
         {"script": "theron_talks"}

@@ -13,7 +13,7 @@ from states.pause_pages import PAGES, Page
 from systems import controls
 from ui.effects import draw_veil
 from ui.menu import Menu
-from ui.widgets import draw_list, draw_panel, draw_shadowed_text, font
+from ui.widgets import draw_list, draw_meander, draw_panel, draw_shadowed_text, font
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -28,14 +28,15 @@ class PauseMenu(State):
     """
 
     VEIL_ALPHA = 150
-    NAV_PANEL = pygame.Rect(16, 48, 214, 496)
-    PAGE_PANEL = pygame.Rect(242, 48, 542, 496)
-    PAGE_MARGIN = (24, 20)
-    TITLE_HEIGHT = 40              # page title and the rule below it
-    HINT_Y = s.SCREEN_HEIGHT - 38
+    NAV_PANEL = pygame.Rect(16, 36, 218, 516)
+    PAGE_PANEL = pygame.Rect(244, 36, 540, 516)
+    PAGE_MARGIN = (28, 28)
+    TITLE_HEIGHT = 44              # page title and the Greek key below it
+    KEY_HEIGHT = 10
+    HINT_Y = s.SCREEN_HEIGHT - 32
     NAV_ROW_HEIGHT = 44
     HINT = "Up / Down  choose     Enter  open     Esc  close"
-    ASK_PANEL = pygame.Rect(180, 218, 440, 164)
+    ASK_PANEL = pygame.Rect(170, 210, 460, 172)
     NO, YES = "No", "Yes"
 
     def __init__(self, game: Game) -> None:
@@ -112,17 +113,17 @@ class PauseMenu(State):
         draw_veil(surface, self.VEIL_ALPHA)
         nav = self.NAV_PANEL
         draw_panel(surface, nav, ornate=True)
-        draw_list(surface, self._nav, pygame.Rect(nav.x + 14, nav.y + 26, nav.w - 28, nav.h),
+        draw_list(surface, self._nav, pygame.Rect(nav.x + 16, nav.y + 38, nav.w - 32, nav.h),
                   self.NAV_ROW_HEIGHT, self.time, active=not self._inside)
 
         panel, page = self.PAGE_PANEL, self._page
         draw_panel(surface, panel, ornate=True)
         area = panel.inflate(-2 * self.PAGE_MARGIN[0], -2 * self.PAGE_MARGIN[1])
         draw_shadowed_text(surface, page.title, font(30), area.topleft, s.COLOR_TITLE_GOLD)
-        rule_y = area.y + self.TITLE_HEIGHT - 6
-        pygame.draw.line(surface, s.COLOR_ACCENT_GOLD, (area.x, rule_y), (area.right, rule_y), 2)
-        area.y += self.TITLE_HEIGHT + 6
-        area.h -= self.TITLE_HEIGHT + 6
+        draw_meander(surface, pygame.Rect(area.x, area.y + self.TITLE_HEIGHT - self.KEY_HEIGHT,
+                                          area.w, self.KEY_HEIGHT), framed=False)
+        area.y += self.TITLE_HEIGHT + 12
+        area.h -= self.TITLE_HEIGHT + 12
         page.draw(surface, area, self._inside)
 
         draw_shadowed_text(surface, page.hint if self._inside else self.HINT, font(22),
@@ -134,15 +135,15 @@ class PauseMenu(State):
         draw_veil(surface, self.VEIL_ALPHA)
         panel = self.ASK_PANEL
         draw_panel(surface, panel, ornate=True)
-        y = panel.y + 26
+        y = panel.y + 32
         for line in self._question.split("\n"):
             draw_shadowed_text(surface, line, font(24), (panel.centerx, y), anchor="midtop")
             y += font(24).get_linesize()
         for i, option in enumerate(self._answer.options):
             chosen = i == self._answer.selected
             x = panel.centerx + (i * 2 - 1) * 70
-            draw_shadowed_text(surface, option, font(30), (x, panel.bottom - 34),
+            draw_shadowed_text(surface, option, font(30), (x, panel.bottom - 44),
                                s.COLOR_TITLE_GOLD if chosen else s.COLOR_SAND, anchor="center")
             if chosen:
-                pygame.draw.line(surface, s.COLOR_TITLE_GOLD, (x - 26, panel.bottom - 16),
-                                 (x + 26, panel.bottom - 16), 2)
+                pygame.draw.line(surface, s.COLOR_TITLE_GOLD, (x - 26, panel.bottom - 26),
+                                 (x + 26, panel.bottom - 26), 2)

@@ -7,7 +7,9 @@ from dataclasses import dataclass
 
 import pygame
 
-from systems.sprites import furniture, nature, structures
+from systems.sprites import (
+    furniture, house, nature, sanctuary, structures, temple, village,
+)
 
 # Layers, bottom to top
 GROUND = "ground"      # baked under characters (walls, houses, doors)
@@ -61,21 +63,37 @@ class ObjectType:
 
 
 OBJECT_TYPES: dict[str, ObjectType] = {
-    # Buildings and props
-    "house": ObjectType(structures.house, SORTED, structures.house_footprint,
+    # Buildings
+    "house": ObjectType(house.house, SORTED, house.house_footprint,
                         structures.building_shadow, see_through=True, options=("door",)),
-    "temple": ObjectType(structures.temple, SORTED, structures.temple_footprint,
+    "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint,
                          structures.building_shadow, see_through=True),
     "stone_wall": ObjectType(structures.stone_wall, shadow=structures.stone_wall_shadow),
     "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
                         structures.fence_shadow, tiled=True),
+    # Village
     "well": ObjectType(structures.well, SORTED, structures.well_footprint,
                        structures.small_shadow),
     "amphorae": ObjectType(structures.amphorae, SORTED, structures.amphorae_footprint,
                            structures.small_shadow),
-    "sign": ObjectType(furniture.sign, SORTED, furniture.post_footprint, furniture.post_shadow),
-    "notice_board": ObjectType(furniture.notice_board, SORTED, furniture.base_footprint,
+    "sign": ObjectType(village.sign, SORTED, furniture.post_footprint, furniture.post_shadow),
+    "notice_board": ObjectType(village.notice_board, SORTED, furniture.base_footprint,
                                structures.small_shadow),
+    "herm": ObjectType(village.herm, SORTED, furniture.post_footprint, furniture.post_shadow),
+    "votive_shrine": ObjectType(village.votive_shrine, SORTED, furniture.post_footprint,
+                                furniture.post_shadow),
+    "bronze_tripod": ObjectType(village.bronze_tripod, SORTED, furniture.post_footprint,
+                                furniture.post_shadow),
+    "pithoi": ObjectType(village.pithoi, SORTED, furniture.base_footprint,
+                         structures.small_shadow),
+    "olive_press": ObjectType(village.olive_press, SORTED, furniture.base_footprint,
+                              structures.small_shadow),
+    "beehives": ObjectType(village.beehives, SORTED, furniture.base_footprint,
+                           structures.small_shadow),
+    "grape_arbor": ObjectType(village.grape_arbor, SORTED, village.arbor_footprint,
+                              village.arbor_shadow, see_through=True),
+    "market_stall": ObjectType(village.market_stall, SORTED, village.stall_footprint,
+                               village.stall_shadow, see_through=True),
     # Interiors: home
     "doorway": ObjectType(furniture.doorway),
     "rug": ObjectType(furniture.rug),
@@ -94,14 +112,14 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "chest": ObjectType(furniture.chest, SORTED, furniture.base_footprint,
                         furniture.floor_shadow, harvestable=True),
     # Interiors: temple
-    "altar": ObjectType(furniture.altar, SORTED, furniture.altar_footprint,
+    "altar": ObjectType(sanctuary.altar, SORTED, sanctuary.altar_footprint,
                         furniture.floor_shadow),
-    "brazier": ObjectType(furniture.brazier, SORTED, furniture.post_footprint,
+    "brazier": ObjectType(sanctuary.brazier, SORTED, furniture.post_footprint,
                           furniture.post_shadow, frames=furniture.FIRE_FRAMES,
                           frame_ms=furniture.FIRE_FRAME_MS, light=furniture.FIRE_LIGHT),
-    "column": ObjectType(furniture.column, SORTED, furniture.post_footprint,
+    "column": ObjectType(sanctuary.column, SORTED, furniture.post_footprint,
                          furniture.post_shadow, see_through=True),
-    "athena_statue": ObjectType(furniture.athena_statue, SORTED, furniture.statue_footprint,
+    "athena_statue": ObjectType(sanctuary.athena_statue, SORTED, sanctuary.statue_footprint,
                                 furniture.floor_shadow),
     # Nature
     "olive_tree": ObjectType(nature.olive_tree, SORTED, nature.olive_tree_footprint,

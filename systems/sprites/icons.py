@@ -4,18 +4,15 @@ from __future__ import annotations
 
 import pygame
 
-from systems.sprites.characters import PLAYER_LOOK
+from systems.sprites.looks import PLAYER_LOOK
+from systems.sprites.ornaments import GLAZE, GOLD_LEAF
+from systems.sprites.palette import INK, LINEN
 from systems.sprites.pixel_art import cached, from_grid, lerp, scale
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
 
 _PALETTE = {
-    "o": (40, 28, 24),
-    "c": (250, 242, 222),
-    "C": (220, 204, 170),
-    "k": (92, 58, 34),
-    "g": (241, 196, 15),
-    "G": (176, 128, 30),
-    "y": (255, 236, 150),
+    "o": INK, "c": LINEN.glow, "C": LINEN.mid, "k": GLAZE.light,
+    "l": GOLD_LEAF.glow, "g": GOLD_LEAF.light, "G": GOLD_LEAF.mid, "d": GOLD_LEAF.dark,
 }
 
 _BUBBLE = [
@@ -32,20 +29,10 @@ _BUBBLE = [
     "....o....",
 ]
 
-_LAUREL = [
-    "...yy.....yy....",
-    "..ygG....ygG....",
-    ".ygG....ygG...y.",
-    "GGGGGGGGGGGGGGgy",
-    ".ygG....ygG...y.",
-    "..ygG....ygG....",
-    "...yy.....yy....",
-]
-
 _ARROW = [
     "ooooooo",
-    "oggggGo",
-    ".ogggo.",
+    "olggGdo",
+    ".ogGdo.",
     "..oGo..",
     "...o...",
 ]
@@ -63,15 +50,8 @@ def continue_arrow() -> pygame.Surface:
     return scale(from_grid(_ARROW, _PALETTE))
 
 
-@cached
-def laurel(flip: bool = False) -> pygame.Surface:
-    """Gold laurel sprig framing the selected menu option."""
-    surf = from_grid(_LAUREL, _PALETTE)
-    return scale(pygame.transform.flip(surf, True, False) if flip else surf)
-
-
 _ICON_SKY = ((44, 28, 78), (148, 66, 108), (232, 128, 88), (250, 192, 122))
-_ICON_FRAME = (176, 128, 30)
+_ICON_FRAME = GOLD_LEAF.mid
 
 
 @cached

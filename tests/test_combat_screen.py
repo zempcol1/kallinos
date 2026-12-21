@@ -9,6 +9,11 @@ import pytest
 
 from entities.enemy import Enemy
 from entities.player import Player
+from systems import content
+from systems.battle import ENEMY
+from systems.sprites.creatures import ATTACK, HURT, IDLE
+from ui import battle_hud as hud
+from ui.widgets import font, wrap_text
 
 DUMMY = {"id": "dummy", "name": "Dummy", "hp": 200, "attack": 3, "defense": 0, "xp_reward": 100,
          "crit_chance": 0, "moves": [{"text": "It waits."}]}
@@ -107,3 +112,25 @@ def test_two_keys_in_one_frame_close_the_fight_only_once(play, fight):
     play.step(2)
     assert play.won == [True]
     assert play.state == "Exploration" and play.game.running
+
+
+def test_the_enemy_shows_what_happens_to_it(play, fight):
+    stage = fight()._stage
+    assert stage._enemy_pose() == IDLE
+    stage.lunge(ENEMY)
+    assert stage._enemy_pose() == ATTACK
+    stage.hit(ENEMY, 3)
+    assert stage._enemy_pose() == HURT                  # a blow interrupts its attack
+    play.step(60)
+    assert stage._enemy_pose() == IDLE
+
+
+def test_names_and_descriptions_fit_the_panels():
+    name_width = hud.LIST_PANEL.w - hud.MENU_TEXT_X - hud.PADDING - font(24).size("x99")[0]
+    text_width = hud.LIST_PANEL.w - 2 * hud.PADDING
+    supplies = [item for item in content.items().values() if item["type"] == "consumable"]
+    for entry in [*content.skills().values(), *supplies]:
+        assert font(30).size(entry["name"])[0] <= name_width, entry["name"]
+        assert len(wrap_text(entry["description"], font(24), text_width)) <= 3, entry["name"]
+    for foe in content.enemies().values():
+        assert font(30).size(foe["name"])[0] <= hud.ENEMY_PANEL.w - 2 * hud.PADDING, foe["name"]

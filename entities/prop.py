@@ -28,6 +28,7 @@ class Prop:
     """
 
     SEE_THROUGH_ALPHA = 140
+    HIDING_SHARE = 0.2            # covering this much of the player makes a prop fade
     GLOW_ALPHA = 160              # strongest golden glow (scripts set ``glow`` 0–1)
     REACH = (int(s.SCALED_TILE * 1.4), s.SCALED_TILE)   # interaction margin (x, y)
     PROMPT_LIFT = s.SCALED_TILE * 5 // 4                # prompt bubble height above the base
@@ -56,6 +57,7 @@ class Prop:
         self._options = kind.options_from(data)
         self._sprite = kind.draw(*self._draw_args, **self._options)
         self._faded_sprite: pygame.Surface | None = None
+        self._mask: pygame.Mask | None = None
 
     @property
     def sprite(self) -> pygame.Surface:
@@ -79,7 +81,7 @@ class Prop:
             return None
         self.harvested = True
         self._sprite = self._kind.draw(*self._draw_args, ripe=False, **self._options)
-        self._faded_sprite = None
+        self._faded_sprite = self._mask = None
         return self.harvest
 
     def interaction_rect(self) -> pygame.Rect:
@@ -109,7 +111,15 @@ class Prop:
     def update_fade(self, sprite_rect: pygame.Rect, feet_y: int) -> None:
         """Fade if the given character stands behind this prop and is hidden by it."""
         self.faded = (self._kind.see_through and feet_y < self.depth
-                      and self.rect.colliderect(sprite_rect))
+                      and self.rect.colliderect(sprite_rect) and self._hides(sprite_rect))
+
+    def _hides(self, area: pygame.Rect) -> bool:
+        """Whether painted pixels, not just the sprite's empty corners, cover the area."""
+        if self._mask is None:
+            self._mask = pygame.mask.from_surface(self._sprite)
+        covered = self._mask.overlap_area(pygame.Mask(area.size, fill=True),
+                                          (area.x - self.rect.x, area.y - self.rect.y))
+        return covered > self.HIDING_SHARE * area.w * area.h
 
     def _render_light(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         """The flickering pool of firelight on the ground around the prop."""

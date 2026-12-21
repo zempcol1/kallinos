@@ -125,15 +125,6 @@ def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) 
     return big.convert() if pygame.display.get_surface() else big
 
 
-def speckle(surf: pygame.Surface, rng: random.Random, color: Color, count: int,
-            area: pygame.Rect | None = None) -> None:
-    """Scatter single pixels of one color at random positions."""
-    area = area or surf.get_rect()
-    for _ in range(count):
-        surf.set_at((rng.randrange(area.left, area.right),
-                     rng.randrange(area.top, area.bottom)), color)
-
-
 def seeded(*parts: object) -> random.Random:
     """A deterministic RNG so procedural sprites look the same every run."""
     return random.Random("|".join(str(p) for p in parts))

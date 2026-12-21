@@ -6,7 +6,7 @@ Built with Python and pygame-ce; all art, music and sound are generated in code.
 
 <p align="center">
   <img src="docs/prologue.png" width="49%" alt="The prologue: a black-figure vase frieze of the Muse playing her lyre">
-  <img src="docs/village.png" width="49%" alt="Kallinos in the village of Kyrillos, between the great plane tree and the houses">
+  <img src="docs/village.png" width="49%" alt="Kallinos and Elder Theron before the painted temple of Kyrillos, beside the great plane tree">
 </p>
 
 ## Quick start

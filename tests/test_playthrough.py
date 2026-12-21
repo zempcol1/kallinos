@@ -1,8 +1,8 @@
 """End-to-end: the game played headlessly through real key presses.
 
 The fight needs no seeded dice: Kallinos (35 HP, 3–6 damage a hit with the
-branch) always outlasts the Vátrachos (18 HP, at most 4 a hit), and at 1 HP
-he always falls to its first lunge.
+branch) outlasts the Vátrachos (18 HP, about 4 a hit), and at 1 HP he always
+falls to its first move, a lunge that never misses.
 """
 
 from __future__ import annotations
@@ -31,7 +31,25 @@ def walk_into_boulder_zone(play) -> None:
     play.step(2)
 
 
-def fight_until_over(play, key: int = pygame.K_RETURN, limit: int = 12) -> None:
+def leave_by_the_door(play, direction: str, x: int, y: int) -> None:
+    """Walk from a tile through the door next to it, until the next map has faded in."""
+    play.player.place(x, y)
+    play.hold(({"up": pygame.K_UP, "down": pygame.K_DOWN}[direction],), 60)
+    play.step(60)
+
+
+def talk_to(play, x: int, y: int, facing: str) -> None:
+    """From a tile, use whoever is in front, and hear them out."""
+    play.player.place(x, y)
+    play.player.facing = facing
+    play.step(2)
+    play.press(pygame.K_e, settle=2)
+    assert play.state == "Dialogue"
+    play.advance_dialogue()
+    play.step(2)
+
+
+def fight_until_over(play, key: int = pygame.K_RETURN, limit: int = 40) -> None:
     """Attack every round (and confirm the result screen) until combat closes."""
     for _ in range(limit):
         if play.state != "Combat":
@@ -96,7 +114,7 @@ def test_tutorial_from_title_to_village(play):
     assert play.state == "Combat"
     play.step(60)                                   # battle intro
 
-    for _ in range(3):
+    for _ in range(4):
         play.press(pygame.K_DOWN)
     play.press(pygame.K_RETURN)                     # Flee: not from the tutorial fight
     assert play.state == "Combat"
@@ -107,8 +125,8 @@ def test_tutorial_from_title_to_village(play):
     hurt = player.hp
     assert 0 < hurt < player.max_hp
 
-    play.press(pygame.K_DOWN)
-    play.press(pygame.K_DOWN)
+    for _ in range(3):
+        play.press(pygame.K_DOWN)
     play.press(pygame.K_RETURN)                     # Item
     play.press(pygame.K_RETURN, settle=ROUND_FRAMES)    # Figs
     assert not player.inventory.has_item("figs")
@@ -125,20 +143,54 @@ def test_tutorial_from_title_to_village(play):
     play.step(80)
     play.press(pygame.K_RETURN)
 
-    # The village: everything Kallinos earned came along
+    # The next morning at home: everything Kallinos earned came along
     assert play.state == "Exploration"
-    assert play.game.session.current_map == "village"
+    session = play.game.session
+    assert session.current_map == "kallinos_house"
     assert player.xp == 10 and player.inventory.has_item("olive_branch")
-    play.step(60)
-    player.place(16, 7)
-    player.facing = "up"
-    play.step(2)
-    play.press(pygame.K_e, settle=2)
-    assert play.state == "Dialogue"                 # Elder Theron
+    play.wait_for("Dialogue")                       # Mother
     play.advance_dialogue()
 
+    # A nap in bed heals
+    player.hp = 1
+    player.place(9, 4)
+    player.facing = "right"
+    play.step(2)
+    play.press(pygame.K_e, settle=60)
+    play.press(pygame.K_e, settle=2)                # finish typing, if it still is
+    play.press(pygame.K_e, settle=200)
+    assert play.state == "Exploration" and player.hp == player.max_hp
+
+    # Out of the door, to Elder Theron: a new quest, and he goes inside
+    leave_by_the_door(play, "down", 5, 8)
+    assert session.current_map == "village"
+    talk_to(play, 16, 7, "up")
+    play.step(200)
+    assert play.scene._quests.active and not play.scene.get_npc("elder_theron").visible
+    leave_by_the_door(play, "up", 15, 6)
+    assert session.current_map == "temple"
+    talk_to(play, 8, 6, "up")
+    assert not play.scene._quests.active and player.xp == 15
+    leave_by_the_door(play, "down", 6, 9)
+    assert session.current_map == "village" and session.current_spawn == "temple"
+    assert play.scene.get_npc("elder_theron") is None
+
     play.press(pygame.K_ESCAPE)
+    assert play.state == "PauseMenu"
+    play.press(pygame.K_UP)                         # Quit to Title is the last page
+    play.press(pygame.K_RETURN)
+    play.press(pygame.K_RIGHT)
+    play.press(pygame.K_RETURN)                     # Yes
     assert play.state == "MainMenu"
+
+    # The village was auto-saved on arrival: Continue picks it up
+    play.press(pygame.K_SPACE)
+    assert play.game.session.player is player
+    play.press(pygame.K_RETURN)
+    play.wait_for("Exploration")
+    assert play.game.session.current_map == "village"
+    assert play.player is not player
+    assert play.player.xp == 15 and play.player.inventory.weapon["id"] == "olive_branch"
 
 
 def test_defeat_then_retry_restores_the_checkpoint(play):

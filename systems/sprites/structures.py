@@ -13,7 +13,7 @@ import pygame
 
 import settings as s
 from systems.sprites.pixel_art import (
-    cached, lerp, outline, scale, seeded, shade, stamp,
+    cached, canvas, lerp, outline, scale, seeded, shade, stamp,
 )
 
 T = s.TILE_SIZE
@@ -65,10 +65,6 @@ LEAF = (76, 120, 56)
 MOSS = (96, 124, 64)
 
 Shapes = list[tuple[str, tuple[int, int, int, int]]]
-
-
-def _canvas(w: int, h: int) -> pygame.Surface:
-    return pygame.Surface((w * T, h * T), pygame.SRCALPHA)
 
 
 # ── House ────────────────────────────────────────────────────────────────────
@@ -142,7 +138,7 @@ _AMPHORA_PALETTE = {"L": TERRACOTTA_GLOW, "l": TERRACOTTA, "d": TERRACOTTA_DARK,
                     "D": TERRACOTTA_DEEP, "k": (60, 40, 36)}
 
 
-def _amphora(surf: pygame.Surface, x: int, y: int, tall: bool) -> None:
+def amphora_jar(surf: pygame.Surface, x: int, y: int, tall: bool) -> None:
     """A clay jar standing with its foot centered at (x, y); short jars lose the neck."""
     rows = _AMPHORA if tall else _AMPHORA[2:]
     stamp(surf, rows, _AMPHORA_PALETTE, (x - 3, y - len(rows) + 1))
@@ -155,7 +151,7 @@ def house(w: int = 6, h: int = 4, variant: int = 0, door: int | None = None) -> 
     ``door`` is the door's tile column (default: the middle); ``variant``
     picks the wall wash and the small details (flowers, jars, a vine).
     """
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("house", w, h, variant)
     wash, wash_light, wash_shade, wash_deep = WALL_WASHES[variant % len(WALL_WASHES)]
@@ -205,7 +201,7 @@ def house(w: int = 6, h: int = 4, variant: int = 0, door: int | None = None) -> 
         if 0 <= col < w:
             _window(surf, col * T + 5, roof_h + 6, flowers=(col + variant) % 2 == 0)
     if variant % 2 == 0:                       # storage jars by the door
-        _amphora(surf, frame.right + 4, ph - 2, tall=True)
+        amphora_jar(surf, frame.right + 4, ph - 2, tall=True)
     if variant % 3 == 1:                       # a vine climbing the left corner
         for y in range(roof_h + 2, ph - 3):
             x = wall.left + 2 + round(math.sin(y * 0.7) * 1.5)
@@ -261,7 +257,7 @@ def stone_wall(w: int, h: int, variant: int = 0) -> pygame.Surface:
     On walls taller than the face, the top stays transparent so the map's
     grass reads as the raised bank behind the wall.
     """
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("stone_wall", w, h, variant)
     face_h = min(ph - 4, 28)
@@ -417,7 +413,7 @@ _OWL = [  # Athena's owl, painted in the pediment
 def temple(w: int = 7, h: int = 6, variant: int = 0) -> pygame.Surface:
     """Doric temple from the front and above: steps, columns, painted frieze,
     a pediment with Athena's owl and the long tiled roof behind it."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     cx = pw // 2
     steps_h = 9
@@ -507,7 +503,7 @@ def temple_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 @cached
 def well(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Stone well with a wooden frame, rope and bucket."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("well", w, h, variant)
     ring = pygame.Rect(3, ph - 18, pw - 6, 10)
@@ -545,11 +541,11 @@ def well_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 @cached
 def amphorae(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A few clay storage jars."""
-    surf = _canvas(w, h)
+    surf = canvas(w, h)
     pw, ph = surf.get_size()
     for i in range(w * 2):
         x = 4 + i * 7 + (variant % 2)
-        _amphora(surf, x, ph - 2, tall=(i + variant) % 2 == 0)
+        amphora_jar(surf, x, ph - 2, tall=(i + variant) % 2 == 0)
     return scale(outline(surf, OUTLINE))
 
 

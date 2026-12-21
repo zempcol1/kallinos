@@ -17,6 +17,7 @@ RIGHT = (pygame.K_RIGHT, pygame.K_d)
 CONFIRM = (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e)   # menus, dialogue, cards
 INTERACT = (pygame.K_e, pygame.K_RETURN)                  # on the map (Space stays free)
 CANCEL = (pygame.K_ESCAPE,)
+BACK = (*CANCEL, pygame.K_BACKSPACE)                      # one step back inside menus
 MUTE = (pygame.K_m,)
 
 

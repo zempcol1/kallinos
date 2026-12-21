@@ -6,7 +6,8 @@ import pygame
 
 import settings as s
 from systems.camera import Camera
-from systems.map_system import TILE_GRASS, TILE_PATH, TileMap
+from systems.map_system import TileMap
+from systems.sprites.tiles import CLAY_ID, GRASS_ID, PATH_ID, PLASTER_WALL_ID, WALL_TOP_ID
 
 T = s.SCALED_TILE
 
@@ -24,9 +25,25 @@ def test_size_tiles_and_defaults():
     tile_map = make_map()
     assert (tile_map.pixel_width, tile_map.pixel_height) == (6 * T, 5 * T)
     assert tile_map.display_name == "test"
-    assert tile_map.tile_at(T * 1.5, T * 1.5) == TILE_PATH
-    assert tile_map.tile_at(5, 5) == TILE_GRASS
+    assert tile_map.tile_at(T * 1.5, T * 1.5) == PATH_ID
+    assert tile_map.tile_at(5, 5) == GRASS_ID
     assert tile_map.tile_at(-5, 5) is None
+
+
+def test_bare_ground():
+    tile_map = make_map()
+    assert tile_map.is_bare(T * 1.5, T * 1.5)
+    assert not tile_map.is_bare(5, 5)
+    assert not tile_map.is_bare(-5, 5)
+
+
+def test_solid_ground_blocks():
+    wall, top, floor = PLASTER_WALL_ID, WALL_TOP_ID, CLAY_ID
+    tile_map = make_map(ground=[[top] * 6, [top, wall, wall, wall, wall, top],
+                                *[[top, floor, floor, floor, floor, top]] * 2, [top] * 6])
+    assert pygame.Rect(T, 2 * T, 4 * T, 2 * T).collidelist(tile_map.collisions) == -1
+    for col, row in ((2, 1), (0, 2), (5, 3), (3, 4)):
+        assert pygame.Rect(col * T, row * T, T, T).collidelist(tile_map.collisions) != -1
 
 
 def test_map_edges_are_walls():
@@ -76,6 +93,16 @@ def test_fig_tree_is_harvested_once():
     assert tree.pick() == "figs"
     assert not tree.can_harvest and tree.pick() is None
     assert tree.sprite is not ripe
+
+
+def test_fires_flicker_with_the_clock(monkeypatch):
+    fire = make_map(objects=[{"type": "hearth", "x": 1, "y": 1, "w": 2, "h": 2}]).props[0]
+    frames = set()
+    for ticks in range(0, 1000, 100):
+        monkeypatch.setattr(pygame.time, "get_ticks", lambda now=ticks: now)
+        frames.add(fire.sprite)
+        fire.render(pygame.Surface((6 * T, 5 * T)), 0, 0)
+    assert len(frames) > 1
 
 
 def test_camera_follows_and_clamps():

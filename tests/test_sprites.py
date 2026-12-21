@@ -7,9 +7,9 @@ import pytest
 
 import settings as s
 from systems.sprites import (
-    DIRECTIONS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look, app_icon,
-    battle_pose, character, character_shadow, combat_backdrop, continue_arrow, dirt_path,
-    earth, enemy, grass, interact_bubble, item, laurel, portrait, title,
+    DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
+    app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
+    dirt_path, earth, enemy, grass, interact_bubble, item, laurel, portrait, title,
 )
 from systems.sprites.characters import HAIR_STYLES
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES
@@ -24,7 +24,11 @@ FACES = ("plain", "cheeky", "bold", "worried", "wise")
 OBJECT_SIZES = {"house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well": (2, 2),
                 "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
                 "plane_tree": (6, 6), "aleppo_pine": (4, 5), "fig_tree": (3, 3),
-                "bush": (1, 1), "boulder": (2, 2)}
+                "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1), "notice_board": (2, 2),
+                "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2), "table": (2, 1),
+                "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2), "loom": (2, 2),
+                "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2), "column": (1, 3),
+                "athena_statue": (3, 4)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -44,6 +48,9 @@ def test_object_types_draw(type_name):
         assert kind.shadow(*geometry, 0)
     if kind.harvestable:
         assert has_pixels(kind.draw(*geometry, 0, ripe=False))
+    if kind.frames > 1:
+        frames = {kind.draw(*geometry, 0, frame=i) for i in range(kind.frames)}
+        assert len({surface.get_size() for surface in frames}) == 1
 
 
 def test_every_object_type_has_a_test_size():
@@ -83,6 +90,14 @@ def test_enemies_and_items():
     for item_id in ITEM_GENERATORS:
         assert has_pixels(item(item_id))
     assert item("not_drawn_yet") is None                # callers fall back to a color
+
+
+@pytest.mark.parametrize("tile_id", sorted(GROUND_TYPES))
+def test_ground_types_draw(tile_id):
+    kind = GROUND_TYPES[tile_id]
+    for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
+        for roll in range(5):
+            assert kind.draw(surround, roll).get_size() == (s.SCALED_TILE, s.SCALED_TILE)
 
 
 def test_tiles_icons_and_scenes():

@@ -4,13 +4,47 @@
       "id": "vatrachos",
       "name": "Vátrachos",
       "description": "A cat-sized marsh frog with unsettling amber eyes.",
+      "type": "beast",
       "hp": 18,
       "attack": 4,
       "defense": 1,
+      "speed": 3,
+      "crit_chance": 0,
       "xp_reward": 10,
-      "attack_text": "Vátrachos lunges!",
-      "attack_sound": "croak",
-      "defeat_text": "The Vátrachos croaks weakly and hops away!"
+      "defeat_text": "The Vátrachos croaks weakly and hops away!",
+      "moves": [
+        {
+          "text": "Vátrachos lunges!",
+          "sound": "croak",
+          "power": 1,
+          "accuracy": 1,
+          "weight": 5
+        },
+        {
+          "text": "Its tongue lashes out!",
+          "sound": "swoosh",
+          "power": 1.25,
+          "accuracy": 0.8,
+          "weight": 3,
+          "when": {"from_turn": 2}
+        },
+        {
+          "text": "Vátrachos puffs itself up!",
+          "sound": "puff",
+          "guard": 2,
+          "weight": 2,
+          "cooldown": 2,
+          "when": {"from_turn": 2}
+        },
+        {
+          "text": "A deafening CROAK!",
+          "sound": "croak",
+          "inflict": {"stun": 0.35},
+          "weight": 2,
+          "cooldown": 3,
+          "when": {"from_turn": 3}
+        }
+      ]
     }
   ]
 }

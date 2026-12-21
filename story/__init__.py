@@ -1,10 +1,6 @@
-"""Map story scripts. A map opts in with ``"script": "<id>"`` in its JSON."""
+"""Story logic: plays the JSON scripts in ``assets/data/scripts`` on their maps."""
 
 from story.map_script import MapScript
-from story.tutorial import TutorialScript
+from story.story_file import Story, load_story
 
-MAP_SCRIPTS: dict[str, type[MapScript]] = {
-    "tutorial": TutorialScript,
-}
-
-__all__ = ["MAP_SCRIPTS", "MapScript", "TutorialScript"]
+__all__ = ["MapScript", "Story", "load_story"]

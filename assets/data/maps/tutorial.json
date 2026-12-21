@@ -93,7 +93,7 @@
       ],
       "hair_style": "short",
       "face": "worried",
-      "dialogue_idle": [
+      "dialogue": [
         "Don't look at me like that. Just go check!",
         "And grab some figs from the tree first. In case you get hungry. Or hurt."
       ]
@@ -125,14 +125,15 @@
         40
       ],
       "face": "bold",
-      "dialogue_idle": []
+      "dialogue": []
     }
   ],
   "collisions": [
     {"x": 0, "y": 0, "w": 23, "h": 3, "note": "terrace walls"}
   ],
   "triggers": [
-    {"id": "boulder_zone", "x": 15.4, "y": 9.2, "w": 3, "h": 2.6}
+    {"id": "boulder_zone", "x": 15.4, "y": 9.2, "w": 3, "h": 2.6,
+     "script": "boulder", "condition": {"not": {"flag": "frog_beaten"}}}
   ],
   "item_pickups": [
     {"item_id": "olive_branch", "x": 12, "y": 10, "color": [140, 110, 60]}

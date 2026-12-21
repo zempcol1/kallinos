@@ -10,6 +10,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
+import settings as s
 from game.game import Game
 
 FRAME_MS = 16
@@ -110,6 +111,14 @@ def _display():
     pygame.display.set_mode((1, 1))
     yield
     pygame.quit()
+
+
+@pytest.fixture(autouse=True)
+def save_dir(tmp_path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Saves and preferences go to a throwaway folder, never the real one."""
+    folder = str(tmp_path / "saves")
+    monkeypatch.setattr(s, "SAVE_DIR", folder)
+    return folder
 
 
 @pytest.fixture

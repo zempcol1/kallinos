@@ -1,0 +1,57 @@
+{
+  "name": "kallinos_house",
+  "display_name": "Kallinos' House",
+  "script": "kallinos_house",
+  "music": "village",
+  "ambience": {"tint": [255, 236, 208], "vignette": true},
+  "width": 12,
+  "height": 10,
+  "player_start": [5, 8],
+  "ground": [
+    [7,7,7,7,7,7,7,7,7,7,7,7],
+    [7,8,8,8,8,8,8,8,8,8,8,7],
+    [7,8,8,8,8,8,8,8,8,8,8,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,4,4,4,4,4,4,4,4,4,4,7],
+    [7,7,7,7,7,4,7,7,7,7,7,7]
+  ],
+  "objects": [
+    {"type": "doorway", "x": 5, "y": 7, "w": 1, "h": 3},
+    {"type": "rug", "x": 4, "y": 5, "w": 3, "h": 2, "variant": 1},
+    {"type": "shelf", "x": 1, "y": 2, "w": 2, "h": 2},
+    {"type": "hearth", "x": 3.5, "y": 2.75, "w": 2, "h": 2, "examine": ["Barley porridge. Again."]},
+    {"type": "loom", "x": 7, "y": 2, "w": 2, "h": 2, "examine": ["Your mother's weaving. The pattern is an owl. Or a very angry pigeon."]},
+    {"type": "bed", "x": 10, "y": 3, "w": 1, "h": 2, "variant": 1, "examine": [{"script": "rest"}]},
+    {"type": "chest", "x": 9, "y": 3, "w": 1, "h": 1, "id": "kallinos_chest", "harvest": "figs", "harvest_text": "Figs, hidden under the winter blankets.", "examine": ["Winter blankets. No more figs."]},
+    {"type": "bed", "x": 9, "y": 6, "w": 2, "h": 2},
+    {"type": "table", "x": 1.25, "y": 5.5, "w": 2, "h": 1},
+    {"type": "stool", "x": 1.75, "y": 6.5, "w": 1, "h": 1},
+    {"type": "amphorae", "x": 1, "y": 8, "w": 1, "h": 1, "variant": 1},
+    {"type": "amphorae", "x": 7, "y": 8, "w": 1, "h": 1}
+  ],
+  "spawns": {
+    "bed": {"x": 9, "y": 4, "facing": "down"},
+    "door": {"x": 5, "y": 8, "facing": "up"}
+  },
+  "warps": [
+    {"x": 5, "y": 9.6, "w": 1, "h": 0.4, "to_map": "village", "to_spawn": "kallinos_house", "facing": "down"}
+  ],
+  "npcs": [
+    {
+      "id": "mother", "name": "Mother", "x": 6, "y": 3,
+      "color": [150, 88, 104], "trim": [226, 196, 128], "hair": [74, 48, 34], "skin": [226, 184, 146],
+      "hair_style": "curly", "face": "plain",
+      "dialogue": [
+        {"condition": {"flag": "theron_told"}, "lines": ["You have your thinking face on. What did the Elder want?", ["Kallinos", "I'm not sure he told me."]]},
+        {"lines": ["Go on, don't keep Elder Theron waiting. He is at the temple."]}
+      ]
+    }
+  ],
+  "collisions": [],
+  "triggers": [],
+  "item_pickups": []
+}

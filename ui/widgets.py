@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import functools
+import math
+from collections.abc import Sequence
 
 import pygame
 
 import settings as s
+from systems.sprites import laurel
+from ui.menu import Menu
 from ui.pixel_font import PixelFont
 
 PANEL_INSET = 5   # ornate panels: inner hairline distance from the border
@@ -17,6 +21,7 @@ BAR_FRAME = (30, 24, 36)
 BAR_BACK = (64, 58, 70)
 BAR_TRAIL = (242, 224, 204)
 BAR_SHINE = 50    # how much lighter the fill's top highlight is
+CURSOR_SWAY_MS = 300
 
 
 # Nominal font size → pixel scale of the pixel font (≤ 26 → 2×, ≤ 40 → 3×, ...)
@@ -101,6 +106,44 @@ def draw_shadowed_text(surface: pygame.Surface, text: str, text_font: PixelFont,
     offset = text_font.scale
     surface.blit(text_font.render(text, True, s.COLOR_BLACK), rect.move(offset, offset))
     return surface.blit(label, rect)
+
+
+def draw_wrapped_text(surface: pygame.Surface, text: str, text_font: PixelFont,
+                      pos: tuple[int, int], max_width: int,
+                      color: tuple = s.COLOR_WHITE) -> int:
+    """Shadowed text wrapped to ``max_width``; returns the y below the last line."""
+    x, y = pos
+    for line in wrap_text(text, text_font, max_width):
+        draw_shadowed_text(surface, line, text_font, (x, y), color)
+        y += text_font.get_linesize()
+    return y
+
+
+def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height: int,
+              time: float, active: bool = True, notes: Sequence[str] = ()) -> None:
+    """A menu's rows with the laurel cursor, scrolled to fit ``area``.
+
+    Args:
+        time: animation clock in ms (the cursor sways).
+        active: whether the keys go to this list; otherwise the selection is
+            only tinted, without the cursor.
+        notes: optional text per option, right-aligned (counts, prices).
+    """
+    cursor = laurel(flip=True)
+    text_x = area.x + cursor.get_width()
+    for row, (index, option) in enumerate(menu.window(area.h // row_height)):
+        selected = index == menu.selected
+        y = area.y + row * row_height
+        color = s.COLOR_SAND
+        if selected:
+            color = s.COLOR_TITLE_GOLD if active else s.COLOR_ACCENT_GOLD
+        rect = draw_shadowed_text(surface, option, font(24), (text_x, y + 4), color)
+        if index < len(notes):
+            draw_shadowed_text(surface, notes[index], font(24), (area.right, y + 4), color,
+                               anchor="topright")
+        if selected and active:
+            sway = round(math.sin(time / CURSOR_SWAY_MS) * 2)
+            surface.blit(cursor, cursor.get_rect(midright=(text_x - 6 + sway, rect.centery)))
 
 
 def draw_ornament_rules(surface: pygame.Surface, around: pygame.Rect, length: int = 70,

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import pygame
 
-from systems.sprites import nature, structures
+from systems.sprites import furniture, nature, structures
 
 # Layers, bottom to top
 GROUND = "ground"      # baked under characters (walls, houses, doors)
@@ -38,6 +38,9 @@ class ObjectType:
         harvestable: ``draw`` accepts ``ripe=False`` for the picked look.
         options: extra map JSON keys passed to ``draw`` as keywords (a house's
             ``door`` column).
+        frames: animation frames; with more than one, ``draw`` takes ``frame=``.
+        frame_ms: how long each frame shows.
+        light: ``(radius, color)`` of the light it casts around it (fires).
     """
 
     draw: Callable[..., pygame.Surface]
@@ -48,6 +51,9 @@ class ObjectType:
     see_through: bool = False
     harvestable: bool = False
     options: tuple[str, ...] = ()
+    frames: int = 1
+    frame_ms: int = 150
+    light: tuple[int, tuple[int, int, int]] | None = None
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""
@@ -67,6 +73,36 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                        structures.small_shadow),
     "amphorae": ObjectType(structures.amphorae, SORTED, structures.amphorae_footprint,
                            structures.small_shadow),
+    "sign": ObjectType(furniture.sign, SORTED, furniture.post_footprint, furniture.post_shadow),
+    "notice_board": ObjectType(furniture.notice_board, SORTED, furniture.base_footprint,
+                               structures.small_shadow),
+    # Interiors: home
+    "doorway": ObjectType(furniture.doorway),
+    "rug": ObjectType(furniture.rug),
+    "bed": ObjectType(furniture.bed, SORTED, furniture.full_footprint, furniture.floor_shadow),
+    "table": ObjectType(furniture.table, SORTED, furniture.full_footprint,
+                        furniture.floor_shadow),
+    "stool": ObjectType(furniture.stool, SORTED, furniture.stool_footprint,
+                        furniture.post_shadow),
+    "hearth": ObjectType(furniture.hearth, SORTED, furniture.hearth_footprint,
+                         structures.small_shadow, frames=furniture.FIRE_FRAMES,
+                         frame_ms=furniture.FIRE_FRAME_MS, light=furniture.FIRE_LIGHT),
+    "shelf": ObjectType(furniture.shelf, SORTED, furniture.base_footprint,
+                        furniture.floor_shadow),
+    "loom": ObjectType(furniture.loom, SORTED, furniture.base_footprint,
+                       furniture.floor_shadow),
+    "chest": ObjectType(furniture.chest, SORTED, furniture.base_footprint,
+                        furniture.floor_shadow, harvestable=True),
+    # Interiors: temple
+    "altar": ObjectType(furniture.altar, SORTED, furniture.altar_footprint,
+                        furniture.floor_shadow),
+    "brazier": ObjectType(furniture.brazier, SORTED, furniture.post_footprint,
+                          furniture.post_shadow, frames=furniture.FIRE_FRAMES,
+                          frame_ms=furniture.FIRE_FRAME_MS, light=furniture.FIRE_LIGHT),
+    "column": ObjectType(furniture.column, SORTED, furniture.post_footprint,
+                         furniture.post_shadow, see_through=True),
+    "athena_statue": ObjectType(furniture.athena_statue, SORTED, furniture.statue_footprint,
+                                furniture.floor_shadow),
     # Nature
     "olive_tree": ObjectType(nature.olive_tree, SORTED, nature.olive_tree_footprint,
                              nature.tree_shadow, see_through=True),

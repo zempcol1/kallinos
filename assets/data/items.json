@@ -13,6 +13,21 @@
       "type": "consumable",
       "description": "A handful of ripe figs from the garden. Sweet and filling.",
       "heal": 10
+    },
+    {
+      "id": "leather_cuirass",
+      "name": "Leather Cuirass",
+      "type": "armor",
+      "description": "Stiff, sun-cracked ox leather. It has outlived at least one owner.",
+      "defense_bonus": 2
+    },
+    {
+      "id": "owl_charm",
+      "name": "Owl Charm",
+      "type": "accessory",
+      "description": "A bronze owl on a cord. Its eyes seem to follow you, kindly.",
+      "attack_bonus": 1,
+      "defense_bonus": 1
     }
   ]
 }

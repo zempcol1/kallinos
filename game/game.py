@@ -10,9 +10,11 @@ from states.exploration import Exploration
 from states.dialogue import Dialogue
 from states.combat import Combat
 from states.game_over import GameOver
+from states.pause_menu import PauseMenu
 from states.title_card import TitleCard
-from systems import controls
+from systems import content, controls, save
 from systems.audio import Audio
+from systems.preferences import VOLUME_STEPS, Preferences
 from systems.sprites import app_icon
 
 
@@ -32,6 +34,8 @@ class Game:
         self.running = True
         self.session = GameSession(s.START_MAP)
         self.audio = Audio(enabled=audio)
+        self.preferences = Preferences.load()
+        self.apply_preferences()
 
         # State machine setup
         self.state_machine = StateMachine()
@@ -41,6 +45,7 @@ class Game:
         self.state_machine.register("combat", Combat(self))
         self.state_machine.register("game_over", GameOver(self))
         self.state_machine.register("title_card", TitleCard(self))
+        self.state_machine.register("pause_menu", PauseMenu(self))
 
         # Start on the main menu
         self.state_machine.push("main_menu")
@@ -80,6 +85,26 @@ class Game:
         """Start a fresh playthrough on the first map."""
         self.session = GameSession(s.START_MAP)
         self.state_machine.change("exploration", {"map": s.START_MAP})
+
+    # ── Saves and preferences ────────────────────────────────────────────────
+
+    def save_game(self, slot: str) -> bool:
+        """Write the playthrough to a slot; False if the disk refuses."""
+        session = self.session
+        place = content.load_map(session.current_map).get("display_name", session.current_map)
+        return save.write(slot, session.to_dict(with_position=slot != save.AUTO), place)
+
+    def load_game(self, saved: save.SaveSlot) -> None:
+        """Pick a playthrough up from a save, whatever is on screen now."""
+        self.session = GameSession.from_dict(saved.session)
+        params = {"map": self.session.current_map, "spawn": self.session.current_spawn}
+        if saved.session.get("map") == self.session.current_map:    # else the map is gone
+            params["position"] = saved.session.get("position")
+        self.state_machine.restart("exploration", params)
+
+    def apply_preferences(self) -> None:
+        self.audio.set_levels(self.preferences.music / VOLUME_STEPS,
+                              self.preferences.effects / VOLUME_STEPS)
 
     def quit(self) -> None:
         """Signal the main loop to stop."""

@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pygame
 
 import settings as s
 from entities.prop import Prop
+from entities.warp import Spawn, Warp
 from systems import content
-from systems.sprites import (
-    OBJECT_TYPES, OVERHEAD, SORTED, dirt_path, earth, grass, missing_tile, scale,
-)
+from systems.sprites import GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, missing_tile, scale
 
-TILE_GRASS = 0
-TILE_PATH = 1
-TILE_EARTH = 2
+# Neighbouring tiles in the order sprites expect: the four sides, then the corners
+_SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))
+_CORNERS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
 
 
 class TileMap:
@@ -25,11 +26,21 @@ class TileMap:
     - Overhead layer: objects drawn above characters.
 
     Object footprints (trunks, fence rails...) are added to ``collisions``.
+
+    ``check`` decides about entries with a ``condition`` (the session's
+    ``check``): objects, collisions, NPCs and pickups whose condition fails
+    are left out, so one map file can hold several story variants. Without
+    it, everything is built.
     """
 
     SHADOW_COLOR = (36, 30, 52, 72)   # cool, translucent: reads as late-afternoon shade
 
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict, check: Callable[[dict | None], bool] | None = None) -> None:
+        def present(key: str) -> list[dict]:
+            return [entry for entry in data.get(key, [])
+                    if check is None or check(entry.get("condition"))]
+
+        self.data = data        # the whole map file, story variants included
         self.name: str = data["name"]
         self.display_name: str = data.get("display_name", self.name)
         self.script: str | None = data.get("script")
@@ -41,13 +52,16 @@ class TileMap:
         self.player_start: tuple[int, int] = tuple(data["player_start"])
 
         self.ground: list[list[int]] = data["ground"]
-        self.objects: list[dict] = data.get("objects", [])
-        self.collisions: list[pygame.Rect] = [self._tile_rect(r)
-                                              for r in data.get("collisions", [])]
+        self.objects: list[dict] = present("objects")
+        self.collisions: list[pygame.Rect] = [self._tile_rect(r) for r in present("collisions")]
+        self.trigger_data: list[dict] = data.get("triggers", [])
         self.triggers: dict[str, pygame.Rect] = {t["id"]: self._tile_rect(t)
-                                                 for t in data.get("triggers", [])}
-        self.npc_data: list[dict] = data.get("npcs", [])
-        self.item_pickup_data: list[dict] = data.get("item_pickups", [])
+                                                 for t in self.trigger_data}
+        self.npc_data: list[dict] = present("npcs")
+        self.item_pickup_data: list[dict] = present("item_pickups")
+        self.spawns: dict[str, Spawn] = {name: Spawn(**spot)
+                                         for name, spot in data.get("spawns", {}).items()}
+        self.warps: list[Warp] = [Warp(w, self._tile_rect(w)) for w in data.get("warps", [])]
 
         # Pixel dimensions at scale
         self.pixel_width = self.width * s.SCALED_TILE
@@ -64,9 +78,9 @@ class TileMap:
         self._build()
 
     @classmethod
-    def load(cls, name: str) -> TileMap:
+    def load(cls, name: str, check: Callable[[dict | None], bool] | None = None) -> TileMap:
         """The map stored as ``assets/data/maps/<name>.json``."""
-        return cls(content.load_map(name))
+        return cls(content.load_map(name), check)
 
     @staticmethod
     def _tile_rect(r: dict) -> pygame.Rect:
@@ -76,6 +90,10 @@ class TileMap:
             round(r["w"] * s.SCALED_TILE), round(r["h"] * s.SCALED_TILE),
         )
 
+    def spawn(self, name: str | None) -> Spawn:
+        """Where to arrive: the named spawn, else ``player_start`` (also for old saves)."""
+        return self.spawns.get(name) or Spawn(*self.player_start)
+
     def get_trigger(self, trigger_id: str) -> pygame.Rect | None:
         """The trigger zone with this id, in world pixels."""
         return self.triggers.get(trigger_id)
@@ -83,6 +101,11 @@ class TileMap:
     def tile_at(self, x: float, y: float) -> int | None:
         """Ground tile id under a world position (None outside the map)."""
         return self._tile_id(int(x // s.SCALED_TILE), int(y // s.SCALED_TILE))
+
+    def is_bare(self, x: float, y: float) -> bool:
+        """Whether a world position is on dusty ground (footsteps kick up dust there)."""
+        kind = GROUND_TYPES.get(self.tile_at(x, y))
+        return kind is not None and kind.bare
 
     def get_prop(self, prop_id: str) -> Prop | None:
         """The sorted object with this ``"id"`` in the map JSON, if any."""
@@ -99,23 +122,35 @@ class TileMap:
         return None
 
     def _ground_sprite(self, col: int, row: int) -> pygame.Surface:
+        """The tile's sprite, which can depend on its neighbours and its position."""
         tile_id = self.ground[row][col]
-        # Deterministic per-position variety
-        h = (col * 73856093) ^ (row * 19349663)
-        if tile_id == TILE_GRASS:
-            # Flowers and dry bare spots are the rarer variants
-            variant = 3 if h % 11 == 0 else 4 if h % 13 == 0 else h % 3
-            return grass(variant)
-        # Paths and earth get a grass fringe on sides bordering grass
-        edges = tuple(
-            self._tile_id(col + dc, row + dr) == TILE_GRASS
-            for dc, dr in ((0, -1), (1, 0), (0, 1), (-1, 0))
-        )
-        if tile_id == TILE_PATH:
-            return dirt_path(edges)
-        if tile_id == TILE_EARTH:
-            return earth(edges, h % 4)
-        return missing_tile()
+        kind = GROUND_TYPES.get(tile_id)
+        if kind is None:
+            return missing_tile()
+
+        def is_edge(dc: int, dr: int) -> bool:
+            other = self._tile_id(col + dc, row + dr)
+            if kind.edge_ids is not None:
+                return other in kind.edge_ids
+            return other is not None and other != tile_id
+
+        surround = tuple(is_edge(dc, dr) for dc, dr in _SIDES + _CORNERS)
+        roll = (col * 73856093) ^ (row * 19349663)      # stable variety per position
+        return kind.draw(surround, roll)
+
+    def _solid_ground(self) -> list[pygame.Rect]:
+        """Collision rects for solid ground tiles, one per horizontal run."""
+        rects = []
+        for row, tiles in enumerate(self.ground):
+            start = None
+            for col, tile_id in enumerate([*tiles, None]):
+                solid = tile_id in GROUND_TYPES and GROUND_TYPES[tile_id].solid
+                if solid and start is None:
+                    start = col
+                elif not solid and start is not None:
+                    rects.append(self._tile_rect({"x": start, "y": row, "w": col - start, "h": 1}))
+                    start = None
+        return rects
 
     def _placements(self) -> list[tuple[dict, tuple[bool, ...] | None]]:
         """Every object to draw, with tiled objects split into linked tiles.
@@ -140,7 +175,7 @@ class TileMap:
         for cells in tiled_cells.values():
             for (tx, ty), cell in sorted(cells.items(), key=lambda c: (c[0][1], c[0][0])):
                 links = tuple((tx + dx, ty + dy) in cells
-                              for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)))
+                              for dx, dy in _SIDES)
                 placements.append((cell, links))
         return placements
 
@@ -150,6 +185,7 @@ class TileMap:
             for col in range(self.width):
                 ground.blit(self._ground_sprite(col, row),
                             (col * s.SCALED_TILE, row * s.SCALED_TILE))
+        self.collisions += self._solid_ground()
 
         # Shadows are drawn at logical size into one mask, so overlapping
         # shadows don't stack up darker and stay on the pixel grid.

@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 import pygame
 
 import settings as s
-from systems.sprites import ObjectType, silhouette
+from entities.reactions import Reactions
+from systems.sprites import ObjectType, light_pool, silhouette
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -20,13 +21,18 @@ class Prop:
     ``depth`` is the world y of the object's base line: characters whose feet
     are below it are drawn in front of it, others behind. Trees fade while
     the player stands behind them. Harvestable props (``"harvest": item_id``
-    in the map JSON) yield that item once, then switch to their picked look.
+    in the map JSON) yield that item once, then switch to their picked look:
+    fig trees, chests. Props with an ``"examine"`` say something (signs, a well).
+    Animated types (fires) pick their frame from the clock, so they also move
+    behind a dialogue box.
     """
 
     SEE_THROUGH_ALPHA = 140
     GLOW_ALPHA = 160              # strongest golden glow (scripts set ``glow`` 0–1)
     REACH = (int(s.SCALED_TILE * 1.4), s.SCALED_TILE)   # interaction margin (x, y)
     PROMPT_LIFT = s.SCALED_TILE * 5 // 4                # prompt bubble height above the base
+    FRAME_OFFSET_MS = 7           # animation offset per pixel of x, so fires don't sync
+    FLICKER = (1.0, 0.9, 0.96, 0.86)                    # firelight strength per frame
 
     def __init__(self, data: dict, kind: ObjectType, rect: pygame.Rect,
                  footprints: list[pygame.Rect], geometry: tuple) -> None:
@@ -39,6 +45,8 @@ class Prop:
         self.harvest: str | None = data.get("harvest") if kind.harvestable else None
         self.harvest_text: str | None = data.get("harvest_text")
         self.harvested = False
+        self.examine = Reactions(data.get("examine"))
+        self.world_id = self.id or f"{self.type}@{data['x']},{data['y']}"
         self.faded = False
         self.glow = 0.0
         self.glow_color: tuple = s.COLOR_TITLE_GOLD
@@ -51,7 +59,15 @@ class Prop:
 
     @property
     def sprite(self) -> pygame.Surface:
-        return self._sprite
+        if self._kind.frames == 1:
+            return self._sprite
+        return self._kind.draw(*self._draw_args, frame=self._frame, **self._options)
+
+    @property
+    def _frame(self) -> int:
+        """Current animation frame; props out of step with each other by position."""
+        ticks = pygame.time.get_ticks() + self.rect.x * self.FRAME_OFFSET_MS
+        return ticks // self._kind.frame_ms % self._kind.frames
 
     @property
     def can_harvest(self) -> bool:
@@ -70,18 +86,23 @@ class Prop:
         base = self.footprints[0].unionall(self.footprints[1:]) if self.footprints else self.rect
         return base.inflate(*self.REACH)
 
-    # ── Interactable (harvestable props only) ────────────────────────────────
+    # ── Interactable (props to harvest or examine) ───────────────────────────
 
     def in_reach(self, player: Player) -> bool:
-        return self.can_harvest and player.reach_rect().colliderect(self.interaction_rect())
+        return ((self.can_harvest or bool(self.examine))
+                and player.reach_rect().colliderect(self.interaction_rect()))
 
     @property
     def prompt_anchor(self) -> tuple[int, int]:
         return self.interaction_rect().centerx, self.depth - self.PROMPT_LIFT
 
     def interact(self, scene: Exploration) -> None:
+        if not self.can_harvest:
+            self.examine.play(scene)
+            return
         item_data = scene.give_item(self.pick())
         if item_data:
+            scene.mark_taken(self)
             scene.show_toast(self.harvest_text or f"Picked {item_data['name']}")
             scene.game.audio.play("harvest")
 
@@ -90,8 +111,17 @@ class Prop:
         self.faded = (self._kind.see_through and feet_y < self.depth
                       and self.rect.colliderect(sprite_rect))
 
+    def _render_light(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
+        """The flickering pool of firelight on the ground around the prop."""
+        radius, color = self._kind.light
+        pool = light_pool(radius, color, self.FLICKER[self._frame % len(self.FLICKER)])
+        center = (self.rect.centerx - cam_x, self.depth - cam_y)
+        surface.blit(pool, pool.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD)
+
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
-        sprite = self._sprite
+        if self._kind.light:
+            self._render_light(surface, cam_x, cam_y)
+        sprite = self.sprite
         if self.faded:
             if self._faded_sprite is None:
                 self._faded_sprite = sprite.copy()
@@ -101,7 +131,7 @@ class Prop:
         surface.blit(sprite, pos)
         if self.glow > 0:
             # Drawn with the prop, so characters in front of it stay in front
-            light = silhouette(self._sprite, self.glow_color)
+            light = silhouette(self.sprite, self.glow_color)
             alpha = self.GLOW_ALPHA * self.glow
             light.set_alpha(int(alpha * (self.SEE_THROUGH_ALPHA / 255 if self.faded else 1)))
             surface.blit(light, pos)

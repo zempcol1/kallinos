@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pygame
 
 import settings as s
@@ -16,6 +18,7 @@ class Character:
     sprite is drawn bottom-aligned on that box; ``depth`` (its bottom edge)
     orders characters against props. ``lift`` raises the sprite off the
     ground (jumps, falls) and ``alpha`` fades it, e.g. in cutscenes.
+    Scripts make anyone ``walk`` along tile waypoints.
     """
 
     DIAGONAL_RATIO = 0.4   # a look/move counts as diagonal when the minor axis is this big
@@ -33,6 +36,7 @@ class Character:
         self.moving = False
         self.lift = 0.0
         self.alpha = 255
+        self.walk_speed: float = s.PLAYER_SPEED     # pixels per second
         self._walk_timer = 0.0
 
     def tile_position(self, tile_x: int, tile_y: int) -> tuple[float, float]:
@@ -41,7 +45,8 @@ class Character:
                 (tile_y + 1) * s.SCALED_TILE - self.FOOT_INSET - self.height // 2)
 
     def place(self, tile_x: int, tile_y: int) -> None:
-        """Stand on a tile."""
+        """Stand on a tile (and forget about any path)."""
+        self._path: list[tuple[float, float]] = []
         self.x, self.y = self.tile_position(tile_x, tile_y)
 
     @property
@@ -81,6 +86,31 @@ class Character:
     def face_towards(self, other_x: float, other_y: float) -> None:
         """Turn to look at a point (e.g. the player who started talking)."""
         self.facing = self.facing_for(other_x - self.x, other_y - self.y) or self.facing
+
+    @property
+    def walking(self) -> bool:
+        """Still on the way along a scripted path."""
+        return bool(self._path)
+
+    def walk(self, path: list[list[float]]) -> None:
+        """Walk through tile waypoints (cutscenes), ignoring collisions."""
+        self._path = [self.tile_position(tx, ty) for tx, ty in path]
+
+    def follow_path(self, dt: float) -> None:
+        """One frame of ``walk`` (or of standing still)."""
+        self.moving = self.walking
+        if self._path:
+            x, y = self._path[0]
+            dx, dy = x - self.x, y - self.y
+            distance = math.hypot(dx, dy)
+            step = self.walk_speed * dt / 1000
+            if distance <= step:
+                self.x, self.y = self._path.pop(0)
+            else:
+                self.face_towards(x, y)
+                self.x += dx / distance * step
+                self.y += dy / distance * step
+        self.update_animation(dt)
 
     def update_animation(self, dt: float) -> None:
         if self.moving:

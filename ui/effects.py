@@ -59,8 +59,8 @@ class ScreenFade:
         self._alpha, self._direction, self._then = 255, -1, then
 
     def fade_out(self, then: Callable[[], None] | None = None) -> None:
-        """Darken to black; ``then`` runs once the screen is covered."""
-        self._alpha, self._direction, self._then = 0, 1, then
+        """Darken to black (from however dark it is); ``then`` runs once it is covered."""
+        self._direction, self._then = 1, then
 
     def update(self, dt: float) -> None:
         if not self.active:

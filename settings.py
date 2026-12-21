@@ -10,6 +10,7 @@ FPS = 60
 GAME_TITLE = "Kallinos — Rise of a Mortal"
 GAME_VERSION = "v0.1.2"
 START_MAP = "tutorial"
+HOME_MAP = "kallinos_house"     # where a save wakes up whose map no longer exists
 
 # ── Tile / Map ───────────────────────────────────────────────────────────────
 TILE_SIZE = 16          # Logical tile size in pixels
@@ -35,6 +36,16 @@ FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
 IMAGES_DIR = os.path.join(ASSETS_DIR, "images")
 SOUNDS_DIR = os.path.join(ASSETS_DIR, "sounds")
 DATA_DIR = os.path.join(ASSETS_DIR, "data")   # read through systems/content.py
+
+
+
+def _user_dir() -> str:
+    """Where this user's saves live (never BASE_DIR: the .exe unpacks to a temp folder)."""
+    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "Kallinos", "saves")
+
+
+SAVE_DIR = os.environ.get("KALLINOS_SAVE_DIR") or _user_dir()   # used by systems/save.py
 
 # ── Colors (from design.md palette) ────────────────────────────────
 # Menu / UI

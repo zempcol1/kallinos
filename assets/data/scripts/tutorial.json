@@ -1,51 +1,66 @@
 {
-  "enemy": "vatrachos",
-  "required_item": "olive_branch",
-  "trigger": "boulder_zone",
-  "pushback_tiles": 1,
-  "combat_hint": "Choose ATTACK to strike with your weapon.",
-  "missing_npc": "niko",
-  "missing_npc_path": [[17, 6], [17, 9]],
-  "missing_npc_return": [14, 10],
-  "shimmer_object": "athenas_olive",
-  "shimmer_ms": 2000,
+  "on_load": [{"script": "niko_is_gone", "condition": {"flag": "niko_vanished"}}],
+  "on_enter": [{"script": "intro", "once": true}],
 
-  "intro": [
-    ["Niko", "I'm telling you, something lives behind that boulder."],
-    ["Niko", "I heard it last night... a wet, slapping sound."],
-    ["Doros", "You heard a fish flopping in the creek. Sit down."],
-    ["Niko", "Watch. I'll prove it."],
-    ["Doros", "Niko, wait--"]
-  ],
-  "intro_toast": "*CROAK!*  ...silence.",
+  "scripts": {
+    "niko_is_gone": [
+      {"hide": "niko"}
+    ],
 
-  "missing_item": [
-    ["Doros", "Grab that branch, at least! Are you crazy?!"]
-  ],
+    "intro": [
+      {"say": [
+        ["Niko", "I'm telling you, something lives behind that boulder."],
+        ["Niko", "I heard it last night... a wet, slapping sound."],
+        ["Doros", "You heard a fish flopping in the creek. Sit down."],
+        ["Niko", "Watch. I'll prove it."],
+        ["Doros", "Niko, wait--"]
+      ]},
+      {"move": "niko", "path": [[17, 6], [17, 9]]},
+      {"hide": "niko", "ms": 400},
+      {"set_flag": "niko_vanished"},
+      {"toast": "*CROAK!*  ...silence."},
+      {"play_sfx": "croak"}
+    ],
 
-  "reveal": [
-    ["", "Niko is nowhere to be seen."],
-    ["", "Instead, crouched in the shadows..."],
-    ["", "A fat, hissing frog the size of a cat stares back at you."],
-    ["", "Its amber eyes catch the fading sunlight."],
-    ["Kallinos", "What-- what IS that?!"],
-    ["", "The Vatrachos puffs up and lunges!"]
-  ],
+    "boulder": [
+      {"if": {"not": {"has_item": "olive_branch"}}, "then": [
+        {"step_back": "boulder_zone"},
+        {"say": [["Doros", "Grab that branch, at least! Are you crazy?!"]]},
+        "end"
+      ]},
+      {"say": [
+        ["", "Niko is nowhere to be seen."],
+        ["", "Instead, crouched in the shadows..."],
+        ["", "A fat, hissing frog the size of a cat stares back at you."],
+        ["", "Its amber eyes catch the fading sunlight."],
+        ["Kallinos", "What-- what IS that?!"],
+        ["", "The Vatrachos puffs up and lunges!"]
+      ]},
+      {"start_combat": "vatrachos", "can_flee": false,
+       "hint": "Choose ATTACK to strike with your weapon."},
+      {"set_flag": "frog_beaten"},
 
-  "victory": [
-    ["Niko", "You... you actually hit it?!"],
-    ["Kallinos", "You were IN the tree?!"],
-    ["Niko", "It JUMPED at me! What was I supposed to do?!"],
-    ["Doros", "Is it gone? I heard croaking-- are you both alive?"],
-    ["Niko", "Kallinos chased it off. With a stick."],
-    ["Doros", "...A stick."],
-    ["", "..."],
-    ["Doros", "Brave. Stupid, but brave."]
-  ],
+      {"place": "niko", "at": [14, 10], "facing": "down"},
+      {"show": "niko"},
+      {"drop": "niko", "tiles": 2},
+      {"play_sfx": "thud"},
+      {"face": "niko", "to": "player"},
+      {"say": [
+        ["Niko", "You... you actually hit it?!"],
+        ["Kallinos", "You were IN the tree?!"],
+        ["Niko", "It JUMPED at me! What was I supposed to do?!"],
+        ["Doros", "Is it gone? I heard croaking-- are you both alive?"],
+        ["Niko", "Kallinos chased it off. With a stick."],
+        ["Doros", "...A stick."],
+        ["", "..."],
+        ["Doros", "Brave. Stupid, but brave."]
+      ]},
 
-  "title_card": {
-    "title": "Tutorial Complete",
-    "subtitle": "Chapter 1 — The Village",
-    "next_map": "village"
+      {"play_sfx": "chime"},
+      {"shimmer": "athenas_olive", "ms": 2000},
+      "fade_out",
+      {"title_card": "Tutorial Complete", "subtitle": "Chapter 1 — The Village",
+       "to_map": "kallinos_house", "spawn": "bed"}
+    ]
   }
 }

@@ -14,8 +14,9 @@ import random
 import pygame
 
 import settings as s
+from systems.sprites.palette import FOLIAGE, Ramp, ball_light, fill_lit, shape_mask, smooth
 from systems.sprites.pixel_art import (
-    Color, cached, canvas, lerp, outline, scale, seeded, shade, stamp,
+    Color, cached, canvas, outline, scale, seeded, shade, stamp,
 )
 
 T = s.TILE_SIZE
@@ -43,17 +44,12 @@ PLANE_PATCHES = ((224, 216, 180), (110, 118, 90), (156, 126, 84), (128, 132, 100
 PINE_NEEDLES = ((38, 62, 40), (62, 96, 50), (104, 138, 64), (150, 178, 88), (198, 212, 130))
 PINE_BARK = ((196, 150, 112), (150, 104, 80), (98, 66, 54), (62, 42, 36))
 
-FIG_LEAF = (96, 146, 64)
 FIG_LEAF_DARK = (62, 104, 50)
-FIG_LEAF_LIGHT = (142, 184, 88)
 FIG_BARK = (150, 146, 136)
 FIG_BARK_DARK = (102, 98, 92)
 FIG_FRUIT = (104, 54, 92)
 FIG_FRUIT_LIGHT = (156, 98, 136)
 
-ROCK = (132, 128, 116)
-ROCK_DARK = (94, 90, 84)
-ROCK_LIGHT = (170, 166, 152)
 MOSS = (100, 128, 66)
 
 
@@ -92,41 +88,6 @@ def _limb(surf: pygame.Surface, start: tuple[int, int], end: tuple[int, int],
     """A branch from ``start`` to ``end`` with a shaded underside."""
     pygame.draw.line(surf, shadow, (start[0] + 1, start[1] + 1), (end[0] + 1, end[1] + 1), width)
     pygame.draw.line(surf, color, start, end, width)
-
-
-def _clump(surf: pygame.Surface, rect: pygame.Rect,
-           tones: tuple[Color, Color, Color, Color]) -> None:
-    """An oval leaf clump lit from the top-left: deep rim, body, highlight."""
-    deep, dark, mid, light = tones
-    pygame.draw.ellipse(surf, deep, rect.move(1, 1))
-    pygame.draw.ellipse(surf, dark, rect)
-    body = rect.inflate(-2, -2).move(-1, -1)
-    pygame.draw.ellipse(surf, mid, body)
-    if rect.w >= 8 and rect.h >= 6:
-        glow = pygame.Rect(0, 0, rect.w // 2, max(2, rect.h // 3))
-        glow.topleft = (rect.x + 2, rect.y + 1)
-        pygame.draw.ellipse(surf, light, glow)
-
-
-def _texture(surf: pygame.Surface, rng: random.Random, area: pygame.Rect, count: int,
-             strokes: list[tuple[Color, Color, tuple[tuple[int, int], ...]]]) -> None:
-    """Scatter small leaf strokes over painted pixels of a matching tone.
-
-    Each stroke is (color, required tone, pixel offsets): a stroke only lands
-    where its first pixel already has the required tone, so light leaves stay
-    on lit areas and dark ones in shade, keeping the volume readable.
-    """
-    area = area.clip(surf.get_rect())
-    for _ in range(count):
-        x = rng.randrange(area.left, area.right)
-        y = rng.randrange(area.top, area.bottom)
-        color, tone, offsets = rng.choice(strokes)
-        if surf.get_at((x, y))[:3] != tone[:3]:
-            continue
-        for dx, dy in offsets:
-            px, py = x + dx, y + dy
-            if area.collidepoint(px, py) and surf.get_at((px, py)).a:
-                surf.set_at((px, py), color)
 
 
 def _limb_clumps(rng: random.Random, top: tuple[int, int], crown: pygame.Rect, limbs: int,
@@ -347,6 +308,12 @@ def tree_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, 
 @cached
 def cypress(w: int = 2, h: int = 4, variant: int = 0) -> pygame.Surface:
     """Mediterranean cypress: a tall, dark green flame."""
+    return scale(cypress_logical(w, h, variant))
+
+
+@cached
+def cypress_logical(w: int = 2, h: int = 4, variant: int = 0) -> pygame.Surface:
+    """The cypress at logical size, outlined (the combat backdrop reuses it)."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("cypress", w, h, variant)
@@ -385,7 +352,7 @@ def cypress(w: int = 2, h: int = 4, variant: int = 0) -> pygame.Surface:
                 surf.set_at((x + dx, y), color)
         if lit and surf.get_at((x, y + 1)).a:
             surf.set_at((x, y + 1), CYPRESS)
-    return scale(outline(surf, OUTLINE))
+    return outline(surf, OUTLINE)
 
 
 def cypress_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
@@ -524,12 +491,12 @@ def pine_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, 
 
 # ── Fig tree ─────────────────────────────────────────────────────────────────
 
-_FIG_TONES = (shade(FIG_LEAF_DARK, -0.2), FIG_LEAF_DARK, FIG_LEAF, FIG_LEAF_LIGHT)
-_FIG_STROKES = [  # broad leaves: chunky light blots and dark veins
-    (FIG_LEAF_LIGHT, FIG_LEAF, ((0, 0), (1, 0), (0, 1), (-1, 0))),
-    (shade(FIG_LEAF_LIGHT, 0.25), FIG_LEAF_LIGHT, ((0, 0), (1, 0))),
-    (FIG_LEAF_DARK, FIG_LEAF, ((0, 0), (0, 1))),
-    (FIG_LEAF_DARK, FIG_LEAF, ((0, 0), (1, 1))),
+_FIG_TONES = ((34, 62, 42), (54, 94, 48), (86, 136, 58), (130, 178, 80), (178, 212, 116))
+_FIG_LEAVES = [  # a broad, lobed fig leaf
+    "ll.ll",
+    "llvll",
+    ".lvl.",
+    "..v..",
 ]
 _FIG = [
     ".g.",
@@ -560,7 +527,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
         crown = pygame.Rect(1, 2, pw - 2, ph - 4)
         lobes = [(1, ph - 19, 14, 11), (pw - 15, ph - 19, 14, 11),
                  (pw // 2 - 8, ph - 27, 16, 12), (pw // 2 - 6, ph - 16, 12, 9)]
-        clumps = [((x + lw // 2, y + lh // 2), pygame.Rect(x, y, lw, lh))
+        clumps = [((x + lw // 2, y + lh // 2), pygame.Rect(x, y, lw, lh).inflate(-3, -2))
                   for x, y, lw, lh in lobes]
         clumps.sort(key=lambda pair: pair[1].centery)
     else:
@@ -570,8 +537,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
         if end != top:
             _limb(surf, top, end, 2, FIG_BARK, FIG_BARK_DARK)
     for _, rect in clumps:
-        _clump(surf, rect, _FIG_TONES)
-    _texture(surf, rng, crown.inflate(4, 4), pw * ph // 8, _FIG_STROKES)
+        _leafy_clump(surf, rng, rect.center, (rect.w / 2, rect.h / 2), _FIG_TONES, _FIG_LEAVES)
 
     if ripe:
         fig_palette = {"p": FIG_FRUIT, "P": FIG_FRUIT_LIGHT, "g": FIG_LEAF_DARK}
@@ -594,14 +560,15 @@ def fig_tree_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 # ── Bushes ───────────────────────────────────────────────────────────────────
 
 # variant → (leaf tones, flower colors): myrtle, oleander, lavender
-_BUSHES = [
-    (((36, 64, 38), (54, 88, 48), (76, 116, 58), (112, 150, 78)),
-     ((244, 240, 226), (214, 206, 176))),
-    (((46, 74, 42), (66, 100, 54), (92, 132, 68), (128, 164, 90)),
-     ((226, 112, 146), (250, 170, 190))),
-    (((66, 84, 72), (92, 112, 94), (124, 144, 116), (160, 178, 146)),
-     ((132, 100, 176), (174, 146, 210))),
-]
+_BUSHES = (
+    (((34, 60, 44), (50, 86, 50), (74, 118, 58), (112, 154, 76), (160, 190, 110)),
+     ((250, 244, 226), (222, 206, 176))),
+    (((42, 66, 46), (62, 98, 54), (92, 134, 66), (132, 168, 88), (176, 202, 122)),
+     ((224, 104, 140), (250, 168, 186))),
+    (((58, 72, 72), (84, 104, 92), (118, 138, 114), (156, 174, 142), (194, 206, 172)),
+     ((126, 92, 172), (176, 146, 214))),
+)
+_BLOSSOM = ["Ll.", "lLl", ".l."]
 
 
 @cached
@@ -611,29 +578,24 @@ def bush(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     pw, ph = surf.get_size()
     rng = seeded("bush", w, h, variant)
     tones, flowers = _BUSHES[variant % len(_BUSHES)]
-    light = tones[3]
 
-    # Three overlapping lobes: two at the base, one on top
-    lobes = [pygame.Rect(1, ph - 11, 9, 9), pygame.Rect(pw - 10, ph - 11, 9, 9),
-             pygame.Rect(pw // 2 - 5, ph - 15, 10, 10)]
-    for extra in range(w - 1):
-        lobes.append(pygame.Rect(6 + extra * 10, ph - 16, 10, 10))
-    lobes.sort(key=lambda r: r.centery)
-    for rect in lobes:
-        _clump(surf, rect, tones)
-    body = pygame.Rect(0, 0, pw, ph)
-    _texture(surf, rng, body, pw * ph // 6,
-             [(light, tones[2], ((0, 0),)), (tones[1], tones[2], ((0, 0), (1, 0))),
-              (tones[0], tones[1], ((0, 0),))])
+    # Leafy lobes: a row at the base, others piled on top of the gaps
+    lobes = []
+    for i in range(w + 1):
+        t = i / w
+        lobes.append((5 + t * (pw - 11), ph - 6 + rng.uniform(-0.5, 0.5), 3.8, 3.6))
+    for i in range(w):
+        lobes.append((pw * (i + 0.5) / w + rng.uniform(-1, 1), ph - 9.5 - rng.uniform(0, 1),
+                      4.6, 3.9))
+    for x, y, rx, ry in sorted(lobes, key=lambda lobe: lobe[1]):
+        _leafy_clump(surf, rng, (x, y), (rx, ry), tones)
 
     # Flowers in small clusters, never a lone pair (reads as eyes)
-    for _ in range(2 + w):
-        x = rng.randrange(3, pw - 4)
-        y = rng.randrange(ph - 14, ph - 6)
-        if surf.get_at((x, y)).a and surf.get_at((x + 1, y + 1)).a:
-            surf.set_at((x, y), flowers[0])
-            surf.set_at((x + 1, y + 1), flowers[0])
-            surf.set_at((x + 1, y), flowers[1])
+    palette = {"l": flowers[0], "L": flowers[1]}
+    for i in range(1 + w):
+        x, y, rx, ry = lobes[(i * 2 + 1) % len(lobes)]
+        stamp(surf, _BLOSSOM, palette, (round(x + rng.uniform(-rx, rx) * 0.5) - 1,
+                                        round(y - rng.uniform(0, ry) * 0.6) - 1))
     return scale(outline(surf, OUTLINE))
 
 
@@ -649,31 +611,52 @@ def bush_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, 
 
 # ── Boulder ──────────────────────────────────────────────────────────────────
 
+_ROCK = Ramp((70, 64, 72), (102, 96, 94), (138, 132, 120), (174, 168, 148), (210, 204, 178))
+_FACETS = 9
+
+
 @cached
 def boulder(w: int, h: int, variant: int = 0) -> pygame.Surface:
-    """One big mossy boulder filling the object's footprint."""
+    """One big weathered boulder filling the object's footprint, mossy at the foot."""
     surf = canvas(w, h)
     pw, ph = surf.get_size()
     rng = seeded("boulder", w, h, variant)
 
-    body = pygame.Rect(2, 3, pw - 4, ph - 6)
-    pygame.draw.ellipse(surf, ROCK_DARK, body)
-    pygame.draw.ellipse(surf, ROCK, body.inflate(-2, -4).move(-1, -2))
-    pygame.draw.ellipse(surf, ROCK_LIGHT, (body.x + 5, body.y + 3, body.w // 3, body.h // 4))
-    pygame.draw.ellipse(surf, shade(ROCK_LIGHT, 0.3),
-                        (body.x + 7, body.y + 4, body.w // 6, body.h // 8))
-    # Cracks
-    cx = body.centerx + rng.randrange(-3, 4)
-    pygame.draw.lines(surf, ROCK_DARK, False,
-                      [(cx, body.top + 4), (cx - 2, body.centery), (cx + 1, body.bottom - 6)])
-    pygame.draw.line(surf, ROCK_DARK, (cx - 2, body.centery), (cx - 7, body.centery + 3))
-    pygame.draw.line(surf, ROCK_LIGHT, (cx - 1, body.top + 4), (cx - 3, body.centery - 1))
-    # Moss creeping up from the damp, shaded base
-    for _ in range(pw * 2):
-        mx = rng.randrange(body.left + 2, body.right - 2)
-        my = rng.randrange(body.centery + 2, body.bottom - 1)
-        if surf.get_at((mx, my)).a:
-            surf.set_at((mx, my), lerp(MOSS, ROCK_DARK, rng.random() * 0.4))
+    # An uneven silhouette, broad and flat where it sits in the ground
+    center = (pw / 2, ph / 2 + 0.5)
+    radius = (pw / 2 - 2, ph / 2 - 2)
+    points = []
+    for i in range(11):
+        a = math.tau * i / 11
+        reach = rng.uniform(0.88, 1.04)
+        y = min(math.sin(a) * reach, 0.86)
+        points.append((center[0] + math.cos(a) * radius[0] * reach, center[1] + y * radius[1]))
+    mask = shape_mask(surf.get_size(), smooth(points, 5))
+
+    # Broken faces: every pixel leans towards the light of the facet it belongs to
+    ball = ball_light(center, radius, 0.42, 0.62)
+    facets = [(rng.uniform(3, pw - 3), rng.uniform(3, ph - 3)) for _ in range(_FACETS * w // 2)]
+
+    def nearest(x: int, y: int) -> tuple[float, float]:
+        return min(facets, key=lambda f: (f[0] - x) ** 2 + (f[1] - y) ** 2)
+
+    def light(x: int, y: int) -> float:
+        fx, fy = nearest(x, y)
+        value = ball(round(fx), round(fy)) * 0.6 + ball(x, y) * 0.4
+        crack = nearest(x + 1, y + 1) != (fx, fy) and (x * 7 + y * 3) % 5 != 0
+        return value - 0.18 if crack else value
+
+    fill_lit(surf, mask, _ROCK, light)
+
+    # Moss creeps up from the damp foot in uneven tongues
+    phase = rng.uniform(0, math.tau)
+    for x in range(pw):
+        climb = math.sin(x * 0.55 + phase) + math.sin(x * 0.23 + phase * 2) * 1.4
+        tall = round(climb * 1.6 + rng.uniform(-0.6, 0.6))
+        column = [y for y in range(ph) if mask.get_at((x, y))]
+        for i, y in enumerate(reversed(column[-max(0, tall):] if tall > 0 else [])):
+            surf.set_at((x, y), FOLIAGE.light if i == tall - 1 and x < center[0]
+                        else MOSS if i >= tall // 2 else FOLIAGE.dark)
     return scale(outline(surf, OUTLINE))
 
 

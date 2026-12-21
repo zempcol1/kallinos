@@ -59,6 +59,12 @@ def combat_rules() -> dict[str, dict]:
     return load_json("combat.json")
 
 
+@functools.cache
+def prologue() -> dict:
+    """The verses before a new game (one per picture of the frieze), its music and soundscape."""
+    return load_json("prologue.json")
+
+
 def load_map(name: str) -> dict:
     """The raw map JSON for ``assets/data/maps/<name>.json``."""
     return load_json("maps", f"{name}.json")

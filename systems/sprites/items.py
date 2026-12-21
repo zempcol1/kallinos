@@ -1,4 +1,8 @@
-"""Item sprites for world pickups and combat weapons."""
+"""Item sprites for world pickups, menus and combat weapons (16×16).
+
+Flat or bent things are text grids, round ones are lit shapes; both take their
+colors from ramps and get the shared ink outline.
+"""
 
 from __future__ import annotations
 
@@ -7,149 +11,122 @@ from collections.abc import Callable
 
 import pygame
 
-from systems.sprites.pixel_art import Palette, cached, from_grid, mirrored, outline, scale
+from systems.sprites.palette import (
+    BRONZE, INK, LINEN, Ramp, ball_light, fill_lit, shape_mask, smooth,
+)
+from systems.sprites.pixel_art import Palette, cached, from_grid, outline, scale, stamp
 
-_OLIVE_BRANCH = [
-    "................",
-    ".............LL.",
-    "............Lg..",
-    "...........wg...",
-    ".......LL.w.....",
-    "........gLwgLL..",
-    ".........wWg....",
-    ".........wW.....",
-    "....LLg.wWd.p...",
-    "......gwWd.pPp..",
-    "......wWd...pp..",
-    ".....wWd........",
-    "....wkWd........",
-    "...wWWd.........",
-    "..wWkd..........",
-    "..dWd...........",
+_SIZE = (16, 16)
+
+_BARK = Ramp((62, 44, 40), (100, 72, 52), (144, 108, 72), (186, 150, 102), (222, 194, 144))
+_OLIVE_LEAF = Ramp((52, 72, 50), (82, 106, 66), (124, 146, 88), (170, 186, 126), (214, 222, 178))
+_FIG = Ramp((52, 26, 58), (84, 40, 80), (124, 62, 108), (170, 104, 144), (216, 164, 184))
+_FLESH = Ramp((150, 44, 66), (196, 66, 80), (226, 100, 100), (244, 150, 128), (252, 210, 170))
+_LEATHER = Ramp((74, 42, 38), (112, 66, 48), (156, 98, 62), (196, 138, 88), (228, 182, 126))
+_PUPIL = (38, 24, 22)
+
+_OLIVE_BRANCH = [      # a gnarled branch, the grip at the lower left
+    "............hl..",
+    "...........hlm..",
+    ".......hl..Wd...",
+    "......hlmmwB.hh.",
+    ".......dmwWBhlm.",
+    "........WwWBmd..",
+    "...hh..wWBd.....",
+    "...hlmwWwB..pq..",
+    "....dmWwBd.pqp..",
+    ".....wWkB...p...",
+    "....wWwB........",
+    "...wWwB.........",
+    "..wWkBd.........",
+    ".wWwB...........",
+    ".WwB............",
+    "..B.............",
 ]
-
 _OLIVE_BRANCH_PALETTE = {
-    "w": (176, 140, 92),
-    "W": (128, 96, 60),
-    "d": (88, 64, 42),
-    "k": (64, 46, 32),
-    "g": (110, 136, 84),
-    "G": (76, 98, 62),
-    "L": (178, 194, 150),
-    "p": (66, 52, 74),
-    "P": (120, 104, 128),
-}
-
-
-_FIGS = [
-    "................",
-    "................",
-    "....g...........",
-    "....gG..........",
-    "...pPp..........",
-    "..pPPpp.........",
-    ".pPPpppp.qqqq...",
-    ".pPppppqqccccq..",
-    ".ppppppqcRyRRcq.",
-    ".pppppqcRRRRyRq.",
-    "..pppdqcRyRRRRq.",
-    "...pddqcRRRyRcq.",
-    "....d..qcRRRcq..",
-    ".........qqqq...",
-    "................",
-    "................",
-]
-
-_FIGS_PALETTE = {
-    "p": (112, 58, 98),
-    "P": (164, 104, 146),
-    "d": (78, 38, 70),
-    "q": (96, 64, 92),
-    "c": (236, 222, 196),
-    "R": (206, 74, 92),
-    "y": (244, 210, 140),
-    "g": (100, 132, 74),
-    "G": (74, 98, 58),
-}
-
-
-# A sleeveless leather cuirass: shoulder straps, stitched chest, pteruges below (left half)
-_LEATHER_CUIRASS = [
-    "........",
-    "..sss...",
-    "..sbs...",
-    "..sbbs..",
-    ".sbLbbss",
-    ".sbLbbbb",
-    ".sbbLbbb",
-    "..sbbbbt",
-    "..sbLbbt",
-    "..sbbLLt",
-    "..sbbbbt",
-    "..gGgGgG",
-    "..sbsbsb",
-    "..sbsbsb",
-    "..dbdbdb",
-    "...d.d.d",
-]
-
-_LEATHER_CUIRASS_PALETTE = {
-    "b": (158, 104, 62),
-    "L": (196, 142, 92),
-    "s": (112, 70, 44),
-    "d": (84, 52, 36),
-    "t": (92, 58, 38),
-    "g": (222, 172, 68),
-    "G": (168, 122, 44),
-}
-
-# A little bronze owl on a cord, wide-eyed like the ones on Athenian coins (left half)
-_OWL_CHARM = [
-    "......cc",
-    ".....c..",
-    ".....c..",
-    "......cG",
-    "..g...gg",
-    "..ggGggg",
-    "..gYYYgg",
-    "..gYpYgy",
-    "..gYYYgy",
-    "..Gggggg",
-    "..GgLgLg",
-    "..GggLgL",
-    "..GGgLgL",
-    "...GGggg",
-    ".....y..",
-    "........",
-]
-
-_OWL_CHARM_PALETTE = {
-    "c": (140, 104, 70),
-    "g": (206, 158, 74),
-    "G": (152, 108, 46),
-    "L": (236, 200, 120),
-    "Y": (250, 240, 206),
-    "p": (40, 28, 24),
-    "y": (232, 124, 52),
-}
-
-_OUTLINE = (45, 34, 28)
-
-# Item id -> its 16×16 grid and palette. A generator can be any callable.
-_GRIDS = {
-    "olive_branch": (_OLIVE_BRANCH, _OLIVE_BRANCH_PALETTE),
-    "figs": (_FIGS, _FIGS_PALETTE),
-    "leather_cuirass": (mirrored(_LEATHER_CUIRASS), _LEATHER_CUIRASS_PALETTE),
-    "owl_charm": (mirrored(_OWL_CHARM), _OWL_CHARM_PALETTE),
+    "W": _BARK.glow, "w": _BARK.mid, "B": _BARK.dark, "k": _BARK.deep,
+    "h": _OLIVE_LEAF.glow, "l": _OLIVE_LEAF.light, "m": _OLIVE_LEAF.mid, "d": _OLIVE_LEAF.dark,
+    "p": _FIG.deep, "q": _FIG.light,
 }
 
 
 def _from_grid(rows: list[str], palette: Palette) -> pygame.Surface:
-    return outline(from_grid(rows, palette), _OUTLINE)
+    return outline(from_grid(rows, palette), INK)
 
 
+def _figs() -> pygame.Surface:
+    """A ripe fig, and one torn open to its seeds."""
+    surf = pygame.Surface(_SIZE, pygame.SRCALPHA)
+    whole = shape_mask(_SIZE, smooth([(5.5, 2), (7, 4.5), (10, 8), (9.5, 12), (6, 13.5),
+                                      (2.5, 12), (1.5, 8.5), (4, 4.5)]))
+    fill_lit(surf, whole, _FIG, ball_light((5.8, 9), (5, 6), 0.3, 0.66))
+    for x, y in ((6, 5), (7, 8), (7, 10), (6, 12)):         # ribs along the skin
+        surf.set_at((x, y), _FIG.dark)
+    stamp(surf, ["g.", "Gg"], {"g": _OLIVE_LEAF.mid, "G": _OLIVE_LEAF.dark}, (5, 1))
+    cut = pygame.Rect(7, 7, 8, 8)
+    pygame.draw.ellipse(surf, INK, cut.inflate(2, 2))
+    pygame.draw.ellipse(surf, _FIG.mid, cut)
+    pygame.draw.ellipse(surf, LINEN.glow, cut.inflate(-1, -1))
+    pygame.draw.ellipse(surf, _FLESH.dark, cut.inflate(-3, -3))
+    pygame.draw.ellipse(surf, _FLESH.mid, (9, 9, 4, 3))
+    for x, y in ((10, 9), (12, 11), (10, 12), (11, 10)):
+        surf.set_at((x, y), _FLESH.glow)
+    return outline(surf, INK)
+
+
+def _leather_cuirass() -> pygame.Surface:
+    """A boiled-leather breastplate with bronze studs and a skirt of leather strips."""
+    surf = pygame.Surface(_SIZE, pygame.SRCALPHA)
+    body = [(3, 1), (6, 1), (6, 3), (8, 4.5), (10, 3), (10, 1), (13, 1), (14, 5), (13, 7),
+            (13, 11), (3, 11), (3, 7), (2, 5)]
+    fill_lit(surf, shape_mask(_SIZE, body), _LEATHER, ball_light((7.5, 6), (7.5, 7), 0.36, 0.62))
+    stamp(surf, [                                            # chest and ribs, stitched
+        "d........d",
+        ".dd.dd.dd.",
+        "....dd....",
+        "..d.dd.d..",
+        "....dd....",
+    ], {"d": _LEATHER.dark}, (3, 5))
+    for x in (4, 11):                                        # shoulder buckles
+        surf.set_at((x, 2), BRONZE.glow)
+        surf.set_at((x, 3), BRONZE.dark)
+    for x in range(3, 13):                                   # belt
+        surf.set_at((x, 11), BRONZE.light if x < 8 else BRONZE.mid)
+    for i, x in enumerate(range(3, 13, 2)):                  # leather strips
+        tones = _LEATHER if x < 8 else (_LEATHER.deep, _LEATHER.deep, _LEATHER.dark,
+                                        _LEATHER.mid, _LEATHER.mid)
+        length = 3 if i % 2 == 0 else 2
+        pygame.draw.line(surf, tones[3], (x, 12), (x, 11 + length))
+        pygame.draw.line(surf, tones[1], (x + 1, 12), (x + 1, 11 + length))
+    return outline(surf, INK)
+
+
+def _owl_charm() -> pygame.Surface:
+    """Athena's owl in bronze on a cord, wide-eyed like the ones on Athenian coins."""
+    surf = pygame.Surface(_SIZE, pygame.SRCALPHA)
+    cord = _LEATHER.mid
+    for x, y in ((7, 1), (8, 1), (6, 2), (9, 2), (7, 3), (8, 3)):
+        surf.set_at((x, y), cord)
+    body = smooth([(7.5, 4), (11, 4.2), (13, 3.4), (12.8, 8), (11.5, 12), (7.5, 14),
+                   (3.5, 12), (2.2, 8), (2, 3.4), (4, 4.2)])
+    fill_lit(surf, shape_mask(_SIZE, body), BRONZE, ball_light((7.5, 8.5), (6, 6), 0.3, 0.6))
+    eye = ["ddddd", "dYYYd", "dYpYd", "dYYYd", "ddddd"]
+    for x in (3, 8):
+        stamp(surf, eye, {"Y": LINEN.glow, "p": _PUPIL, "d": BRONZE.dark}, (x, 4))
+    stamp(surf, ["o", "O"], {"o": (236, 130, 58), "O": (180, 84, 40)}, (7, 8))
+    for x, y in ((5, 10), (7, 10), (9, 10), (6, 11), (8, 11), (7, 12)):     # feathers
+        surf.set_at((x, y), BRONZE.dark)
+    for x in (6, 9):
+        surf.set_at((x, 14), (236, 130, 58))
+    return outline(surf, INK)
+
+
+# Item id -> generator of its 16×16 sprite
 ITEM_GENERATORS: dict[str, Callable[[], pygame.Surface]] = {
-    item_id: functools.partial(_from_grid, *grid) for item_id, grid in _GRIDS.items()
+    "olive_branch": functools.partial(_from_grid, _OLIVE_BRANCH, _OLIVE_BRANCH_PALETTE),
+    "figs": _figs,
+    "leather_cuirass": _leather_cuirass,
+    "owl_charm": _owl_charm,
 }
 
 

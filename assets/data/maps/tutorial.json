@@ -3,6 +3,7 @@
   "display_name": "Village of Kyrillos — Garden",
   "script": "tutorial",
   "music": "garden",
+  "soundscape": "grove",
   "ambience": {
     "tint": [
       255,
@@ -52,6 +53,10 @@
     {"type": "fig_tree", "x": 5, "y": 10, "w": 2, "h": 2, "harvest": "figs", "harvest_text": "You pick the softest figs from the bush."},
     {"type": "olive_tree", "id": "athenas_olive", "x": 14, "y": 7, "w": 3, "h": 3, "variant": 2},
     {"type": "boulder", "x": 16, "y": 9, "w": 2, "h": 2},
+    {"type": "votive_shrine", "x": 13, "y": 7.6, "w": 1, "h": 2, "examine": ["A little shrine by the old olive tree. The ribbons are new.", "Mother says she doesn't know who ties them."]},
+    {"type": "grape_arbor", "x": 8, "y": 4, "w": 3, "h": 3},
+    {"type": "pithoi", "x": 14, "y": 3.1, "w": 1, "h": 2, "variant": 1, "examine": ["The oil jar. You are not allowed to climb on it. Again."]},
+    {"type": "beehives", "x": 11, "y": 11, "w": 2, "h": 2, "examine": ["Mother's bees. They like her. They put up with you."]},
     {"type": "bush", "x": 7, "y": 12, "w": 1, "h": 1, "variant": 0},
     {"type": "bush", "x": 10, "y": 12, "w": 1, "h": 1, "variant": 2},
     {"type": "bush", "x": 17, "y": 5, "w": 1, "h": 1, "variant": 1},
@@ -76,23 +81,11 @@
       "name": "Doros",
       "x": 9,
       "y": 6,
-      "color": [
-        80,
-        130,
-        200
-      ],
-      "hair": [
-        50,
-        38,
-        32
-      ],
-      "skin": [
-        222,
-        186,
-        150
-      ],
+      "color": [82, 108, 150],
+      "hair": [48, 36, 34],
+      "skin": [218, 172, 128],
       "hair_style": "short",
-      "face": "worried",
+      "face": "worried", "trim": [226, 214, 184],
       "dialogue": [
         "Don't look at me like that. Just go check!",
         "And grab some figs from the tree first. In case you get hungry. Or hurt."
@@ -103,27 +96,11 @@
       "name": "Niko",
       "x": 13,
       "y": 6,
-      "color": [
-        200,
-        120,
-        80
-      ],
-      "hair": [
-        140,
-        68,
-        32
-      ],
-      "skin": [
-        236,
-        194,
-        160
-      ],
+      "color": [206, 140, 62],
+      "hair": [142, 62, 34],
+      "skin": [226, 174, 130],
       "hair_style": "curly",
-      "trim": [
-        120,
-        70,
-        40
-      ],
+      "trim": [112, 62, 46],
       "face": "bold",
       "dialogue": []
     }

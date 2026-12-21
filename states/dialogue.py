@@ -53,20 +53,23 @@ class Dialogue(State):
     the next one advances. Lines too long for the box go on in the next one.
     """
 
-    BOX_HEIGHT = 144
+    BOX_HEIGHT = 152
     MARGIN = 16
-    PORTRAIT_FRAME = 104
-    PORTRAIT_X = 18         # portrait frame offset from the box's left edge
-    PORTRAIT_GAP = 20       # between the portrait and the text
+    PORTRAIT_FRAME = 132
+    PORTRAIT_X = 10         # portrait frame offset from the box's left edge
+    PORTRAIT_GAP = 18       # between the portrait and the text
     TEXT_MARGIN = 24
     TEXT_SIZE = 30
     MAX_LINES = 3
-    MOUTH_MS = 110          # talking mouth flap while text types
+    TEXT_TOP = 30           # first row, below the box's top edge
+    MOUTH_MS = 75           # one step of the mouth while text types
+    TALKING = (0, 1, 2, 1, 0, 1, 1, 2, 2, 1)        # the mouth's steps, see portrait()
     BLINK_EVERY_MS = 3200
-    BLINK_MS = 140
+    BLINK_MS = 45           # one step of a blink
+    BLINK = (1, 2, 2, 1)                            # the lids' steps
     ARROW_BOB_MS = 250
     NARRATION_COLOR = s.COLOR_SAND
-    NAME_TAB_FILL = (28, 22, 40, 245)
+    NAME_TAB_FILL = (*s.COLOR_GLAZE, 248)
     BLIP_EVERY = 3          # letters per text blip
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
@@ -182,7 +185,8 @@ class Dialogue(State):
         self._timer += dt
         if not self._done and self._typing:
             before = int(self._shown)
-            self._shown = min(self._page.length, self._shown + dt * self.game.preferences.text_cps / 1000)
+            typed = dt * self.game.preferences.text_cps / 1000
+            self._shown = min(self._page.length, self._shown + typed)
             after = int(self._shown)
             # A blip every few letters, pitched per speaker
             if after // self.BLIP_EVERY > before // self.BLIP_EVERY and \
@@ -207,9 +211,9 @@ class Dialogue(State):
             self._draw_name_tab(surface, speaker, (text_x - 10, box.y))
 
         text_font = font(self.TEXT_SIZE)
-        color = s.COLOR_WHITE if speaker else self.NARRATION_COLOR
+        color = s.COLOR_TEXT_LIGHT if speaker else self.NARRATION_COLOR
         remaining = int(self._shown)
-        y = box.y + 26
+        y = box.y + self.TEXT_TOP
         for row in self._page.rows:
             visible = row[:max(0, remaining)]
             remaining -= len(row) + 1   # +1 for the space the wrap swallowed
@@ -253,9 +257,14 @@ class Dialogue(State):
         frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
         frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
         pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
-        talking = self._typing and int(self._timer // self.MOUTH_MS) % 2 == 1
-        blinking = self._timer % self.BLINK_EVERY_MS < self.BLINK_MS
-        bust = portrait(look, talking, blinking)
+        mouth = lids = 0
+        if self._typing:
+            mouth = self.TALKING[int(self._timer // self.MOUTH_MS) % len(self.TALKING)]
+        blink_step = int((self._timer + self.BLINK_EVERY_MS / 2) % self.BLINK_EVERY_MS
+                         // self.BLINK_MS)
+        if blink_step < len(self.BLINK):
+            lids = self.BLINK[blink_step]
+        bust = portrait(look, mouth, lids)
         surface.blit(bust, bust.get_rect(midbottom=frame.midbottom))
         pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame, 2)
 

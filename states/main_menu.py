@@ -13,9 +13,11 @@ from game.state_machine import State
 from systems import controls, save
 from systems.sprites import laurel, title
 from systems.sprites.pixel_art import lerp
-from ui.effects import draw_veil, ease_out
+from ui.effects import draw_leaves, draw_veil, ease_out
 from ui.menu import Menu
-from ui.widgets import draw_fade_strip, draw_ornament_rules, draw_shadowed_text, font
+from ui.widgets import (
+    draw_fade_strip, draw_meander, draw_ornament_rules, draw_shadowed_text, font,
+)
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -65,6 +67,10 @@ class MainMenu(State):
     STAR_TWINKLE_MS = 2600
     MOTES = 3
     MOTE_RISE_MS = 9000
+    LEAVES = 8                         # from Athena's olive, on the evening wind
+    LEAF_FALL_MS = 15000
+    LEAF_COLORS = ((98, 78, 92), (214, 142, 96), (128, 96, 96))
+    KEY_BAND = pygame.Rect(0, s.SCREEN_HEIGHT - 56, s.SCREEN_WIDTH, 18)
     SPARKLE_MS = 2200                  # a glint on the water slowly brightens and dims
 
     def __init__(self, game: Game) -> None:
@@ -80,6 +86,7 @@ class MainMenu(State):
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.play_music("title")
+        self.game.audio.play_soundscape("sea")
         self._saved = save.newest()
         self._menu.reset()
         if self._saved:
@@ -152,6 +159,8 @@ class MainMenu(State):
                 canvas.blit(title.gull(0 if flapping else 1), (round(x), y + bob))
         canvas.blit(title.foreground(), (0, 0))
         self._paint_motes(canvas, t)
+        draw_leaves(canvas, t, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
+                    colors=self.LEAF_COLORS)
         pygame.transform.scale(canvas, self._scaled.get_size(), self._scaled)
 
     def _paint_glitter(self, canvas: pygame.Surface, t: float) -> None:
@@ -269,6 +278,7 @@ class MainMenu(State):
     def _render_footer(self, surface: pygame.Surface) -> None:
         y, margin = self.FOOTER_Y, self.FOOTER_MARGIN
         small = font(20)
+        draw_meander(surface, self.KEY_BAND)
         draw_shadowed_text(surface, "Up / Down  choose   ·   Enter  confirm", small,
                            (s.SCREEN_WIDTH // 2, y), s.COLOR_TEXT_DIM, anchor="midtop")
         draw_shadowed_text(surface, s.GAME_VERSION, small, (margin, y), s.COLOR_TEXT_DIM)

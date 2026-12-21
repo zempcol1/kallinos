@@ -21,11 +21,12 @@ WALK_FRAME_MS = 150     # Walk-cycle frame duration (design.md)
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
 COMBAT_SCALE = 6        # Sprite scale in the combat view (2× exploration)
 
-# ── Audio (synthesized in code, see systems/audio.py) ────────────────────────
+# ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit
 AUDIO_BUFFER = 512
 MUSIC_VOLUME = 0.5
 SFX_VOLUME = 0.8
+SOUNDSCAPE_VOLUME = 0.6
 ICON_SIZE = 64          # Window icon size in pixels
 
 # ── Paths ────────────────────────────────────────────────────────────────────
@@ -47,35 +48,24 @@ def _user_dir() -> str:
 
 SAVE_DIR = os.environ.get("KALLINOS_SAVE_DIR") or _user_dir()   # used by systems/save.py
 
-# ── Colors (from design.md palette) ────────────────────────────────
-# Menu / UI
-COLOR_MENU_BG = (15, 15, 35)         # #0F0F23
-COLOR_TITLE_GOLD = (241, 196, 15)    # #F1C40F
-COLOR_ACCENT_GOLD = (212, 168, 68)   # #D4A844
-COLOR_BUTTON_NORMAL = (44, 62, 80)   # #2C3E50
-COLOR_BUTTON_HOVER = (52, 73, 94)    # #34495E
+# ── Colors ───────────────────────────────────────────────────────────────────
+# The interface is painted like Greek pottery: orange clay and cream on black
+# glaze (frames and ornaments: systems/sprites/ornaments.py)
 COLOR_WHITE = (255, 255, 255)
-COLOR_TEXT_DIM = (149, 165, 166)      # #95A5A6
 COLOR_BLACK = (0, 0, 0)
-COLOR_TEXT_DISABLED = (128, 124, 140)  # menu options that can't be chosen
-COLOR_PORTRAIT_BG = (44, 36, 54)       # behind portraits in dialogue and combat
+COLOR_GLAZE = (27, 19, 17)
+COLOR_ACCENT_GOLD = (212, 138, 78)     # clay lines: frames, rules, idle selection
+COLOR_TITLE_GOLD = (252, 208, 112)     # headings and the selected option
+COLOR_SAND = (236, 212, 170)           # labels and options
+COLOR_TEXT_LIGHT = (250, 240, 218)     # values and running text
+COLOR_TEXT_DIM = (184, 162, 142)       # hints
+COLOR_TEXT_DISABLED = (146, 126, 114)  # menu options that can't be chosen
+COLOR_RULE = (104, 60, 42)             # quiet dividing lines
+COLOR_PORTRAIT_BG = (84, 50, 40)       # behind portraits in dialogue and combat
 
-# Combat
-COLOR_COMBAT_BG = (26, 26, 46)       # #1A1A2E
-COLOR_PANEL_BLUE = (22, 33, 62)      # #16213E
-COLOR_HP_RED = (192, 57, 43)         # #C0392B
-COLOR_MP_BLUE = (41, 128, 185)       # #2980B9
-COLOR_XP_GREEN = (39, 174, 96)       # #27AE60
-COLOR_TEXT_LIGHT = (236, 240, 241)    # #ECF0F1
+COLOR_HP_RED = (206, 66, 50)
+COLOR_MP_BLUE = (74, 134, 186)
+COLOR_XP_GREEN = (134, 168, 78)
 
-# Exploration
-COLOR_OLIVE_GREEN = (107, 142, 78)   # #6B8E4E
-COLOR_SAND = (232, 213, 163)         # #E8D5A3
-COLOR_DEEP_SEA = (27, 79, 114)       # #1B4F72
-
-# Dialogue box
-COLOR_DIALOGUE_BG = (15, 15, 35, 230)
-COLOR_DIALOGUE_BORDER = (212, 168, 68)
-
-# Toast
-COLOR_TOAST_BG = (30, 30, 50, 200)
+COLOR_DIALOGUE_BG = (*COLOR_GLAZE, 248)
+COLOR_TOAST_BG = (*COLOR_GLAZE, 232)

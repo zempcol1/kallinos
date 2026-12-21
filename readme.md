@@ -2,7 +2,12 @@
 
 A 2D turn-based RPG set in Ancient Greece. Start as a nobody from the village
 of Kyrillos, armed with a stick, and rise to legend and beyond.
-Built with Python and pygame-ce; all art is currently generated in code.
+Built with Python and pygame-ce; all art, music and sound are generated in code.
+
+<p align="center">
+  <img src="docs/prologue.png" width="49%" alt="The prologue: a black-figure vase frieze of the Muse playing her lyre">
+  <img src="docs/village.png" width="49%" alt="Kallinos and Elder Theron before the painted temple of Kyrillos, beside the great plane tree">
+</p>
 
 ## Quick start
 
@@ -47,6 +52,7 @@ makes sure every data file and sprite loads.
 
 ## What's playable
 
+- **Prologue:** an invocation to the Muse, told along a painted Greek vase.
 - **Tutorial:** the garden, Niko's disappearance, figs picked from the fig
   trees, the olive-wood branch, and a turn-based fight with the Vátrachos (a
   very large frog).
@@ -54,6 +60,8 @@ makes sure every data file and sprite loads.
   Athena, with a first quest from Elder Theron.
 - **Combat:** skills paid for with Menos (battle fury), status effects, enemies
   with their own moves, level ups.
+- **Music:** lyre, pipes and frame drum. The title theme is the Seikilos epitaph,
+  the oldest complete song that survives from antiquity.
 - **Pause menu:** items, equipment, status, quests, three save slots plus
   auto-save, volume and text speed.
 

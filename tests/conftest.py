@@ -98,9 +98,11 @@ class Driver:
         raise AssertionError("dialogue never ended")
 
     def start_new_game(self) -> None:
-        """Title screen → New Game → the first map has faded in."""
+        """Title screen → New Game → prologue (skipped) → the first map."""
         self.press(pygame.K_SPACE)       # skip the title intro
         self.press(pygame.K_RETURN)      # New Game
+        self.wait_for("Prologue")
+        self.press(pygame.K_ESCAPE)      # skip the prologue
         self.wait_for("Exploration")
 
 

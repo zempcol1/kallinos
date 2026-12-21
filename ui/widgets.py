@@ -9,19 +9,30 @@ from collections.abc import Sequence
 import pygame
 
 import settings as s
-from systems.sprites import laurel
+from systems.sprites import fret_corner, laurel, meander
+from systems.sprites.palette import tone
+from systems.sprites.pixel_art import lerp
 from ui.menu import Menu
 from ui.pixel_font import PixelFont
 
-PANEL_INSET = 5   # ornate panels: inner hairline distance from the border
-PANEL_STUD = 6    # ornate panels: corner stud size
+PIXEL = 2                # screen size of one painted pixel of the interface
+PANEL_SHEEN = 14         # how much lighter the glaze is at the top of a panel
+PANEL_SHADOW = (3, 80)   # painted pixels a panel's shadow falls, and its alpha
+PANEL_INSET = 4          # ornate panels: painted pixels between frame and inner line
+FRET_MIN_SIZE = 160      # ornate panels smaller than this (screen px) get no key corners
 ORNAMENT_DIAMOND = 6
-BAR_BORDER = 2    # bars: dark frame around the track
-BAR_FRAME = (30, 24, 36)
-BAR_BACK = (64, 58, 70)
-BAR_TRAIL = (242, 224, 204)
-BAR_SHINE = 50    # how much lighter the fill's top highlight is
+BAR_BORDER = 2           # bars: dark frame around the track
+BAR_FRAME = (12, 8, 8)
+BAR_BACK = (70, 48, 42)
+BAR_TRAIL = (250, 226, 190)
+SELECTION_ALPHA = 150    # clay glow behind the selected row, fading to the right
+SELECTION_PADDING = 12   # taller than the text by this much
 CURSOR_SWAY_MS = 300
+TOAST_PADDING = (40, 22)
+VASE_BLOCK = 4           # full-screen glaze: size of one painted pixel,
+VASE_TONES = 7           # steps of its shine,
+VASE_SHINE = (52, 34, 28)
+VASE_MARGIN = 28         # and distance of the key bands from the screen's edge
 
 
 # Nominal font size → pixel scale of the pixel font (≤ 26 → 2×, ≤ 40 → 3×, ...)
@@ -36,45 +47,109 @@ def font(size: int) -> PixelFont:
     return PixelFont(scale)
 
 
+@functools.lru_cache(maxsize=64)
+def _panel(size: tuple[int, int], fill: tuple, border: tuple | None, border_width: int,
+           ornate: bool) -> pygame.Surface:
+    """A panel painted at the interface's pixel size, its shadow below and to the right."""
+    w, h = size
+    drop, shadow_alpha = PANEL_SHADOW
+    drop *= PIXEL
+    surf = pygame.Surface((w + drop, h + drop), pygame.SRCALPHA)
+    body = pygame.Rect(0, 0, w, h)
+    if border:
+        pygame.draw.rect(surf, (0, 0, 0, shadow_alpha), body.move(drop, drop))
+    # Black glaze with a soft sheen along the top
+    alpha = fill[3] if len(fill) > 3 else 255
+    for y in range(0, h, PIXEL):
+        sheen = PANEL_SHEEN * max(0.0, 1 - y / max(1, h * 0.6)) ** 2
+        color = tuple(min(255, round(c + sheen)) for c in fill[:3])
+        pygame.draw.rect(surf, (*color, alpha), (0, y, w, min(PIXEL, h - y)))
+    if not border:
+        return surf
+
+    dark = lerp(border, s.COLOR_GLAZE, 0.62)
+    pygame.draw.rect(surf, BAR_FRAME, body, PIXEL)
+    line = body.inflate(-2 * PIXEL, -2 * PIXEL)
+    pygame.draw.rect(surf, border, line, border_width)
+    for corner in (body.topleft, (w - PIXEL, 0), (0, h - PIXEL), (w - PIXEL, h - PIXEL)):
+        surf.fill((0, 0, 0, 0), (*corner, PIXEL, PIXEL))        # softly clipped corners
+    if ornate:
+        gap = (PANEL_INSET + 1) * PIXEL
+        inner = line.inflate(-2 * gap + PIXEL * 2, -2 * gap + PIXEL * 2)
+        pygame.draw.rect(surf, dark, inner, PIXEL)
+        if min(size) >= FRET_MIN_SIZE:
+            for flip_x in (False, True):
+                for flip_y in (False, True):
+                    key = fret_corner(flip_x, flip_y, border)
+                    spot = key.get_rect(topleft=inner.topleft)
+                    if flip_x:
+                        spot.right = inner.right
+                    if flip_y:
+                        spot.bottom = inner.bottom
+                    surf.fill((*fill[:3], alpha), spot)
+                    surf.blit(key, spot)
+    return surf
+
+
 def draw_panel(surface: pygame.Surface, rect: pygame.Rect,
                fill: tuple = s.COLOR_DIALOGUE_BG,
-               border: tuple | None = s.COLOR_ACCENT_GOLD, border_width: int = 2,
+               border: tuple | None = s.COLOR_ACCENT_GOLD, border_width: int = PIXEL,
                ornate: bool = False) -> None:
-    """Semi-transparent panel with an optional border.
+    """A black-glazed panel with a clay line around it (``border`` None: just the glaze).
 
-    ``ornate`` adds an inner hairline with gold corner studs (dialogue, menus).
+    ``ornate`` adds the painter's second line, with Greek keys coiled into the
+    corners of large panels.
     """
-    panel = pygame.Surface(rect.size, pygame.SRCALPHA)
-    panel.fill(fill)
-    surface.blit(panel, rect)
-    if not border:
-        return
-    pygame.draw.rect(surface, border, rect, border_width)
-    if ornate:
-        inner = rect.inflate(-PANEL_INSET * 2, -PANEL_INSET * 2)
-        pygame.draw.rect(surface, tuple(c * 55 // 100 for c in border[:3]), inner, 1)
-        for corner in (inner.topleft, inner.topright, inner.bottomleft, inner.bottomright):
-            stud = pygame.Rect(0, 0, PANEL_STUD, PANEL_STUD)
-            stud.center = corner
-            pygame.draw.rect(surface, border, stud)
+    surface.blit(_panel(tuple(rect.size), tuple(fill), border and tuple(border), border_width,
+                        ornate), rect)
 
 
 def draw_bar(surface: pygame.Surface, rect: pygame.Rect, ratio: float, color: tuple,
              trail: float | None = None) -> None:
-    """Framed fill bar (HP, later Menos or XP); ``ratio`` is 0–1.
+    """Framed fill bar (HP, Menos, XP, volume); ``ratio`` is 0–1.
 
     ``trail`` is an optional second ratio drawn pale behind the fill: the
     part that was just lost and is still draining away.
     """
     pygame.draw.rect(surface, BAR_FRAME, rect.inflate(BAR_BORDER * 2, BAR_BORDER * 2))
     pygame.draw.rect(surface, BAR_BACK, rect)
+    pygame.draw.rect(surface, lerp(BAR_BACK, BAR_FRAME, 0.55), (*rect.topleft, rect.w, PIXEL))
     if trail is not None:
         pygame.draw.rect(surface, BAR_TRAIL, (rect.x, rect.y, round(rect.w * trail), rect.h))
     fill = pygame.Rect(rect.x, rect.y, round(rect.w * ratio), rect.h)
     if fill.w:
         pygame.draw.rect(surface, color, fill)
-        shine = tuple(min(255, c + BAR_SHINE) for c in color)
-        pygame.draw.line(surface, shine, fill.topleft, (fill.right - 1, fill.top))
+        pygame.draw.rect(surface, tone(color, 0.45), (*fill.topleft, fill.w, PIXEL))
+        pygame.draw.rect(surface, tone(color, -0.35),
+                         (fill.x, fill.bottom - PIXEL, fill.w, PIXEL))
+
+
+@functools.lru_cache(maxsize=32)
+def _selection(size: tuple[int, int]) -> pygame.Surface:
+    w, h = size
+    surf = pygame.Surface(size, pygame.SRCALPHA)
+    color = lerp(s.COLOR_ACCENT_GOLD, s.COLOR_GLAZE, 0.35)
+    for x in range(0, w, PIXEL):
+        alpha = SELECTION_ALPHA * (1 - x / w) ** 1.5
+        surf.fill((*color, round(alpha)), (x, 0, PIXEL, h))
+    for y in (0, h - PIXEL):
+        surf.fill((0, 0, 0, 0), (0, y, PIXEL, PIXEL))
+    return surf
+
+
+def draw_selection(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """The clay-colored glow behind the selected row of a menu."""
+    surface.blit(_selection(tuple(rect.size)), rect)
+
+
+def draw_meander(surface: pygame.Surface, area: pygame.Rect,
+                 color: tuple = s.COLOR_ACCENT_GOLD, framed: bool = True) -> None:
+    """A Greek-key band centered in ``area`` (its height is fixed by the pattern).
+
+    ``framed`` draws the painter's lines above and below it.
+    """
+    band = meander(area.w, tuple(color), framed)
+    surface.blit(band, band.get_rect(center=area.center))
 
 
 @functools.cache
@@ -82,19 +157,20 @@ def _fade_strip(width: int, height: int, alpha: int, fade_down: bool) -> pygame.
     strip = pygame.Surface((width, height), pygame.SRCALPHA)
     for y in range(height):
         t = y / max(1, height - 1)
-        a = alpha * (1 - t if fade_down else t)
+        t = 1 - t if fade_down else t
+        a = alpha * t * t * (3 - 2 * t)
         pygame.draw.line(strip, (0, 0, 0, int(a)), (0, y), (width, y))
     return strip
 
 
-def draw_fade_strip(surface: pygame.Surface, rect: pygame.Rect, alpha: int = 150,
+def draw_fade_strip(surface: pygame.Surface, rect: pygame.Rect, alpha: int = 205,
                     fade_down: bool = True) -> None:
     """A black band that fades out downward (or upward): soft HUD backing."""
     surface.blit(_fade_strip(rect.w, rect.h, alpha, fade_down), rect)
 
 
 def draw_shadowed_text(surface: pygame.Surface, text: str, text_font: PixelFont,
-                       pos: tuple[int, int], color: tuple = s.COLOR_WHITE,
+                       pos: tuple[int, int], color: tuple = s.COLOR_TEXT_LIGHT,
                        anchor: str = "topleft") -> pygame.Rect:
     """Text with a drop shadow one font pixel down-right; returns the text rect.
 
@@ -110,7 +186,7 @@ def draw_shadowed_text(surface: pygame.Surface, text: str, text_font: PixelFont,
 
 def draw_wrapped_text(surface: pygame.Surface, text: str, text_font: PixelFont,
                       pos: tuple[int, int], max_width: int,
-                      color: tuple = s.COLOR_WHITE) -> int:
+                      color: tuple = s.COLOR_TEXT_LIGHT) -> int:
     """Shadowed text wrapped to ``max_width``; returns the y below the last line."""
     x, y = pos
     for line in wrap_text(text, text_font, max_width):
@@ -137,6 +213,9 @@ def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height
         color = s.COLOR_SAND
         if selected:
             color = s.COLOR_TITLE_GOLD if active else s.COLOR_ACCENT_GOLD
+            if active:
+                draw_selection(surface, pygame.Rect(area.x, y - 3, area.w, font(24).get_height()
+                                                    + SELECTION_PADDING))
         rect = draw_shadowed_text(surface, option, font(24), (text_x, y + 4), color)
         if index < len(notes):
             draw_shadowed_text(surface, notes[index], font(24), (area.right, y + 4), color,
@@ -144,6 +223,30 @@ def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height
         if selected and active:
             sway = round(math.sin(time / CURSOR_SWAY_MS) * 2)
             surface.blit(cursor, cursor.get_rect(midright=(text_x - 6 + sway, rect.centery)))
+
+
+@functools.cache
+def _vase(size: tuple[int, int]) -> pygame.Surface:
+    w, h = size
+    surf = pygame.Surface(size)
+    # The glaze shines a little where the light falls on the round body
+    small = pygame.Surface((w // VASE_BLOCK, h // VASE_BLOCK))
+    sw, sh = small.get_size()
+    for y in range(sh):
+        for x in range(sw):
+            shine = max(0.0, 1 - math.hypot((x / sw - 0.42) * 1.7, (y / sh - 0.4) * 1.5))
+            step = round(shine * VASE_TONES) / VASE_TONES
+            small.set_at((x, y), lerp(BAR_FRAME, VASE_SHINE, step))
+    pygame.transform.scale(small, size, surf)
+    band = meander(w + 6 * PIXEL * 2, s.COLOR_ACCENT_GOLD)
+    for y in (VASE_MARGIN, h - VASE_MARGIN - band.get_height()):
+        surf.blit(band, band.get_rect(midtop=(w // 2, y)))
+    return surf
+
+
+def draw_vase(surface: pygame.Surface) -> None:
+    """Full-screen black glaze between two Greek-key bands: title cards, Game Over."""
+    surface.blit(_vase(surface.get_size()), (0, 0))
 
 
 def draw_ornament_rules(surface: pygame.Surface, around: pygame.Rect, length: int = 70,
@@ -160,13 +263,16 @@ def draw_ornament_rules(surface: pygame.Surface, around: pygame.Rect, length: in
 
 
 def draw_text_box(surface: pygame.Surface, text: str, text_font: PixelFont,
-                  center: tuple[int, int], fill: tuple = (0, 0, 0, 180),
-                  color: tuple = s.COLOR_WHITE, padding: tuple[int, int] = (20, 10)) -> None:
-    """A single line of text on a tight translucent background (toasts, messages)."""
-    text_surf = text_font.render(text, True, color)
-    text_rect = text_surf.get_rect(center=center)
-    draw_panel(surface, text_rect.inflate(*padding), fill=fill, border=None)
-    surface.blit(text_surf, text_rect)
+                  center: tuple[int, int], fill: tuple = s.COLOR_TOAST_BG,
+                  color: tuple = s.COLOR_TEXT_LIGHT,
+                  padding: tuple[int, int] = TOAST_PADDING) -> None:
+    """A single line of text on a small framed panel (toasts, messages)."""
+    box = pygame.Rect((0, 0), text_font.size(text)).inflate(*padding)
+    box.center = center
+    draw_panel(surface, box, fill=fill)
+    # The descender rows make a line look high in its box: nudge it down by one pixel
+    draw_shadowed_text(surface, text, text_font, (center[0], center[1] + text_font.scale),
+                       color, anchor="center")
 
 
 def wrap_text(text: str, text_font: PixelFont, max_width: int) -> list[str]:

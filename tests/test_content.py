@@ -7,6 +7,7 @@ before they turn into a crash halfway through the game.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import os
 
 import pytest
@@ -19,6 +20,7 @@ from systems.actions import Action, Move
 from systems.conditions import validate
 from systems.inventory_system import ITEM_TYPES
 from systems.map_system import TileMap
+from systems.sound.effects import effects
 from systems.sprites import OBJECT_TYPES
 from systems.sprites.creatures import ENEMY_GENERATORS
 from systems.sprites.items import ITEM_GENERATORS
@@ -27,6 +29,7 @@ from systems.sprites.status_icons import STATUS_ICONS
 MAP_NAMES = sorted(name[:-len(".json")]
                    for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
                    if name.endswith(".json"))
+sound_effects = functools.cache(effects)
 
 
 def test_start_map_exists():
@@ -46,17 +49,17 @@ def test_items_have_what_the_game_reads():
 
 
 def test_enemies_have_stats_sprites_and_known_sounds():
-    effects = audio._effects()
+    sounds = sound_effects()
     for enemy_id, enemy in content.enemies().items():
         assert {"name", "hp", "attack", "defense"} <= enemy.keys(), enemy_id
         assert enemy.get("type", "beast") in content.combat_rules()["types"], enemy_id
         assert all(drop["item"] in content.items() for drop in enemy.get("loot", [])), enemy_id
         for stage in (enemy, *enemy.get("phases", [])):
             assert stage.get("sprite", enemy_id) in ENEMY_GENERATORS, f"{enemy_id} has no sprite"
-            assert stage.get("sound", "hit") in effects, enemy_id
+            assert stage.get("sound", "hit") in sounds, enemy_id
             for move in stage.get("moves", []):
                 check_action(move, Move, extra=set())
-                assert move["text"] and move.get("sound", "hit") in effects, enemy_id
+                assert move["text"] and move.get("sound", "hit") in sounds, enemy_id
                 assert move.get("when", {}).keys() <= set(Move.CONDITIONS), enemy_id
         assert enemy.get("moves", [{}])[0].get("when") is None, f"{enemy_id} may have no move left"
 
@@ -109,7 +112,8 @@ def test_map_references(map_name):
     assert data["name"] == map_name
     assert len(data["ground"]) == data["height"]
     assert all(len(row) == data["width"] for row in data["ground"])
-    assert tile_map.music is None or tile_map.music in audio._TRACKS
+    assert tile_map.music is None or tile_map.music in audio.TRACK_NAMES
+    assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
 
     for obj in data.get("objects", []):
         assert obj["type"] in OBJECT_TYPES, obj
@@ -124,9 +128,9 @@ def test_map_references(map_name):
 def test_story_scripts_are_valid(map_name):
     """Loading checks every command: names of people, items, enemies, labels, maps..."""
     story = load_story(map_name)
-    effects = audio._effects().keys()
+    sounds = sound_effects().keys()
     for name, program in story.programs.items():
-        assert set(program.values("play_sfx")) <= effects, name
+        assert set(program.values("play_sfx")) <= sounds, name
 
 
 def test_every_script_file_belongs_to_a_map():

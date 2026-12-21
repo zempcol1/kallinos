@@ -3,6 +3,7 @@
   "display_name": "Village of Kyrillos",
   "script": "village",
   "music": "village",
+  "soundscape": "village",
   "ambience": {
     "tint": [
       246,

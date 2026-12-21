@@ -34,6 +34,7 @@ class GameOver(State):
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.stop_music()
+        self.game.audio.play_soundscape(None)
         self._menu.reset()
         self._timer = 0.0
 

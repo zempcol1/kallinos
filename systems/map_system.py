@@ -46,6 +46,7 @@ class TileMap:
         self.script: str | None = data.get("script")
         self.intro_toast: str | None = data.get("intro_toast")
         self.music: str | None = data.get("music")
+        self.soundscape: str | None = data.get("soundscape")
         self.ambience: dict = data.get("ambience", {})
         self.width: int = data["width"]
         self.height: int = data["height"]

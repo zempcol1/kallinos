@@ -107,6 +107,7 @@ class Exploration(State):
         self._toasts = []
         self._quests = QuestLog(session)
         self.set_music(self.tile_map.music)
+        self.game.audio.play_soundscape(self.tile_map.soundscape)
 
         self._script = MapScript(self)
         self._script.on_load()

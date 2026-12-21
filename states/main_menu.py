@@ -80,6 +80,7 @@ class MainMenu(State):
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.play_music("title")
+        self.game.audio.play_soundscape("sea")
         self._saved = save.newest()
         self._menu.reset()
         if self._saved:

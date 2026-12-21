@@ -11,9 +11,10 @@ from states.dialogue import Dialogue
 from states.combat import Combat
 from states.game_over import GameOver
 from states.pause_menu import PauseMenu
+from states.prologue import Prologue
 from states.title_card import TitleCard
 from systems import content, controls, save
-from systems.audio import Audio
+from systems.audio import Audio, open_mixer
 from systems.preferences import VOLUME_STEPS, Preferences
 from systems.sprites import app_icon
 
@@ -25,7 +26,7 @@ class Game:
     """
 
     def __init__(self, audio: bool = True) -> None:
-        pygame.mixer.pre_init(s.AUDIO_RATE, -16, 1, s.AUDIO_BUFFER)
+        open_mixer()
         pygame.init()
         pygame.display.set_icon(app_icon(s.ICON_SIZE))
         self.screen = pygame.display.set_mode((s.SCREEN_WIDTH, s.SCREEN_HEIGHT))
@@ -45,6 +46,7 @@ class Game:
         self.state_machine.register("combat", Combat(self))
         self.state_machine.register("game_over", GameOver(self))
         self.state_machine.register("title_card", TitleCard(self))
+        self.state_machine.register("prologue", Prologue(self))
         self.state_machine.register("pause_menu", PauseMenu(self))
 
         # Start on the main menu
@@ -82,9 +84,10 @@ class Game:
             layer.render(self.screen)
 
     def new_game(self) -> None:
-        """Start a fresh playthrough on the first map."""
+        """Start a fresh playthrough: the prologue, then the first map."""
         self.session = GameSession(s.START_MAP)
-        self.state_machine.change("exploration", {"map": s.START_MAP})
+        self.state_machine.change("prologue", {
+            "next_state": "exploration", "next_params": {"map": s.START_MAP}})
 
     # ── Saves and preferences ────────────────────────────────────────────────
 

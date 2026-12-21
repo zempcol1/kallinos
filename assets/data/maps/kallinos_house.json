@@ -3,6 +3,7 @@
   "display_name": "Kallinos' House",
   "script": "kallinos_house",
   "music": "village",
+  "soundscape": "hearth",
   "ambience": {"tint": [255, 236, 208], "vignette": true},
   "width": 12,
   "height": 10,

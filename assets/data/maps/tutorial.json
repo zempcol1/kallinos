@@ -3,6 +3,7 @@
   "display_name": "Village of Kyrillos — Garden",
   "script": "tutorial",
   "music": "garden",
+  "soundscape": "grove",
   "ambience": {
     "tint": [
       255,

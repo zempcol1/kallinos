@@ -1,4 +1,4 @@
-"""What fishermen leave on a beach, and the threshing floor above it.
+"""What fishermen leave on a beach: boats, the jetty, nets and anchors.
 
 Everything here is on the single pixel grid (see ``paint``).
 """
@@ -9,7 +9,7 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites import fisher, joinery, stable, yard
+from systems.sprites import fisher, joinery, yard
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Array, Picture, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
@@ -27,7 +27,6 @@ WHITE = Ramp((126, 112, 108), (170, 156, 144), (206, 194, 174), (228, 218, 196),
 BLUE = Ramp((34, 48, 70), (48, 70, 98), (68, 98, 128), (98, 132, 156), (140, 170, 184))
 OCHRE = Ramp((108, 72, 42), (146, 102, 54), (182, 136, 74), (206, 166, 104), (226, 196, 142))
 LINEN = Ramp((118, 100, 90), (164, 146, 124), (202, 186, 158), (226, 212, 184), (242, 232, 210))
-FLOOR = Ramp((92, 78, 68), (130, 115, 97), (168, 152, 126), (197, 182, 152), (220, 208, 178))
 UNDER_WATER = (24, 44, 54)
 
 BOATS = ((PITCH, RED, WHITE, BLUE), (PITCH, BLUE, OCHRE, RED))      # from the keel to the rail
@@ -312,80 +311,3 @@ def anchor_stones(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
 
 def anchors_footprint(w: int, h: int) -> Rects:
     return [(5, h * T - 14, w * T - 10, 10)]
-
-
-# ── The threshing floor ──────────────────────────────────────────────────────
-
-RING = 10.0                         # px from one ring of stones to the next, seen from above
-FLAT = 0.78                         # how much the round floor is flattened by looking across it
-
-
-@cached
-def threshing_floor(w: int = 5, h: int = 4, variant: int = 0) -> pygame.Surface:
-    """A round floor of flat stones laid in rings, a low kerb around it, straw left at the edge."""
-    pic = Picture(w * T, h * T)
-    shape, seed = pic.shape, ("halos", w, variant)
-    y, x = grid(shape)
-    dice = rng(*seed)
-    cx, cy, radius = w * T / 2, h * T / 2, min(w * T / 2 - 6, (h * T / 2 - 5) / FLAT)
-    dx = x - cx + 6 * (noise(shape, 19, "wx", *seed) - 0.5)
-    dy = (y - cy) / FLAT + 6 * (noise(shape, 19, "wy", *seed) - 0.5)
-    away, angle = np.hypot(dx, dy), np.arctan2(dy, dx) / (2 * np.pi) + 0.5
-    rings = int(radius // RING)
-    step = radius / rings
-    ring = np.clip((away / step).astype(int), 0, rings)
-    counts = np.array([1, *(max(4, round(2 * np.pi * (r + 0.5) * step / 15))
-                            for r in range(1, rings + 1))])
-    turns = dice.random(rings + 1)
-    place = (angle + turns[ring]) % 1 * counts[ring]
-    place += 0.5 * np.sin(2 * np.pi * (place + turns[ring])) * 0.5       # some stones are longer
-    stone = place.astype(int) % counts[ring]
-    apart = np.minimum(place % 1, 1 - place % 1) * 2 * np.pi * np.maximum(away, 4) / counts[ring]
-    apart = np.where(ring == 0, 99, apart)
-    between = np.minimum(away % step, step - away % step)
-    between = np.where((ring == 0) & (away < step / 2), 99, between)
-    gap = np.minimum(apart, between) - 0.7 + 0.9 * (noise(shape, 4, "rim", *seed) - 0.5)
-    luck = dice.random((rings + 1, int(counts.max()) + 1, 2))
-    tone, laid = luck[ring, stone, 0], luck[ring, stone, 1]
-    where = away < radius
-    kerb = where & (ring == rings - 1)
-    stones = where & (gap > 0) & (~kerb | (laid > 0.10))
-    height = np.sqrt(np.clip(gap, 0, 4)) * (1.0 + 0.8 * kerb) + 1.5 * fractal(shape, 8, "f", *seed)
-    value = light(np.where(stones, height, 0)) - 0.16 + 0.24 * (tone - 0.5) + 0.07 * kerb
-    faces = tones(value, FLOOR, speckle(shape, "stone", *seed), 0.05, steps=12)
-    chaff = np.clip(1.25 - 0.9 * away / radius, 0, 1) * noise(shape, 9, "chaff", *seed)
-    faces = mix(faces, stable.HAY.light, 0.34 * chaff)                  # polished by hooves
-    pic.paint(where, tones(0.34 + 0.4 * noise(shape, 3, "joint", *seed), joinery.REED))
-    pic.shade(where & ~stones, 0.42)
-    pic.paint(stones, faces)
-    inner = np.abs(away - radius + step) < 1.6
-    pic.shade(where & inner & (dx + dy < 0), 0.34)                      # the kerb stands higher
-    ragged = (away > radius - 1.5) & (noise(shape, 6, "ragged", *seed) > 0.60)
-    pic.alpha[ragged] = 0
-
-    drift = fractal(shape, (12, 18), "drift", *seed)                    # what the wind left over
-    heap = (away > radius * 0.80) & (away < radius * 1.06)
-    thick = heap & (drift + 0.16 * np.sin(angle * 2 * np.pi + 2.4) > 0.56)
-    pic.paint(thick, tones(0.52 + 0.9 * (drift - 0.56), stable.HAY,
-                           speckle(shape, "straw", *seed, stretch=(1, 4)), 0.26))
-    lit = 0.62 + 0 * y
-    stable.strokes(pic, 220, heap & (drift > 0.50), lit, "edge", *seed)
-    stable.strokes(pic, 90, where, lit, "floor", *seed)
-    return pic.surface()
-
-
-@cached
-def straw_heap(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """The straw after the winnowing, with the fork that threw it into the wind."""
-    pic = Picture(w * T, h * T)
-    seed = ("straw heap", variant)
-    base = h * T - 8
-    stable.hay_heap(pic, w * T / 2 + 1, base, w * T / 2 - 5, 36, *seed)
-    stable.hay_heap(pic, w * T / 2 - 14, base + 3, 13, 15, "small", *seed)
-    stable.hay_fork(pic, w * T - 14, base + 4, *seed)
-    pic.outline(0.45, 0.1)
-    return pic.surface()
-
-
-def heap_footprint(w: int, h: int) -> Rects:
-    return [(5, h * T - 24, w * T - 10, 19)]

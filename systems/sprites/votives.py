@@ -443,4 +443,3 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
 def votive_footprint(w: int, h: int) -> Rects:
     """The base of anything that stands on one stone."""
     return [(w * T // 2 - 13, h * T - 14, 26, 11)]
-

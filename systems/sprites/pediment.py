@@ -531,4 +531,3 @@ def entablature(pic: Picture, left: float, right: float, foot: float, middles: l
     pic.paint(top, tones(0.80 + 0.3 * (fractal(shape, 5, "crest", *seed) - 0.5), LIMESTONE, grain,
                          0.05))
     weathered(pic, beam | face | top, "beam", *seed, amount=0.7)
-

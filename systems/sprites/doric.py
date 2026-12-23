@@ -225,4 +225,3 @@ def fillet(pic: Picture, x: float, y: float, long: float, *seed: object, colors:
               0.24)
     py, _ = grid(pic.shape)
     pic.paint(line < 1, tones(0.62 - 0.20 * np.sin((py - y) * 0.8), colors))
-

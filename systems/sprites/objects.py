@@ -23,6 +23,7 @@ from systems.sprites import (
     temple,
     trees,
     village,
+    votives,
     yard,
 )
 
@@ -67,6 +68,8 @@ class ObjectType:
         height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
             px, for its shadow. None = upright and flat, casts its own outline (trees).
         smoke: where smoke rises from it, in px from the sprite's top-left corner.
+        sill: for buildings with steps to walk up: how far above the sprite's bottom edge the
+            door is, in canvas px. People below it are drawn in front.
     """
 
     draw: Callable[..., pygame.Surface]
@@ -84,6 +87,7 @@ class ObjectType:
     foot: str | None = "grass"
     height: int | None = None
     smoke: tuple[int, int] | None = None
+    sill: int | None = None
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""
@@ -94,8 +98,16 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     # Buildings
     "house": ObjectType(house.house, SORTED, house.house_footprint,
                         structures.building_shadow, see_through=True, options=("door",)),
-    "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint,
-                         structures.building_shadow, see_through=True),
+    "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint, see_through=True,
+                         pixel=1, height=160, sill=temple.SILL),
+    "temple_steps": ObjectType(temple.temple_steps, GROUND, temple.temple_steps_footprint,
+                               pixel=1),
+    "ash_altar": ObjectType(votives.ash_altar, SORTED, votives.ash_altar_footprint, pixel=1,
+                            height=30, smoke=votives.ASH_ALTAR_SMOKE),
+    "bronze_tripod": ObjectType(votives.bronze_tripod, SORTED, votives.votive_footprint, pixel=1),
+    "votive_column": ObjectType(votives.votive_column, SORTED, votives.votive_footprint, pixel=1),
+    "water_basin": ObjectType(votives.water_basin, SORTED, votives.votive_footprint, pixel=1),
+    "kore": ObjectType(votives.kore, SORTED, votives.votive_footprint, pixel=1),
     "stone_wall": ObjectType(structures.stone_wall, shadow=structures.stone_wall_shadow),
     "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
                         structures.fence_shadow, tiled=True),
@@ -122,8 +134,6 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                                   smoke=shrines.ALTAR_SMOKE),
     "votive_shrine": ObjectType(shrines.votive_shrine, SORTED, shrines.shrine_footprint,
                                 pixel=1),
-    "bronze_tripod": ObjectType(village.bronze_tripod, SORTED, furniture.post_footprint,
-                                furniture.post_shadow),
     "pithoi": ObjectType(yard.pithoi, SORTED, yard.pithoi_footprint, pixel=1),
     "olive_press": ObjectType(village.olive_press, SORTED, furniture.base_footprint,
                               structures.small_shadow),

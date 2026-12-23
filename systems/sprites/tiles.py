@@ -22,7 +22,7 @@ from systems.sprites.palette import (
     tone,
 )
 from systems.sprites.pixel_art import Color, cached, lerp, scale, seeded, stamp
-from systems.sprites.temple import GOLD
+from systems.sprites.sanctuary import GOLD
 
 T = s.TILE_SIZE
 

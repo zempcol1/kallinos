@@ -45,6 +45,8 @@ class Prop:
         self.rect = rect
         self.footprints = footprints
         self.depth = max((f.bottom for f in footprints), default=rect.bottom)
+        if kind.sill is not None:               # people walk up its steps, in front of it
+            self.depth = rect.bottom - kind.sill
         self.harvest: str | None = data.get("harvest") if kind.harvestable else None
         self.harvest_text: str | None = data.get("harvest_text")
         self.harvested = False

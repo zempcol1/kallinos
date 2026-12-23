@@ -12,7 +12,7 @@ FPS = 60
 LONGEST_FRAME_MS = 100      # after a hitch the game goes on from where it was, without a leap
 THREAD_SWITCH_S = 0.001     # painting ahead makes way for the next frame this quickly
 GAME_TITLE = "Kallinos — Rise of a Mortal"
-GAME_VERSION = "v0.1.2"
+GAME_VERSION = "v0.2"
 START_MAP = "tutorial"
 HOME_MAP = "kallinos_house"     # where a save wakes up whose map no longer exists
 

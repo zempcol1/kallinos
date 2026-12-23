@@ -35,16 +35,15 @@ VASE_SHINE = (52, 34, 28)
 VASE_MARGIN = 28         # and distance of the key bands from the screen's edge
 
 
-# Nominal font size → pixel scale of the pixel font (≤ 26 → 2×, ≤ 40 → 3×, ...)
-FONT_SCALES = ((26, 2), (40, 3), (56, 4))
-FONT_MAX_SCALE = 5
+# Nominal font size → how tall its capitals are, in px (≤ 26 → 14, ≤ 40 → 21, ...)
+FONT_CAPS = ((26, 14), (40, 21), (56, 28))
+FONT_MAX_CAPS = 35
 
 
 @functools.cache
 def font(size: int) -> PixelFont:
     """The game's pixel font for a nominal size, shared (created once per size)."""
-    scale = next((sc for limit, sc in FONT_SCALES if size <= limit), FONT_MAX_SCALE)
-    return PixelFont(scale)
+    return PixelFont(next((caps for limit, caps in FONT_CAPS if size <= limit), FONT_MAX_CAPS))
 
 
 @functools.lru_cache(maxsize=64)
@@ -179,7 +178,7 @@ def draw_shadowed_text(surface: pygame.Surface, text: str, text_font: PixelFont,
     """
     label = text_font.render(text, True, color)
     rect = label.get_rect(**{anchor: pos})
-    offset = text_font.scale
+    offset = text_font.shadow
     surface.blit(text_font.render(text, True, s.COLOR_BLACK), rect.move(offset, offset))
     return surface.blit(label, rect)
 
@@ -271,7 +270,7 @@ def draw_text_box(surface: pygame.Surface, text: str, text_font: PixelFont,
     box.center = center
     draw_panel(surface, box, fill=fill)
     # The descender rows make a line look high in its box: nudge it down by one pixel
-    draw_shadowed_text(surface, text, text_font, (center[0], center[1] + text_font.scale),
+    draw_shadowed_text(surface, text, text_font, (center[0], center[1] + text_font.shadow),
                        color, anchor="center")
 
 

@@ -297,14 +297,18 @@ class Terrain:
 
     # ── Growth ───────────────────────────────────────────────────────────────
 
-    def finish(self) -> pygame.Surface:
-        """Lay the shadows, let things grow, and return the finished ground."""
+    def finish(self, lying: pygame.Surface) -> pygame.Surface:
+        """Lay the shadows, let things grow, and return the finished ground.
+
+        ``lying`` holds what is flat on it or built into it (terrace walls, beds of vegetables).
+        """
         shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
         shade = np.maximum(shade, self._leafy)
         color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         self._grow(surface, shade)
+        surface.blit(lying, (0, 0))
         return surface.convert() if pygame.display.get_surface() else surface
 
     def _grow(self, surface: pygame.Surface, shade: Array) -> None:
@@ -345,7 +349,7 @@ class Terrain:
             chances = (("tuft", 0.02 + 0.8 * max(0.0, rich - 0.52)),
                        ("dry_tuft", 0.004 + 0.7 * max(0.0, 0.4 - rich)),
                        ("tall_grass", 0.5 * max(0.0, 0.36 - rich)),
-                       ("thyme", 0.4 * max(0.0, 0.42 - bloom[y, x])),
+                       ("thyme", 1.6 * max(0.0, 0.40 - bloom[y, x]) * min(1.0, 8 * stony)),
                        ("flower", 1.1 * max(0.0, bloom[y, x] - 0.62)),
                        ("weed", 0.002 + 0.12 * max(0.0, rich - 0.56)),
                        ("pebble", 0.12 * stony), ("stone", 0.08 * stony))

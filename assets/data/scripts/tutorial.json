@@ -59,7 +59,7 @@
       {"play_sfx": "chime"},
       {"shimmer": "athenas_olive", "ms": 2000},
       "fade_out",
-      {"title_card": "Tutorial Complete", "subtitle": "Chapter 1 — The Village",
+      {"title_card": "Chapter I", "subtitle": "A Morning in Kyrillos",
        "to_map": "kallinos_house", "spawn": "bed"}
     ]
   }

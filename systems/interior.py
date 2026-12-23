@@ -102,11 +102,17 @@ class Interior:
 
     # ── Light ────────────────────────────────────────────────────────────────
 
-    def finish(self) -> pygame.Surface:
-        """Light the room and return the finished ground layer."""
+    def finish(self, lying: pygame.Surface) -> pygame.Surface:
+        """Light the room and return the finished ground layer.
+
+        ``lying`` holds rugs and what hangs on the walls: it gets the same light and shadows.
+        """
+        pixels = np.frombuffer(pygame.image.tobytes(lying, "RGBA"), np.uint8)
+        pixels = pixels.reshape(*self.shape, 4).astype(float)
+        painted = mix(self._color, pixels[..., :3], pixels[..., 3] / 255)
         shade = np.maximum(np.clip(blur(self._shade, 2), 0, 1.3), self._corners())
         shade = np.where(self._floor, np.round(shade * STEPS) / STEPS, 0)
-        color = self._color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
+        color = painted * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         sun = np.where(self._floor, np.round(self._daylight() * STEPS) / STEPS, 0)
         color *= 1 + sun[..., None] * (np.array(DAYLIGHT) - 1) * (1 - 0.6 * shade[..., None])
         pixels = np.clip(color, 0, 255).astype(np.uint8)

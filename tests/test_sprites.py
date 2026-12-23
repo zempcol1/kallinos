@@ -19,6 +19,7 @@ from systems.sprites import (
     combat_backdrop, continue_arrow, enemy, fret_corner, interact_bubble, item, laurel, meander,
     medallion, portrait, title, wreath,
 )
+from systems.sprites.backdrops import PLACES, in_front
 from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS, reach
 from systems.sprites.characters import GARMENTS
 from systems.sprites.coiffures import BEARDS as MAP_BEARDS, HAIR as MAP_HAIR
@@ -33,6 +34,7 @@ from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portrait_profiles import NOSES, face_of
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
+from ui.battle_stage import BattleStage
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
@@ -289,13 +291,19 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
     assert len({pygame.image.tobytes(piece, "RGBA") for piece in pieces}) == len(pieces)
 
 
-def test_tiles_icons_and_scenes():
+def test_icons_and_the_title():
     for surface in (interact_bubble(), continue_arrow(), arrowhead(), laurel(), laurel(flip=True),
                     title.sky(), title.far_shore(), title.sea(), title.ship(),
                     title.headland()[0], title.foreground()[0]):
         assert has_pixels(surface)
-    backdrop = combat_backdrop((190, 410), (566, 252))
-    assert backdrop.get_size() == (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_places_to_fight_at(place):
+    view = combat_backdrop(BattleStage.PLAYER_FEET, BattleStage.ENEMY_FEET, place)
+    assert view.get_size() == (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
+    nearer = in_front(place)
+    assert nearer is None or has_pixels(nearer[0])
 
 
 def test_what_moves_on_the_title():

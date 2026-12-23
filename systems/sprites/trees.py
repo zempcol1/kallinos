@@ -19,10 +19,11 @@ import pygame
 import settings as s
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, Shape, fractal, grid, light, limb, noise, rng, speckle, tones,
+    Array, Picture, Shape, dome, fractal, grid, light, limb, noise, picture_of, rng, speckle,
+    tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.pixel_art import cached
+from systems.sprites.pixel_art import cached, from_grid
 
 T = s.TILE
 Rect = tuple[int, int, int, int]
@@ -38,6 +39,12 @@ CYPRESS_BARK = Ramp((48, 36, 42), (80, 62, 58), (116, 94, 80), (152, 130, 106), 
 OLIVE_LEAF = Ramp((38, 42, 46), (62, 70, 56), (94, 104, 70), (132, 138, 94), (176, 178, 130))
 OLIVE_SILVER = Ramp((50, 54, 58), (86, 94, 78), (124, 132, 104), (162, 168, 134), (200, 202, 168))
 OLIVE_BARK = Ramp((46, 36, 44), (80, 66, 62), (122, 104, 88), (164, 144, 118), (204, 186, 154))
+PINE_LEAF = Ramp((34, 42, 46), (54, 72, 52), (84, 104, 58), (126, 142, 76), (174, 180, 112))
+PINE_SUN = Ramp((40, 44, 42), (68, 78, 48), (106, 116, 58), (154, 156, 80), (202, 194, 120))
+PINE_BARK = Ramp((58, 40, 46), (96, 66, 58), (142, 100, 76), (182, 138, 104), (216, 178, 138))
+FIG_LEAF = Ramp((32, 42, 46), (50, 70, 50), (78, 104, 56), (120, 142, 76), (168, 178, 110))
+FIG_SUN = Ramp((38, 44, 42), (66, 78, 46), (104, 118, 58), (150, 156, 80), (198, 194, 122))
+FIG_BARK = Ramp((58, 50, 58), (96, 86, 86), (136, 126, 116), (172, 162, 146), (204, 194, 174))
 PLANE_BARK = Ramp((48, 40, 48), (80, 68, 64), (122, 106, 88), (160, 144, 114), (196, 182, 146))
 PLANE_CREAM = Ramp((78, 66, 68), (122, 108, 94), (170, 156, 126), (206, 194, 158), (234, 224, 190))
 PLANE_OLIVE = Ramp((48, 46, 48), (78, 76, 60), (114, 112, 78), (150, 148, 104), (186, 182, 136))
@@ -99,8 +106,9 @@ def _tier(layer: Leaves, habit: Habit, tier: Tier, low: float, high: float) -> N
             grow = random.uniform(0.7, 1.2) * (1 - 0.18 * abs(aside))
             sx = x + aside * max(2, rx - across * 0.7)
             sy = y + down * max(1, ry - tall * 0.55) + random.normal(0, 0.22 * tall)
-            sx = min(max(sx, across * grow), width - across * grow)
-            sy = max(sy, tall * grow)
+            aside_room, room = (0.86 * half * grow + 0.8 * habit.length for half in (across, tall))
+            sx = min(max(sx, aside_room), width - aside_room)
+            sy = min(max(sy, room), height - room)
             bright = (0.6 - 0.1 * aside - 0.14 * down - 0.24 * (2 * sx / width - 1)
                       - 0.24 * (2 * sy / (habit.crown * height) - 1) + random.normal(0, 0.06))
             bright = low + (high - low) * min(max(bright, 0), 1)
@@ -365,7 +373,7 @@ def cypress(w: int = 2, h: int = 5, variant: int = 0) -> pygame.Surface:
     random = rng("cypress", w, h, variant)
     middle, lean = width / 2, random.uniform(-0.03, 0.03) * width
     half = width * (0.31 if w > 1 else 0.36) * random.uniform(0.92, 1.08)
-    foot, top = height - 11, 5
+    foot, top = height - 10, 9
     wood = _limbs(pic.shape, [((middle, height - 4, 5), (middle, height - 30, 3.5)),
                               _root(middle, height - 13, 4.5, middle - 9, height - 3),
                               _root(middle, height - 13, 4.5, middle + 9, height - 3)])
@@ -374,23 +382,29 @@ def cypress(w: int = 2, h: int = 5, variant: int = 0) -> pygame.Surface:
 
     def outline(rise: float) -> float:
         """Half the flame's width at a height: 0 at the foot, 1 at the tip."""
-        return half * min(1.0, 0.62 + 2.4 * rise) * max(0.0, 1 - rise ** 2.1) ** 0.8
+        return half * min(1.0, 0.68 + 2.4 * rise) * max(0.0, 1 - rise ** 1.8) ** 0.75
 
     layer = Leaves(pic.shape, "cypress", w, h, variant)
-    rows = round((foot - top) / 7)
+    y, x = grid(pic.shape)
+    rises = np.clip((foot + 1 - y) / (foot - top), 0, 1)
+    reaches = np.array([outline(float(rise)) for rise in rises[:, 0]])[:, None]
+    body = np.abs(x - middle - 3 * lean * rises) < reaches * 0.8 - 1
+    layer.cover |= body & (y < foot - 7 * noise(pic.shape, (99, 4), "hem", variant))
+    layer.value[layer.cover] = 0.1
+    rows = round((foot - top) / 8)
     for row in range(rows):                                 # from the tip down, each over the last
-        rise = 1 - (row + 0.6) / rows
+        rise = 1 - (row + 1) / rows
         reach = outline(rise)
-        y = foot - rise * (foot - top)
-        plumes = max(1, round(reach / 5.5))
+        plumes = max(1, round(reach / 4.5))
         for i in random.permutation(plumes):
-            aside = ((i + 0.5) / plumes * 2 - 1) if plumes > 1 else random.uniform(-0.3, 0.3)
+            aside = ((i + 0.5) / plumes * 2 - 1) if plumes > 1 else random.uniform(-0.2, 0.2)
             aside = min(max(aside + random.normal(0, 0.1), -1), 1)
-            wide = random.uniform(4.0, 6.0) * (0.6 + 0.4 * min(1, reach / 12))
-            tall = random.uniform(15, 24) * (0.7 + 0.3 * min(1, reach / 12))
-            x = middle + lean * rise * 3 + aside * max(0.0, reach - wide * 0.6)
-            bright = 0.5 - 0.3 * aside + 0.1 * rise + random.normal(0, 0.09)
-            _plume(layer, x, y + random.uniform(-3, 3), wide, tall, bright, aside)
+            wide = random.uniform(3.4, 5.4) * (0.65 + 0.35 * min(1, reach / 12))
+            tall = random.uniform(16, 28) * (0.6 + 0.4 * min(1, reach / 12))
+            px = middle + 3 * lean * rise + aside * max(0.0, reach - wide * 0.5)
+            bright = 0.52 - 0.36 * aside + 0.1 * rise + random.normal(0, 0.1)
+            _plume(layer, px, foot - rise * (foot - top) + random.uniform(-3, 4), wide, tall,
+                   bright, aside)
     layer.onto(pic, CYPRESS_LEAF, CYPRESS_SUN, shade=0.5)
     return pic.surface()
 
@@ -399,14 +413,149 @@ def _plume(layer: Leaves, x: float, y: float, wide: float, tall: float, bright: 
            aside: float) -> None:
     """An upright tongue of scaly twigs with its foot at (x, y), dark where it is rooted."""
     random = layer.rng
-    n = max(8, round(wide * tall / 6))
+    n = max(8, round(wide * tall / 5))
     up = np.sort(random.uniform(0, 1, n))[::-1]                         # the lower ones in front
-    across = random.uniform(-1, 1, n) * (1 - up ** 1.6) ** 0.7
-    angle = -math.pi / 2 + 0.34 * across + 0.2 * aside + random.normal(0, 0.12, n)
-    value = 0.12 + (bright - 0.1) * (0.3 + 0.85 * up) - 0.14 * across + random.normal(0, 0.05, n)
-    layer.put("lance", 6.0, x + across * wide, y - up * (tall - 5), angle, np.clip(value, 0.04, 1),
-              0.9 * bright - 0.2 + random.normal(0, 0.15, n), relief=0.07)
+    across = random.uniform(-1, 1, n) * (1 - up ** 1.5) ** 0.8
+    angle = -math.pi / 2 + 0.3 * across + 0.16 * aside + random.normal(0, 0.08, n)
+    value = 0.1 + bright * (0.2 + 0.8 * up ** 0.8) - 0.16 * across + random.normal(0, 0.03, n)
+    layer.put("lance", 7.5, x + across * wide, y - up * (tall - 7), angle,
+              np.clip(value, 0.04, 1), 0.9 * bright - 0.2, relief=0.05)
 
 
 def cypress_footprint(w: int, h: int) -> list[Rect]:
     return [(w * T // 2 - 7, h * T - 13, 14, 10)]
+
+
+# ── Aleppo pine ──────────────────────────────────────────────────────────────
+
+_PINE_SIZE = (128, 160)
+_PINE_HABIT = Habit("lance", 5.0, (14, 7), density=1.1, fill=0.66, droop=-1.5, hue=(-0.1, 0.7),
+                    crown=0.68)
+_PINE_WOOD: tuple[Path, ...] = (
+    ((50, 152, 9), (53, 132, 7), (60, 108, 6), (64, 84, 5), (62, 58, 4), (68, 32, 2.5)),
+    ((61, 104, 5), (80, 90, 4), (102, 82, 2.5), (114, 80, 1.5)),
+    ((63, 88, 4.5), (44, 74, 3.5), (26, 70, 2.5), (14, 71, 1.5)),
+    ((62, 62, 4), (82, 50, 3), (98, 46, 2)),
+    ((63, 56, 3), (46, 42, 2.5), (36, 38, 1.5)),
+    ((58, 116, 4), (44, 106, 2.5), (34, 104, 1.5)),
+    _root(49, 144, 7, 28, 156), _root(53, 144, 7, 76, 155), _root(51, 147, 7, 58, 158),
+)
+_PINE_BACK: tuple[Tier, ...] = ((62, 40, 34, 12), (90, 78, 26, 9), (32, 68, 24, 9))
+_PINE_FRONT: tuple[Tier, ...] = (
+    (68, 16, 24, 10), (44, 28, 22, 9), (92, 34, 25, 10), (66, 40, 24, 9), (24, 58, 22, 9),
+    (50, 64, 20, 8), (108, 68, 19, 8), (84, 62, 19, 7), (92, 82, 18, 7), (32, 98, 16, 7),
+    (12, 72, 11, 6), (117, 84, 10, 5),
+)
+
+
+@cached
+def aleppo_pine(w: int = 4, h: int = 5, variant: int = 0) -> pygame.Surface:
+    """Aleppo pine: a leaning reddish trunk that carries flat clouds of needles."""
+    pic = Picture(w * T, h * T)
+    design = Design(pic.shape, _PINE_SIZE, variant % 2 == 1)
+    back = Leaves(pic.shape, "pine back", w, h, variant)
+    for tier in design.tiers(_PINE_BACK):
+        _tier(back, _PINE_HABIT, tier, 0.03, 0.42)
+    back.onto(pic, PINE_LEAF)
+
+    wood = _limbs(pic.shape, design.paths(_PINE_WOOD))
+    plates = fractal(pic.shape, (8, 5), "pine plates", variant, octaves=2)
+    grain = speckle(pic.shape, "pine bark", variant, stretch=(3, 1))
+    bright = 0.48 + (light(wood + 3 * plates) - 0.6) * 1.3
+    pic.paint(wood > 0.6, tones(bright, PINE_BARK, grain, 0.12))
+    pic.shade((wood > 0.6) & (plates < 0.36), 0.35)
+    pic.shade((wood > 0.6) & (wood < 2.0), 0.22)
+
+    front = Leaves(pic.shape, "pine front", w, h, variant)
+    for tier in design.tiers(_PINE_FRONT):
+        _tier(front, _PINE_HABIT, tier, 0.12, 0.86)
+    front.onto(pic, PINE_LEAF, PINE_SUN, shade=0.45)
+    return pic.surface()
+
+
+def aleppo_pine_footprint(w: int, h: int) -> list[Rect]:
+    pw, ph = w * T, h * T
+    return [(round(pw * 0.41) - 11, ph - 16, round(pw * 0.18) + 22, 12)]
+
+
+# ── Fig ──────────────────────────────────────────────────────────────────────
+
+_FIG_SIZE = (96, 96)
+_FIG_HABIT = Habit("fig", 9.5, (14, 9), density=1.0, fill=0.6, droop=0.7, hue=(-0.2, 0.8),
+                   crown=0.86)
+_FIG_WOOD: tuple[Path, ...] = (
+    ((46, 90, 7), (43, 76, 5), (32, 60, 4), (20, 48, 3), (14, 38, 2)),
+    ((50, 90, 7), (52, 74, 5), (50, 54, 4), (46, 34, 2.5)),
+    ((53, 90, 6), (62, 74, 5), (74, 60, 3.5), (82, 46, 2)),
+    ((51, 70, 4), (62, 52, 3), (66, 34, 2)), ((37, 66, 3.5), (32, 48, 2.5), (32, 34, 1.5)),
+    _root(46, 84, 6, 30, 93), _root(54, 84, 6, 70, 92), _root(50, 86, 6, 54, 95),
+)
+_FIG_BACK: tuple[Tier, ...] = ((48, 36, 36, 18), (26, 54, 20, 11), (70, 54, 22, 11))
+_FIG_FRONT: tuple[Tier, ...] = (
+    (48, 14, 24, 11), (24, 26, 19, 11), (74, 26, 19, 11), (48, 34, 24, 11), (14, 44, 13, 10),
+    (82, 44, 13, 10), (32, 50, 17, 10), (66, 50, 17, 10), (20, 62, 15, 8), (78, 62, 14, 8),
+)
+_FIG_LOW: tuple[Tier, ...] = ((44, 66, 22, 11), (22, 76, 17, 10), (72, 76, 18, 10), (48, 80, 18, 9))
+_FIG_FRUIT = [          # a ripe fig on its stalk
+    ".s..",
+    ".lp.",
+    "lppd",
+    "lppd",
+    ".pd.",
+]
+
+
+@cached
+def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pygame.Surface:
+    """A fig: pale stems from one foot and big lobed leaves; 2 tiles and less make a bush.
+
+    Purple figs hang in it while it is ``ripe``.
+    """
+    pic = Picture(w * T, h * T)
+    design = Design(pic.shape, _FIG_SIZE, variant % 2 == 1)
+    bushy = w < 3
+    habit = _FIG_HABIT._replace(spray=(11, 8), length=8.5) if bushy else _FIG_HABIT
+    back = Leaves(pic.shape, "fig back", w, h, variant)
+    for tier in design.tiers(_FIG_BACK):
+        _tier(back, habit, tier, 0.03, 0.4)
+    back.onto(pic, FIG_LEAF)
+
+    wood = _limbs(pic.shape, design.paths(_FIG_WOOD))
+    grain = speckle(pic.shape, "fig bark", variant, stretch=(1, 2))
+    bright = 0.46 + (light(wood + 1.5 * fractal(pic.shape, (9, 4), "fig", variant)) - 0.6) * 1.3
+    pic.paint(wood > 0.6, tones(bright, FIG_BARK, grain, 0.08))
+    pic.shade((wood > 0.6) & (wood < 1.8), 0.22)
+
+    front = Leaves(pic.shape, "fig front", w, h, variant)
+    tiers = design.tiers((*_FIG_FRONT, *(_FIG_LOW if bushy else ())))
+    for tier in tiers:
+        _tier(front, habit, tier, 0.12, 0.88)
+    front.onto(pic, FIG_LEAF, FIG_SUN, shade=0.45)
+    if ripe:
+        _hang_figs(pic, tiers, ("figs", w, h, variant))
+    return pic.surface()
+
+
+def _hang_figs(pic: Picture, tiers: Sequence[Tier], seed: object) -> None:
+    """Ripe figs, in ones and twos, in the lower half of the pads."""
+    random = rng(seed)
+    fruit = picture_of(from_grid(_FIG_FRUIT, {
+        "s": FIG_SUN.light, "l": (158, 104, 142), "p": (108, 58, 96), "d": (64, 32, 62)}))
+    hung: list[tuple[int, int]] = []
+    for x, y, rx, ry in tiers[1:]:
+        for _ in range(1 + (rx * ry > 150)):
+            px = round(min(max(x + random.uniform(-0.6, 0.6) * rx, 8), pic.shape[1] - 14))
+            py = round(min(y + random.uniform(0.0, 0.7) * ry, pic.shape[0] - 14))
+            if any(abs(px - x0) < 13 and abs(py - y0) < 9 for x0, y0 in hung):
+                continue
+            hung.append((px, py))
+            for dx, dy in ((0, 0), (4, 2))[:random.integers(1, 3)]:
+                around = dome(pic.shape, px + dx + 2.5, py + dy + 3, 4, 4) > 0
+                pic.shade(pic.mask & around, 0.5)
+                pic.stamp(fruit, px + dx, py + dy)
+
+
+def fig_tree_footprint(w: int, h: int) -> list[Rect]:
+    pw, ph = w * T, h * T
+    half = 22 if w < 3 else 13
+    return [(pw // 2 - half, ph - 15, 2 * half, 12)]

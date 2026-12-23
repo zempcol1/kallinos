@@ -8,6 +8,7 @@ Configured by the map JSON's optional ``"ambience"`` block::
 ``tint`` multiplies the world's colors (time of day), ``glow`` adds warm low
 sunlight from the top-left, falling in soft shafts with pollen floating in
 them, ``vignette`` darkens the corners a little.
+Objects whose type has a ``smoke`` point (altar, roof vent) send up a thread of smoke.
 Particles live in world space; the light is applied in screen space after
 the world is drawn and before the HUD.
 """
@@ -54,6 +55,14 @@ _DUST_MS = 420
 _DUST_COLOR = (214, 196, 152)
 _DUST_SIZE = 3                        # px; a puff doubles while it fades
 
+_SMOKE_EVERY_MS = (170, 420)
+_SMOKE_MS = 4200
+_SMOKE_COLOR = (222, 214, 206)
+_SMOKE_RISE = 0.011                   # px per ms
+_SMOKE_DRIFT = 0.006                  # px per ms, with the breeze
+_SMOKE_SIZE = (1, 6)                  # radius of a puff, young and old
+_SMOKE_ALPHA = 105
+
 _LEAF_TREES = {"olive_tree", "fig_tree", "plane_tree"}
 
 
@@ -75,6 +84,10 @@ class Ambience:
         self._leaf_timers = [self._rng.uniform(*_LEAF_EVERY_MS) for _ in self._trees]
         self._leaves: list[dict] = []
         self._dust: list[list] = []          # [x, y, age, dx]
+        self._fires = [(p.rect.x + p.kind.smoke[0], p.rect.y + p.kind.smoke[1])
+                       for p in props if p.kind.smoke]
+        self._smoke_timers = [0.0] * len(self._fires)
+        self._smoke: list[list] = []         # [x, y, age, phase]
         self._pollen = [(self._rng.uniform(0, s.SCREEN_WIDTH),
                          self._rng.uniform(0, s.SCREEN_HEIGHT), self._rng.uniform(0, math.tau))
                         for _ in range(_POLLEN if config.get("glow") else 0)]
@@ -163,6 +176,20 @@ class Ambience:
         self._dust = [p for p in self._dust if p[2] < _DUST_MS]
         for fly in self._butterflies:
             self._move_butterfly(fly, dt)
+        self._update_smoke(dt, view)
+
+    def _update_smoke(self, dt: float, view: pygame.Rect) -> None:
+        near = view.inflate(0, s.TILE * 6)
+        for i, fire in enumerate(self._fires):
+            self._smoke_timers[i] -= dt
+            if self._smoke_timers[i] <= 0 and near.collidepoint(fire):
+                self._smoke_timers[i] = self._rng.uniform(*_SMOKE_EVERY_MS)
+                self._smoke.append([*fire, 0.0, self._rng.random() * math.tau])
+        for puff in self._smoke:
+            puff[2] += dt
+            puff[1] -= _SMOKE_RISE * dt
+            puff[0] += (_SMOKE_DRIFT + 0.006 * math.sin(self._time / 900 + puff[3])) * dt
+        self._smoke = [puff for puff in self._smoke if puff[2] < _SMOKE_MS]
 
     def _spawn_leaf(self, tree: Prop) -> None:
         crown = tree.rect.inflate(-tree.rect.w // 4, -tree.rect.h // 2)
@@ -206,7 +233,7 @@ class Ambience:
             surface.blit(speck, (round(x % s.SCREEN_WIDTH), round(y % s.SCREEN_HEIGHT)))
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
-        """Leaves, dust and butterflies, in world space."""
+        """Leaves, dust, smoke and butterflies, in world space."""
         for leaf in self._leaves:
             alpha = 1 - leaf["rest"] / _LEAF_REST_MS
             x, y = round(leaf["x"] - cam_x), round(leaf["y"] - cam_y)
@@ -221,6 +248,13 @@ class Ambience:
             size = _DUST_SIZE + round(t * _DUST_SIZE)
             puff = pygame.Surface((size, size), pygame.SRCALPHA)
             pygame.draw.ellipse(puff, (*_DUST_COLOR, int(150 * (1 - t))), puff.get_rect())
+            surface.blit(puff, puff.get_rect(center=(round(x - cam_x), round(y - cam_y))))
+        for x, y, age, _ in self._smoke:
+            t = age / _SMOKE_MS
+            radius = round(_SMOKE_SIZE[0] + (_SMOKE_SIZE[1] - _SMOKE_SIZE[0]) * t)
+            alpha = int(_SMOKE_ALPHA * min(1.0, t * 8) * (1 - t) ** 1.3 / 8) * 8
+            puff = pygame.Surface((radius * 2 + 1, radius * 2 + 1), pygame.SRCALPHA)
+            pygame.draw.circle(puff, (*_SMOKE_COLOR, alpha), (radius, radius), radius)
             surface.blit(puff, puff.get_rect(center=(round(x - cam_x), round(y - cam_y))))
         for fly in self._butterflies:
             x, y = round(fly["pos"][0] - cam_x), round(fly["pos"][1] - cam_y)

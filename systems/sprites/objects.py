@@ -62,6 +62,7 @@ class ObjectType:
             (whatever grows there), ``"litter"`` (fallen leaves) or None (stands on legs).
         height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
             px, for its shadow. None = upright and flat, casts its own outline (trees).
+        smoke: where smoke rises from it, in px from the sprite's top-left corner.
     """
 
     draw: Callable[..., pygame.Surface]
@@ -78,6 +79,7 @@ class ObjectType:
     pixel: int = s.SCALE
     foot: str | None = "grass"
     height: int | None = None
+    smoke: tuple[int, int] | None = None
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""

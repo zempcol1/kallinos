@@ -35,7 +35,7 @@ from ui.widgets import font, wrap_text
 # One sensible size per object type, as used in the maps
 OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (7, 6),
                 "terrace_wall": (8, 2), "stone_steps": (2, 2), "stone_bench": (2, 1),
-                "firewood": (2, 1), "donkey": (2, 2), "house": (7, 4), "temple": (7, 6),
+                "firewood": (2, 1), "donkey": (2, 2), "temple": (7, 6),
                 "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3),
                 "cypress": (2, 4), "plane_tree": (7, 8), "aleppo_pine": (4, 5),
                 "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1),
@@ -46,7 +46,8 @@ OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (
                 "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
                 "olive_press": (2, 2), "beehives": (2, 2), "grape_arbor": (3, 3),
                 "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1)}
-OBJECT_SIZES |= {"potters_house": (8, 6), "weavers_house": (6, 6)}
+OBJECT_SIZES |= {"potters_house": (8, 6), "weavers_house": (6, 6), "tower_house": (6, 8),
+                 "fishers_house": (7, 6), "gabled_house": (6, 7), "stable": (5, 4)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

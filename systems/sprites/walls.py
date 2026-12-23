@@ -22,6 +22,8 @@ LIME = Ramp((132, 110, 104), (178, 158, 138), (212, 196, 166), (230, 217, 188), 
 MUDBRICK = Ramp((92, 62, 50), (128, 92, 66), (162, 124, 86), (190, 154, 112), (214, 182, 142))
 OCHRE_RED = Ramp((92, 42, 42), (126, 60, 52), (154, 82, 66), (178, 108, 86), (200, 140, 114))
 
+FLOOR = Ramp((52, 38, 40), (84, 62, 54), (122, 94, 72), (156, 126, 94), (184, 154, 118))
+
 SOCLE = 15                          # height of the fieldstone foot
 BAND = 11                           # height of the painted band above it
 
@@ -190,3 +192,31 @@ def splashed(pic: Picture, left: int, right: int, base: int, *seed: object) -> N
         pic.shade((dome(shape, cx + 1, cy - 1, rx + 1.4, rx * 0.8) > 0) & pic.mask, 0.35)
         kind = roofing.TILE_RED if dice.random() < 0.35 else FIELDSTONES[int(dice.integers(3))]
         pic.paint(rock > 0.3, tones(light(rock) - 0.12, kind, speckle(shape, "bit", cx), 0.06))
+
+
+def open_front(pic: Picture, left: int, right: int, base: int, high: int, *seed: object) -> Array:
+    """The inside of an open shed: a fieldstone wall in the dark, a floor the sun reaches.
+
+    ``high`` is how far up we look in below the roof. Returns where the floor is.
+    """
+    shape = pic.shape
+    y, x = grid(shape)
+    within = (x > left) & (x < right - 2)
+    floor = base - 20                           # where the back wall meets the ground
+    blocks = lay_courses(left, right, base - high - 2, floor + 1, (8, 13), "back", *seed)
+    color, stones = stonework(fit(shape, blocks, "back", *seed), "back", *seed)
+    rear = within & (y > base - high) & (y <= floor)
+    pic.paint(rear, (58, 44, 46))
+    pic.paint(rear & stones, color)
+    dark = 0.76 - 0.44 * np.clip((y - base + 48) / 32, 0, 1) ** 1.5 \
+        - 0.10 * np.clip((x - left) / (right - left), 0, 1)
+    pic.shade(rear, dark, (30, 22, 34))
+    ground = within & (y > floor) & (y < base - 1)
+    into = (y - floor) / (base - floor)
+    earth = 0.20 + 0.42 * into + 0.3 * (fractal(shape, (4, 9), "floor", *seed) - 0.5)
+    pic.paint(ground, tones(earth, FLOOR, speckle(shape, "floor", stretch=(1, 2)), 0.06))
+    pic.shade(within & (y > floor) & (y < floor + 3), 0.45)
+    pic.shade(ground & (x < left + 7), 0.35)
+    fringe = within & (y >= base - 1) & (y < base + 1.5 * noise(shape, (99, 4), "sill", *seed))
+    pic.color[fringe], pic.alpha[fringe] = FLOOR.dark, 0.6
+    return ground

@@ -2,7 +2,6 @@
 
 Walls are baked into the ground layer. Fences are drawn per tile (``fence_piece``) and
 connect to neighbouring fence tiles, so corners, ends and junctions get proper posts.
-Houses are in house.py, the temple in temple.py.
 """
 
 from __future__ import annotations

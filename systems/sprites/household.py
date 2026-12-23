@@ -9,8 +9,9 @@ from __future__ import annotations
 import numpy as np
 
 from systems.sprites import greenery, joinery, pottery
+from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, grid, light, rng, tones,
+    Picture, box, distance, dome, grid, light, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 
@@ -79,3 +80,17 @@ def broom(pic: Picture, x: int, base: int, *seed: object) -> None:
             greenery.dot(pic, round(x + 2 + lean * step / length * 1.2), base - 11 + step,
                          greenery.ramp_color(joinery.REED, 0.62 - 0.05 * twig
                                              - 0.25 * (step in (2, 3)) + 0.2 * dice.random()))
+
+
+def stone_seat(pic: Picture, x: int, base: int, length: int, *seed: object) -> None:
+    """A plank on two stones before the house, 14 px high."""
+    shape = pic.shape
+    seat = base - 14
+    pic.shade(box(shape, x + 1, seat + 2, length + 3, 11) & pic.mask, 0.46)
+    for lx in (x + 5, x + length - 6):
+        rock = dome(shape, lx, base - 4, 5.4, 6.4, 4.2)
+        rock = np.minimum(rock, 3.4) + 0.8 * noise(shape, 3, "leg", lx) * (rock > 0)
+        pic.paint((rock > 0.8) & (grid(shape)[0] > seat + 2),
+                  tones(light(rock) - 0.16, FIELDSTONES[0], speckle(shape, "leg", lx), 0.06))
+    joinery.beam(pic, x, seat - 4, length, 5, "seat", *seed, colors=joinery.OLD_TIMBER, bright=0.16)
+    joinery.beam(pic, x, seat + 1, length, 3, "rim", *seed, colors=joinery.OLD_TIMBER, bright=-0.10)

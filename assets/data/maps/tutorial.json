@@ -43,7 +43,7 @@
   "objects": [
     {"type": "stone_wall", "x": 0, "y": 0, "w": 8, "h": 3},
     {"type": "stone_wall", "x": 15, "y": 0, "w": 8, "h": 3, "variant": 1},
-    {"type": "house", "x": 8, "y": 0, "w": 7, "h": 4, "door": 3},
+    {"type": "farmhouse", "x": 8, "y": -2, "w": 7, "h": 6, "door": 3},
     {"type": "fence", "x": 4, "y": 4, "w": 4, "h": 1},
     {"type": "fence", "x": 15, "y": 4, "w": 4, "h": 1},
     {"type": "fence", "x": 4, "y": 4, "w": 1, "h": 10},

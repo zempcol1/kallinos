@@ -112,7 +112,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     # The rope hangs down one of the grooves, its coil lies on the rim
     _rope(pic, [(cx - 13, mouth_y - 1.5), (cx - 9, mouth_y - 0.5), (cx - 6.5, mouth_y + 2),
                 (cx - 6, mouth_y + 5)])
-    _coil(pic, cx - 13.5, mouth_y + 0.5)
+    rope_coil(pic, cx - 13.5, mouth_y + 0.5)
 
     # Women set their jars down where the stone is flat
     pic.shade(_ellipse(pic, 50, h * T - 7.5, 9, 3.4) & pic.mask, 0.34)
@@ -122,7 +122,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     return pic.surface()
 
 
-def _coil(pic: Picture, cx: float, cy: float) -> None:
+def rope_coil(pic: Picture, cx: float, cy: float) -> None:
     """A coil of rope: loose turns lying on each other around a dark middle."""
     y, x = grid(pic.shape)
     pic.shade(_ellipse(pic, cx + 1, cy + 1.6, 8.4, 4.4) & pic.mask, 0.45)

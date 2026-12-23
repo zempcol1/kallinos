@@ -14,6 +14,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from systems.sprites import joinery
+from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Array, Picture, Shape, dome, fractal, grid, light, mix, noise, polygon, rng, speckle, tones,
 )
@@ -174,6 +176,32 @@ def _tiles(shape: Shape, u: Array, v: Array, pitch: float, run: Array, size: tup
     return color, cover_row
 
 
+def hipped_roof(pic: Picture, left: float, right: float, edge: Array, depth: float, rise: float,
+                *seed: object) -> Point:
+    """A steep roof with four sides that meet in one point; returns that point.
+
+    ``edge`` is its eave (a y per column), ``depth`` how far the roof reaches back and
+    ``rise`` how high it is, both in px.
+    """
+    middle, half = (left + right) / 2, (right - left) / 2
+    low = float(edge[int(middle)])
+    top = (middle, low - depth / 2 - rise)
+    corners = {side: (middle + side * half, low - depth) for side in (-1, 1)}
+    for side, bright in ((-1, 0.05), (1, -0.14)):
+        tile_facet(pic, (middle, low - depth - rise), (0, depth), (side * half, rise), "side",
+                   side, *seed, courses=5, bright=bright,
+                   within=(top, corners[side], (corners[side][0], low + 2)))
+    front = Slope(np.full(pic.shape[1], top[1]), edge, int(left), int(right), 6)
+    tile_facet(pic, (left, top[1]), (right - left, 0), (0, low - top[1] + 1), "front", *seed,
+               courses=6, bright=-0.02, within=(top, (left, low + 1), (right, low + 1)))
+    eave(pic, front, *seed)
+    for side in (-1, 1):
+        capping(pic, corners[side], top, "back hip", side, *seed, radius=3.2)
+    for side in (1, -1):
+        capping(pic, (middle + side * (half - 1), low - 1), top, "hip", side, *seed, radius=4.2)
+    return top
+
+
 def capping(pic: Picture, start: Point, end: Point, *seed: object, radius: float = 4.6) -> None:
     """Half-round tiles over the edge where two roof sides meet, from its low to its high end."""
     left, top = min(start[0], end[0]) - radius - 2, min(start[1], end[1]) - radius - 2
@@ -278,6 +306,49 @@ def antefix(pic: Picture, cx: int, y: int, *seed: object) -> None:
             pic.color[py, px], pic.alpha[py, px] = color, 1.0
 
 
+# A palmette of clay leaves between two scrolls, for the point of a roof
+_PALMETTE = (
+    ".......a.......",
+    "......aab......",
+    "...a..arb..b...",
+    "...aa.arb.bb...",
+    ".a.arbarbbrb.c.",
+    ".aa.arbrbrb.bc.",
+    "..arbarrrbbrc..",
+    "...arbrrrbrc...",
+    "....abrwrbc....",
+    ".aab.bwwwb.bbc.",
+    "ab.bb.bwb.bb.cc",
+    "ab..bbbbbbb..cc",
+    ".bbbb.bbb.bccc.",
+    ".....bbbcc.....",
+)
+
+
+def palmette(pic: Picture, cx: int, y: int, *seed: object) -> None:
+    """A painted acroterion, 15 px wide, with its middle on ``cx`` and its top at ``y``."""
+    dice = rng("palmette", *seed)
+    tone = {"a": 0.96, "b": 0.74, "c": 0.44, "r": 0.60, "w": 0.90}
+    paint = {"r": (150, 60, 50), "w": (240, 226, 196)}
+    halo = np.zeros(pic.shape, bool)
+    for row, marks in enumerate(_PALMETTE):             # stand it off from the tiles behind
+        for column, mark in enumerate(marks):
+            if mark != ".":
+                rows = slice(max(0, y + row - 1), y + row + 2)
+                halo[rows, max(0, cx - 8 + column):cx - 5 + column] = True
+    pic.shade(halo & pic.mask, 0.42)
+    for row, marks in enumerate(_PALMETTE):
+        for column, mark in enumerate(marks):
+            px, py = cx - 7 + column, y + row
+            if mark == "." or not (0 <= px < pic.shape[1] and 0 <= py < pic.shape[0]):
+                continue
+            color = np.array(tones(np.full((1, 1), tone[mark] + 0.1 * (dice.random() - 0.5)),
+                                   TILE_BUFF)[0, 0])
+            if mark in paint:
+                color = mix(paint[mark], color, 0.25)
+            pic.color[py, px], pic.alpha[py, px] = color, 1.0
+
+
 def smoke_vent(pic: Picture, x: int, y: int, *seed: object) -> None:
     """An opaion tile: a cover tile with a hole, propped up to let the smoke of the hearth out."""
     shape = pic.shape
@@ -313,3 +384,16 @@ def thatch_slope(pic: Picture, slope: Slope, *seed: object, layers: int = 3) -> 
         value -= 0.32 * np.clip(1 - along * 5, 0, 1) * (layer > 0)
         value -= 0.20 * (down + fringe > foot - 0.05)
         pic.paint(where, tones(value, THATCH, straw, 0.13))
+
+
+def weigh_down(pic: Picture, left: int, right: int, top: int, high: int, *seed: object) -> None:
+    """Poles and stones that hold the reed of a small roof down in the winter storms."""
+    for share, tilt in ((0.30, 2.0), (0.72, -1.5)):
+        height = top + high * share
+        joinery.pole(pic, [(left + 4, height + tilt, 1.4), (right + 2, height - tilt, 1.3)],
+                     "weight", share, *seed, colors=joinery.OLD_TIMBER)
+        for px in (left + 16 + 20 * share, right - 8 - 10 * share):
+            rock = dome(pic.shape, px, height - 1, 4, 3, 2.6)
+            pic.shade((dome(pic.shape, px + 1, height + 1, 5, 3.4) > 0) & pic.mask, 0.36)
+            pic.paint(rock > 0.3, tones(light(rock) - 0.10, FIELDSTONES[0],
+                                        speckle(pic.shape, "stone", px), 0.06))

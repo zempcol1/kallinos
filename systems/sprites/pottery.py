@@ -60,7 +60,8 @@ def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp 
         foot, neck = radius(np.array(low)), radius(np.array(high))
         body = limb(shape, [
             (cx + shift + side * (foot - 0.5), base - low, grip),
-            (cx + shift + side * (max(foot, neck) + reach), base - low - (high - low) * 0.62, grip + 0.1),
+            (cx + shift + side * (max(foot, neck) + reach), base - low - (high - low) * 0.62,
+             grip + 0.1),
             (cx + shift + side * (neck + reach * 0.7), base - high - 0.5, grip),
             (cx + shift + side * (neck - 1), base - high + 0.5, grip - 0.1)])
         pic.paint(body > 0.45, tones(light(body) - 0.10 + bright - 0.05 * side, colors,

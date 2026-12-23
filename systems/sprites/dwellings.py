@@ -1,4 +1,4 @@
-"""Village houses of mudbrick on a fieldstone foot, limewashed and tiled.
+"""The farmhouse: mudbrick on a fieldstone foot, limewashed and tiled, a shed at its side.
 
 Everything here is on the single pixel grid (see ``paint``). A house is painted back to
 front: the far roof slope, the front slope, the wall with its door and windows, then the
@@ -11,16 +11,10 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery, household, joinery, pottery, roofing, walls
-from systems.sprites.masonry import FIELDSTONES, fit, lay_courses, stonework
-from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
-)
-from systems.sprites.palette import Ramp
+from systems.sprites.paint import Array, Picture, box, distance, dome, grid, noise, rng
 from systems.sprites.pixel_art import cached
 
 T = s.TILE
-
-FLOOR = Ramp((52, 38, 40), (84, 62, 54), (122, 94, 72), (156, 126, 94), (184, 154, 118))
 
 WALL_HIGH = 74                      # from the ground to the eave
 VENT = (52, 57)                     # the smoke hole in the roof
@@ -86,18 +80,10 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
 
 
 def _bench(pic: Picture, x: int, base: int, length: int, *seed: object) -> None:
-    """A plank on two stones under the window, with a jug and a bowl of olives on it."""
-    shape = pic.shape
+    """The seat under the window, with a jug and a bowl of olives on it."""
+    household.stone_seat(pic, x, base, length, *seed)
     seat = base - 14
-    pic.shade(box(shape, x + 1, seat + 2, length + 3, 11) & pic.mask, 0.46)
-    for lx in (x + 5, x + length - 6):
-        rock = dome(shape, lx, base - 4, 5.4, 6.4, 4.2)
-        rock = np.minimum(rock, 3.4) + 0.8 * noise(shape, 3, "leg", lx) * (rock > 0)
-        pic.paint((rock > 0.8) & (grid(shape)[0] > seat + 2),
-                  tones(light(rock) - 0.16, FIELDSTONES[0], speckle(shape, "leg", lx), 0.06))
-    joinery.beam(pic, x, seat - 4, length, 5, "seat", *seed, colors=joinery.OLD_TIMBER, bright=0.16)
-    joinery.beam(pic, x, seat + 1, length, 3, "rim", *seed, colors=joinery.OLD_TIMBER, bright=-0.10)
-    pic.shade(box(shape, x + 6, seat - 3, 12, 3), 0.25)
+    pic.shade(box(pic.shape, x + 6, seat - 3, 12, 3), 0.25)
     pottery.jug(pic, x + 9, seat - 1, 15, *seed, colors=pottery.TERRACOTTA)
     pottery.vessel(pic, x + 24, seat - 1, pottery.scaled(pottery.BOWL, 5, 6), pottery.BUFF, *seed,
                    fill=(70, 76, 46))
@@ -155,25 +141,7 @@ def _shed(pic: Picture, left: int, right: int, base: int, *seed: object) -> None
     top = walls.bent(width, base - 106, 1, 1.4, "shed top", *seed)
     y, x = grid(pic.shape)
     within = (x > left) & (x < right - 2)
-    floor = base - 20                           # where the back wall meets the ground
-    # The back wall: fieldstone, a last bit of sun on its foot, night under the roof
-    blocks = lay_courses(left, right, base - 56, floor + 1, (8, 13), "back", *seed)
-    color, stones = stonework(fit(pic.shape, blocks, "back", *seed), "back", *seed)
-    rear = within & (y > base - 54) & (y <= floor)
-    pic.paint(rear, (58, 44, 46))
-    pic.paint(rear & stones, color)
-    dark = 0.76 - 0.44 * np.clip((y - base + 48) / 32, 0, 1) ** 1.5 \
-        - 0.10 * np.clip((x - left) / (right - left), 0, 1)
-    pic.shade(rear, dark, (30, 22, 34))
-    # The trodden floor is lit from the front
-    ground = within & (y > floor) & (y < base - 1)
-    into = (y - floor) / (base - floor)
-    earth = 0.20 + 0.42 * into + 0.3 * (fractal(pic.shape, (4, 9), "floor", *seed) - 0.5)
-    pic.paint(ground, tones(earth, FLOOR, speckle(pic.shape, "floor", stretch=(1, 2)), 0.06))
-    pic.shade(within & (y > floor) & (y < floor + 3), 0.45)
-    pic.shade(ground & (x < left + 7), 0.35)
-    fringe = within & (y >= base - 1) & (y < base + 1.5 * noise(pic.shape, (99, 4), "sill", *seed))
-    pic.color[fringe], pic.alpha[fringe] = FLOOR.dark, 0.6
+    ground = walls.open_front(pic, left, right, base, 54, *seed)
     pic.shade((dome(pic.shape, right - 15, base - 7, 15, 5) > 0) & ground, 0.4)
     pottery.pithos(pic, right - 17, base - 7, 34, *seed, bright=-0.08)
     dice = rng("shed", *seed)
@@ -193,16 +161,7 @@ def _shed(pic: Picture, left: int, right: int, base: int, *seed: object) -> None
                        (right - 4, base - 52, 2.6)], "post", *seed)
     roof = roofing.Slope(top, foot, left - 4, right + 3, 3)
     roofing.thatch_slope(pic, roof, *seed)
-    # Poles and stones hold the reed down in the winter storms
-    for share, tilt in ((0.30, 2.0), (0.72, -1.5)):
-        height = base - 106 + 56 * share
-        joinery.pole(pic, [(left + 4, height + tilt, 1.4), (right + 2, height - tilt, 1.3)],
-                     "weight", share, *seed, colors=joinery.OLD_TIMBER)
-        for px in (left + 16 + 20 * share, right - 8 - 10 * share):
-            rock = dome(pic.shape, px, height - 1, 4, 3, 2.6)
-            pic.shade((dome(pic.shape, px + 1, height + 1, 5, 3.4) > 0) & pic.mask, 0.36)
-            pic.paint(rock > 0.3, tones(light(rock) - 0.10, FIELDSTONES[0],
-                                        speckle(pic.shape, "stone", px), 0.06))
+    roofing.weigh_down(pic, left, right, base - 106, 56, *seed)
 
 
 def farmhouse_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:

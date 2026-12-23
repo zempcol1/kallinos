@@ -20,6 +20,9 @@ DOOR_WOOD = Ramp((44, 32, 34), (74, 56, 50), (106, 84, 72), (138, 116, 98), (172
 DOOR_PAINT = Ramp((62, 34, 38), (92, 50, 48), (122, 72, 64), (148, 98, 86), (176, 130, 114))
 WICKER = Ramp((78, 52, 38), (120, 86, 54), (162, 122, 74), (198, 160, 102), (226, 196, 138))
 REED = Ramp((86, 66, 50), (126, 102, 70), (164, 138, 94), (196, 172, 122), (222, 204, 158))
+BARK = Ramp((48, 36, 36), (78, 60, 52), (110, 88, 72), (142, 120, 98), (174, 154, 130))
+LOG_PALE = Ramp((104, 74, 54), (146, 110, 76), (186, 148, 104), (214, 182, 136), (234, 212, 172))
+LOG_OLD = Ramp((86, 66, 56), (122, 100, 82), (156, 134, 110), (188, 168, 142), (214, 198, 172))
 STUD = Ramp((50, 38, 34), (82, 62, 46), (124, 96, 62), (164, 134, 88), (204, 180, 132))
 
 
@@ -178,3 +181,30 @@ def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
     beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=OLD_TIMBER)
     beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=OLD_TIMBER, bright=0.10)
     pic.shade(_spot(pic, x - 3, y + lintel, w + 9, 2), 0.42)
+
+
+def log_ends(pic: Picture, spots: list[tuple[float, float, float]], *seed: object) -> None:
+    """The sawn ends of stacked logs at (x, y, radius): pale wood in a ring of bark."""
+    dice = rng("logs", *seed)
+    for cx, cy, r in spots:
+        part, left, top = pic.cut(cx - r - 2, cy - r - 2, 2 * r + 5, 2 * r + 5)
+        y, x = grid(part.shape)
+        dx, dy = x - (cx - left), y - (cy - top)
+        squash = 1 + 0.16 * (dice.random() - 0.5)
+        turn = dice.random() * 3.1
+        away = np.hypot((dx * np.cos(turn) + dy * np.sin(turn)) * squash,
+                        (dy * np.cos(turn) - dx * np.sin(turn)) / squash)
+        tone = 0.12 * (dice.random() - 0.5)
+        colors = LOG_PALE if dice.random() < 0.72 else LOG_OLD
+        part.shade((np.hypot(dx - 1, dy - 1) < r + 0.8) & part.mask, 0.5)
+        part.paint(away < r, tones(0.34 - 0.22 * (dx + dy) / r, BARK,
+                                   speckle(part.shape, "bark", cx, cy), 0.12))
+        rings = 0.10 * np.cos(away * 2.6 + dice.random() * 6)
+        part.paint(away < r - 1.05, tones(0.60 + tone + rings - 0.10 * (dx + dy) / r, colors,
+                                          speckle(part.shape, "rings", cx, cy), 0.06))
+        if dice.random() < 0.7:                 # it splits from the heart as it dries
+            angle = dice.random() * 6.28
+            for step in range(int(r)):
+                qx, qy = int(cx - left + np.cos(angle) * step), int(cy - top + np.sin(angle) * step)
+                part.shade(_spot(part, qx, qy, 1, 1), 0.45)
+        pic.put(part, left, top)

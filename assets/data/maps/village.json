@@ -238,7 +238,7 @@
   ],
   "npcs": [
     {"id": "elder_theron", "name": "Elder Theron", "x": 33.2, "y": 11.4, "color": [148, 104, 62], "hair": [226, 222, 214],
-     "skin": [200, 150, 106], "hair_style": "elder", "bearded": true, "face": "wise", "wreath": true, "staff": true,
+     "skin": [200, 150, 106], "hair_style": "elder", "bearded": true, "wreath": true, "staff": true,
      "outfit": "himation", "trim": [112, 62, 96], "condition": {"not": {"flag": "theron_invited"}},
      "dialogue": [{"script": "theron_invites"}]},
     {"id": "doros", "name": "Doros", "x": 37.5, "y": 24, "color": [82, 108, 150], "hair": [48, 36, 34],
@@ -249,7 +249,7 @@
      "skin": [226, 174, 130], "hair_style": "curly", "trim": [112, 62, 46], "face": "bold",
      "dialogue": [["Niko", "I've told it nine times this morning. You get braver every time.", "laughing"]]},
     {"id": "water_girl", "name": "Myrto", "x": 31.6, "y": 24.1, "facing": "left", "color": [150, 170, 140], "hair": [112, 66, 38],
-     "skin": [224, 176, 130], "hair_style": "braid", "age": 14, "face": "cheeky", "outfit": "peplos", "trim": [150, 66, 56],
+     "skin": [224, 176, 130], "hair_style": "braid", "age": 14, "outfit": "peplos", "trim": [150, 66, 56],
      "headband": [222, 176, 92], "carries": "hydria",
      "dialogue": ["The well hears everything first. I only carry it home."]},
     {"id": "potter", "name": "Agathon", "x": 4, "y": 23, "facing": "up", "color": [150, 92, 62], "hair": [62, 48, 42],

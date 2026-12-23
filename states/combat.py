@@ -17,6 +17,7 @@ from game.state_machine import State
 from systems import content, controls
 from systems.battle import ENEMY, PLAYER, Battle, Event
 from systems.rewards import Reward
+from systems.sprites.backdrops import GARDEN
 from ui import battle_hud as hud
 from ui.battle_hud import Row
 from ui.battle_motions import MOTIONS, motion_for
@@ -35,7 +36,7 @@ class Combat(State):
         {
             "enemy": Enemy instance,
             "player": Player reference,
-            "place": str | None — where they fight, a key of ``backdrops.PLACES``,
+            "place": str (default "garden") — a key of ``backdrops.PLACES``,
             "can_flee": bool (default True),
             "hint": str | None — shown until the first action,
             "on_victory": callable | None — called after a win, once this
@@ -91,7 +92,7 @@ class Combat(State):
         battle = Battle(params["player"], params["enemy"], params.get("can_flee", True))
         self._battle = battle
         self._stage = BattleStage(battle.player, battle.enemy, battle.views(),
-                                  params.get("place"), self.game.audio.play)
+                                  params.get("place", GARDEN), self.game.audio.play)
         self._actions.reset()
         self._on_victory = params.get("on_victory")
         self._on_flee = params.get("on_flee")

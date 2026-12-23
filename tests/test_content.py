@@ -159,7 +159,7 @@ def test_map_references(map_name):
                for way in data.get("paths", []) + data.get("yards", []))
     assert tile_map.music is None or tile_map.music in audio.TRACK_NAMES
     assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
-    assert tile_map.battle_place in (None, *PLACES)
+    assert tile_map.battle_place in PLACES
 
     for obj in data.get("objects", []):
         assert obj["type"] in OBJECT_TYPES, obj

@@ -114,7 +114,7 @@ def _kallinos(look: Look, weapon: str | None, pose: str, breath: bool = False,
 
 
 def paint_ahead(look: Look, weapon: str | None, foes: Iterable[str],
-                place: str | None = None) -> None:
+                place: str) -> None:
     """Paint all that a fight shows, so that nothing has to be painted in the middle of it.
 
     ``foes`` are the sprites of the enemy: a boss may change its looks during the fight.
@@ -195,7 +195,7 @@ class BattleStage:
     POPUP_SHADOW = (40, 20, 24)
 
     def __init__(self, player: Player, foe: Enemy, views: dict[str, View],
-                 place: str | None, play: Callable[[str, float], None]) -> None:
+                 place: str, play: Callable[[str, float], None]) -> None:
         self._look = player.look        # to the end: a level gained here shows afterwards
         paint_ahead(self._look, player.weapon_id, foe.sprites, place)
         self._player = player

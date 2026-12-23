@@ -291,7 +291,7 @@ class Exploration(State):
     def _enemy(enemy_id: str) -> Enemy:
         return Enemy(content.enemies()[enemy_id])
 
-    def _battle_place(self, enemy: Enemy) -> str | None:
+    def _battle_place(self, enemy: Enemy) -> str:
         return enemy.place or self.tile_map.battle_place
 
     def fade_out(self, callback: Callable[[], None]) -> None:

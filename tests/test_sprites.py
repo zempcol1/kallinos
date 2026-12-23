@@ -194,7 +194,7 @@ def test_people_have_known_features_and_a_face_of_their_own():
     for name, look in _speakers().items():
         assert look.hair_style in HAIR and look.outfit in OUTFITS and look.beard in BEARDS, name
         assert look.nose in ("", *NOSES) and look.mark in ("", *MARKS), name
-        assert look.carries in ("", "hydria"), name
+        assert look.carries in ("", "hydria") and look.face in ("", *MOODS), name
         faces.setdefault((face_of(look), look.hair_style, look.bearded and look.beard), name)
     assert len(faces) == len(_speakers())
 

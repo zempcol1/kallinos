@@ -460,15 +460,15 @@ PLACES = {GARDEN: Place(_garden, _nearer_twigs)}
 
 @cached
 def combat_backdrop(player_feet: tuple[int, int], enemy_feet: tuple[int, int],
-                    place: str | None = None) -> pygame.Surface:
+                    place: str = GARDEN) -> pygame.Surface:
     """The view of a place (see :data:`PLACES`) with room where the fighters stand."""
-    return PLACES[place or GARDEN].view((player_feet, enemy_feet)).surface()
+    return PLACES[place].view((player_feet, enemy_feet)).surface()
 
 
 @cached
-def in_front(place: str | None = None) -> tuple[pygame.Surface, tuple[int, int]] | None:
+def in_front(place: str = GARDEN) -> tuple[pygame.Surface, tuple[int, int]] | None:
     """What of a place stands nearer than the enemy, and its top left: he passes behind it."""
-    front = PLACES[place or GARDEN].front
+    front = PLACES[place].front
     return front() if front else None
 
 

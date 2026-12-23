@@ -20,6 +20,7 @@ from systems.interior import Interior
 from systems.sprites import (
     GROUND_TYPES, OBJECT_TYPES, SORTED, ObjectType,
 )
+from systems.sprites.backdrops import GARDEN
 from systems.sprites.sea import FRAME_MS
 from systems.terrain import Standing, Terrain, ground_of, layout_of, sea_of
 
@@ -104,7 +105,7 @@ class TileMap:
         self.music: str | None = data.get("music")
         self.soundscape: str | None = data.get("soundscape")
         self.ambience: dict = data.get("ambience", {})
-        self.battle_place: str | None = data.get("battle_place")    # the backdrop of fights here
+        self.battle_place: str = data.get("battle_place", GARDEN)   # the backdrop of fights here
         self.width: int = data["width"]
         self.height: int = data["height"]
         self.player_start: tuple[int, int] = tuple(data["player_start"])

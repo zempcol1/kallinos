@@ -9,7 +9,7 @@ import pygame
 
 import settings as s
 from systems.sprites import (
-    furniture, house, nature, sanctuary, structures, temple, trees, village,
+    dwellings, furniture, house, masonry, nature, sanctuary, structures, temple, trees, village,
 )
 
 # Layers, bottom to top
@@ -82,6 +82,12 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "stone_wall": ObjectType(structures.stone_wall, shadow=structures.stone_wall_shadow),
     "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
                         structures.fence_shadow, tiled=True),
+    "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
+                            see_through=True, options=("door",), pixel=1, height=58),
+    "terrace_wall": ObjectType(masonry.terrace_wall, GROUND, masonry.terrace_footprint, pixel=1),
+    "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
+    "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,
+                             tiled=True, pixel=1, height=16),
     # Village
     "well": ObjectType(structures.well, SORTED, structures.well_footprint,
                        structures.small_shadow),

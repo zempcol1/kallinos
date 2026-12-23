@@ -15,6 +15,7 @@ import pygame
 
 from systems.sprites.paint import Array, Picture, Shape, grid, grow, light, noise, tones
 from systems.sprites.ornaments import GOLD_LEAF
+from systems.sprites.palette import smooth_line
 from systems.sprites.pixel_art import cached
 
 Stroke = Sequence[tuple[float, float, float]]
@@ -42,17 +43,6 @@ def _bow(cx: float, cy: float, rx: float, ry: float) -> Stroke:
              THIN + (THICK - THIN) * abs(math.cos(a - 0.2)) ** 1.5) for a in turns]
 
 
-def _curve(points: Stroke, steps: int = 6) -> Stroke:
-    """A smooth stroke through these points."""
-    knots = np.array([points[0], *points, points[-1]], float)
-    result = []
-    for a, b, c, d in zip(knots, knots[1:], knots[2:], knots[3:]):
-        for t in np.linspace(0, 1, steps, endpoint=False):
-            result.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
-                                       + (3 * b - a - 3 * c + d) * t ** 3)))
-    return [*result, tuple(points[-1])]
-
-
 # Letter: its width and its strokes
 _CAPITALS: dict[str, tuple[int, tuple[Stroke, ...]]] = {
     "K": (55, (((10, 0, THICK), (10, CAP, THICK)), _serif(1, 19, up=True), _serif(1, 19),
@@ -68,9 +58,9 @@ _CAPITALS: dict[str, tuple[int, tuple[Stroke, ...]]] = {
                ((49, 0, THIN), (49, CAP, THIN)), _serif(0, 11, up=True), _serif(1, 17),
                _serif(41, 57, up=True))),
     "O": (62, (_bow(31, 31, 26.5, 28.4),)),
-    "S": (40, (_curve(((34, 11, 2), (29, 4.5, 2.6), (20, 2.4, 2.8), (10, 7, 4), (8.5, 17, 5),
-                       (17, 26.5, 5.2), (28, 34, 5.2), (33.5, 45, 5), (28, 56, 4),
-                       (17, CAP - 2.6, 2.8), (8, 57, 2.6), (4, 50, 2))),
+    "S": (40, (smooth_line(((34, 11, 2), (29, 4.5, 2.6), (20, 2.4, 2.8), (10, 7, 4), (8.5, 17, 5),
+                            (17, 26.5, 5.2), (28, 34, 5.2), (33.5, 45, 5), (28, 56, 4),
+                            (17, CAP - 2.6, 2.8), (8, 57, 2.6), (4, 50, 2))),
                ((35, 1, 1.5), (34.6, 16, 2)), ((3.6, 45, 2), (3.2, CAP - 1, 1.5)))),
 }
 

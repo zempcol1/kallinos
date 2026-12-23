@@ -46,7 +46,7 @@ FOLIAGE = Ramp((40, 60, 44), (62, 92, 50), (94, 130, 64), (138, 168, 86), (186, 
 
 # ── Shapes ─────────────────────────────────────────────────────────
 
-def smooth(points: Sequence[tuple[float, float]], steps: int = 8) -> list[tuple[float, float]]:
+def smooth(points: Sequence[tuple[float, ...]], steps: int = 8) -> list[tuple[float, ...]]:
     """A closed outline through ``points`` without corners (Catmull-Rom spline).
 
     Repeat a point to keep a corner there.
@@ -62,3 +62,11 @@ def smooth(points: Sequence[tuple[float, float]], steps: int = 8) -> list[tuple[
                        + (3 * b - a - 3 * c + d) * t ** 3)
                 for a, b, c, d in zip(p0, p1, p2, p3)))
     return result
+
+
+def smooth_line(points: Sequence[tuple[float, ...]], steps: int = 6) -> list[tuple[float, ...]]:
+    """An open line through ``points`` without corners; a width in them flows along."""
+    if len(points) < 3:
+        return list(points)
+    closed = smooth([*points, points[-1], points[0]], steps)
+    return [*closed[:(len(points) - 1) * steps], points[-1]]

@@ -31,14 +31,18 @@ def _cap(model: Mannequin, z: float, grow: float, front: float = 6.2, up: float 
                keep=(_above(front, up, z),))
 
 
+def _on_skull(z: float, turn: float, height: float, distance: float) -> Spot:
+    """The point at (turn, height) in degrees, ``distance`` from the middle of the hair."""
+    t, h = math.radians(turn), math.radians(height)
+    return (math.sin(t) * math.cos(h) * distance, -0.7 + math.cos(t) * math.cos(h) * distance,
+            z + 0.9 + math.sin(h) * distance)
+
+
 def _locks(model: Mannequin, z: float, locks: tuple[tuple[float, ...], ...]) -> None:
     """Lumps of hair at (turn, height) in degrees on the skull, with radius and lift."""
     for turn, height, radius, lift, *out in locks:
         distance = 6.2 + (out[0] if out else 0)
-        t, h = math.radians(turn), math.radians(height)
-        model.bead("hair", (math.sin(t) * math.cos(h) * distance,
-                            -0.7 + math.cos(t) * math.cos(h) * distance,
-                            z + 0.9 + math.sin(h) * distance), radius, lift)
+        model.bead("hair", _on_skull(z, turn, height, distance), radius, lift)
 
 
 def _band(model: Mannequin, z: float, sway: float, knot: bool) -> None:
@@ -53,29 +57,20 @@ def _band(model: Mannequin, z: float, sway: float, knot: bool) -> None:
 def _strands(model: Mannequin, z: float, strands: tuple[tuple[float, ...], ...]) -> None:
     """Locks that lie on the skull: from (turn, height) to (turn, height), in degrees."""
     for turn, height, end_turn, end_height, radius, lift in strands:
-        points = []
-        for share, thick, away in ((0, 0.8, 0.2), (0.45, 1, 0.9), (0.8, 0.72, 0.9), (1, 0.4, 1.4)):
-            t = math.radians(turn + (end_turn - turn) * share)
-            h = math.radians(height + (end_height - height) * share)
-            distance = 6.3 + away
-            points.append((math.sin(t) * math.cos(h) * distance,
-                           -0.7 + math.cos(t) * math.cos(h) * distance,
-                           z + 0.9 + math.sin(h) * distance, radius * thick))
-        model.limb("hair", points, lift)
+        model.limb("hair", [
+            (*_on_skull(z, turn + (end_turn - turn) * share, height + (end_height - height) * share,
+                        6.3 + away), radius * thick)
+            for share, thick, away in ((0, 0.8, 0.2), (0.45, 1, 0.9), (0.8, 0.72, 0.9),
+                                       (1, 0.4, 1.4))], lift)
 
 
 def _tips(model: Mannequin, z: float, tips: tuple[tuple[float, ...], ...]) -> None:
     """Pointed tufts that stand off from the skull at (turn, height), bent by (turn, height)."""
     for turn, height, long, bend_turn, bend_height, lift in tips:
-        points = []
-        for share, radius in ((0, 2.3), (0.5, 1.6), (1, 0.55)):
-            t = math.radians(turn + bend_turn * share)
-            h = math.radians(height + bend_height * share)
-            distance = 5.8 + (long + 0.8) * share
-            points.append((math.sin(t) * math.cos(h) * distance,
-                           -0.7 + math.cos(t) * math.cos(h) * distance,
-                           z + 0.9 + math.sin(h) * distance, radius))
-        model.limb("hair", points, lift)
+        model.limb("hair", [
+            (*_on_skull(z, turn + bend_turn * share, height + bend_height * share,
+                        5.8 + (long + 0.8) * share), radius)
+            for share, radius in ((0, 2.3), (0.5, 1.6), (1, 0.55))], lift)
 
 
 def _tousled(model: Mannequin, look: Look, sway: float, z: float) -> None:
@@ -290,7 +285,7 @@ def wreath(model: Mannequin, z: float) -> None:
 
 def hydria(model: Mannequin, z: float) -> None:
     """A jar of water on a cloth ring: two handles to lift it, one behind to pour."""
-    model.bead("pad", (0, 0, z + 7.4), (4.0, 4.0, 1.4))
+    model.bead("linen", (0, 0, z + 7.4), (4.0, 4.0, 1.4))
     model.limb("jar", [(0, 0, z + 9, 2.4), (0, 0, z + 10.6, 3.2), (0, 0, z + 12.4, 4.7),
                        (0, 0, z + 14.2, 5.5), (0, 0, z + 15.4, 5.0)])
     model.limb("jar", [(0, 0, z + 18, 1.9), (0, 0, z + 22, 1.7)], 0.03)

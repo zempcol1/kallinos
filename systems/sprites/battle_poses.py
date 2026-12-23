@@ -26,7 +26,7 @@ from systems.sprites.paint import (
     Array, Picture, blur, distance, dome, fractal, grid, light, mix, noise, tones,
 )
 from systems.sprites.palette import BRONZE, Ramp
-from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import Color, cached
 from systems.sprites.trees import OLIVE_BARK, OLIVE_LEAF, OLIVE_SILVER
 
@@ -237,7 +237,7 @@ class _Figure(Model):
         super().__init__(Space(width, height, scale=(build.wide, build.tall)))
         self.look, self.build = look, build
         self.skin, self.cloth = skin_tones(look.skin), cloth_tones(look.tunic)
-        self.hair = hair_tones(look.hair)
+        self.hair = hair_of(look)
 
 
 # ── Body ─────────────────────────────────────────────────────────────────────

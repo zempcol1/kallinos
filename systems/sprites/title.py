@@ -27,7 +27,7 @@ from systems.sprites.paint import (
 )
 from systems.sprites.modelling import Model, Space
 from systems.sprites.palette import Ramp, smooth
-from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import cached, from_grid
 from systems.sprites.skies import cloud
 from systems.sprites.trees import OLIVE_BARK, olive_tree, settle_roots
@@ -486,7 +486,7 @@ def boy(frame: int = 0) -> pygame.Surface:
     look = PLAYER_LOOK
     model = Model(_SEAT)
     form = _SEAT.form
-    skin, cloth, hair = skin_tones(look.skin), cloth_tones(look.tunic), hair_tones(look.hair)
+    skin, cloth, hair = skin_tones(look.skin), cloth_tones(look.tunic), hair_of(look)
 
     def leg(aside: float, dim: float) -> None:
         shin = form(((-13 + aside, 37, 4.6), (-15 + aside, 27, 4), (-15.5 + aside, 17, 2.7)))

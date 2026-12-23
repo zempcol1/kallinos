@@ -302,7 +302,7 @@ def _ramps(look: Look) -> dict[str, tuple[Color, ...]]:
         "hair": (hair.gap, hair.dark, hair.mid, hair.light, hair.shine),
         "cloth": cloth_tones(look.tunic), "hem": trim, "linen": LINEN,
         "belt": ramp(look.belt), "sandal": ramp(look.sandal), "leaf": FOLIAGE[:4],
-        "staff": ramp(_OLIVE_WOOD), "jar": ramp(_CLAY), "glaze": ramp(_GLAZE), "pad": LINEN,
+        "staff": ramp(_OLIVE_WOOD), "jar": ramp(_CLAY), "glaze": ramp(_GLAZE),
         "band": cloth_tones(look.headband or look.hair)[:4],
     }
 

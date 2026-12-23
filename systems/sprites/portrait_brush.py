@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 import pygame
 
+from systems.sprites.paint import Array, grow
 from systems.sprites.pixel_art import Color
 
 FINE = 8
@@ -21,7 +22,6 @@ GROUND = (28, 19, 17)           # the glaze around the figures
 SHEEN = (42, 29, 25)            # where it catches the light
 INK = (24, 15, 13)              # relief lines
 
-Array = np.ndarray
 Point = tuple[float, float]
 Points = Sequence[Point]
 Width = float | Sequence[float]         # one width, or widths spread along the line
@@ -89,11 +89,7 @@ def wavy(points: Points, height: float, waves: float, phase: float) -> list[Poin
 
 def rim(mask: Array) -> Array:
     """The pixels just outside a mask, a line one pixel wide."""
-    pad = np.pad(mask, 1)
-    near = np.zeros_like(pad)
-    for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        near |= np.roll(pad, step, axis)
-    return (near & ~pad)[1:-1, 1:-1]
+    return grow(mask) & ~mask
 
 
 def solid(mask: Array) -> Array:

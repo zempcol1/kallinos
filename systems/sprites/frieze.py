@@ -17,7 +17,7 @@ import pygame
 import settings as s
 from systems.sprites.looks import PLAYER_LOOK, Look
 from systems.sprites.paint import Picture, noise, tones
-from systems.sprites.palette import Ramp, smooth
+from systems.sprites.palette import Ramp, smooth, smooth_line
 from systems.sprites.pixel_art import Color, cached, from_grid
 from systems.sprites.portrait_profiles import face_of
 
@@ -38,14 +38,6 @@ _HEAD = 1 / UNIT                    # the profiles of the portraits, in units
 _FINE = 3                           # silhouettes are drawn so many times larger, then cut
 
 Points = Sequence[tuple[float, ...]]
-
-
-def _curve(points: Points, steps: int = 6) -> Points:
-    """An open line through ``points`` without corners."""
-    if len(points) < 3:
-        return points
-    closed = smooth([*points, points[-1], points[0]], steps)
-    return [*closed[:(len(points) - 1) * steps], points[-1]]
 
 
 def _turned(points: Points, x: float, y: float, size: float = 1.0, flip: bool = False) -> Points:
@@ -79,7 +71,7 @@ class _Brush:
 
     def limb(self, points: Points, color: Color = GLAZE) -> None:
         """A tapering stroke through (x, y, width) points: an arm, a branch, a mast."""
-        path = _curve(points)
+        path = smooth_line(points)
         sides: tuple[list, list] = [], []
         for i, (x, y, width) in enumerate(path):
             (ax, ay, _), (bx, by, _) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
@@ -98,7 +90,7 @@ class _Brush:
     def line(self, points: Points, color: Color = CLAY_LIGHT, width: int = 2) -> None:
         """A thin curve, by default scratched through the glaze."""
         pygame.draw.lines(self._picture, color, False,
-                          [(x * UNIT, BORDER + y * UNIT) for x, y in _curve(points)], width)
+                          [(x * UNIT, BORDER + y * UNIT) for x, y in smooth_line(points)], width)
 
     def lines(self, *curves: Points, color: Color = CLAY_LIGHT, width: int = 1) -> None:
         for points in curves:
@@ -113,7 +105,7 @@ def _olive_branch(brush: _Brush, points: Points, width: float, leaves: int, seed
     last = len(points) - 1
     brush.limb([(x, y, width * (1 - 0.6 * i / last)) for i, (x, y) in enumerate(points)])
     dice = random.Random(f"frieze branch|{seed}")
-    path = _curve(points)
+    path = smooth_line(points)
     lengths = [math.dist(a, b) for a, b in zip(path, path[1:])]
     for i in range(leaves):
         along = (0.25 + 0.75 * i / max(1, leaves - 1)) * sum(lengths)
@@ -393,8 +385,8 @@ def _ship(brush: _Brush) -> None:
     brush.shape([(x - 34, 11), (x, 11.6), (x + 34, 11), (x + 37.6, 24), (x + 32, 40),
                  (x + 23, 43.4), (x + 13, 44), (x, 41), (x - 13, 44), (x - 23, 43.4), (x - 32, 40),
                  (x - 37.6, 24)], WHITE)
-    brush.shape([*_curve([(x - 37.6, 21), (x, 23.4), (x + 37.6, 21)]),
-                 *_curve([(x + 37, 27.4), (x, 30), (x - 37, 27.4)])], RED, rounded=False)
+    brush.shape([*smooth_line([(x - 37.6, 21), (x, 23.4), (x + 37.6, 21)]),
+                 *smooth_line([(x + 37, 27.4), (x, 30), (x - 37, 27.4)])], RED, rounded=False)
     for i in range(-3, 4):
         brush.lines([(x + i * 9.4, 12), (x + i * 10.4, 27), (x + i * 9, 41)], color=CLAY)
     brush.lines([(x - 35, 16), (x, 17.4), (x + 35, 16)], [(x - 35, 35), (x, 36.6), (x + 35, 35)],

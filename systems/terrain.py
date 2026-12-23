@@ -74,7 +74,9 @@ def _tiles_wear(ground: list[list[int]], ids: set[int]) -> Array | None:
         return None
     mask = np.kron(cells, np.ones((s.TILE, s.TILE)))
     reach = s.TILE // 3
-    return (blur(mask, reach) - 0.5) * 3 * reach
+    near = (blur(mask, reach) - 0.5) * 3 * reach
+    around = blur(mask, WEAR_REACH // 2)                # goes on falling where ``near`` is flat
+    return near - WEAR_REACH * np.clip(1 - around * 5, 0, 1)
 
 
 def wear_fields(data: dict) -> dict[str, Array | None]:
@@ -98,9 +100,8 @@ def wear_fields(data: dict) -> dict[str, Array | None]:
         add(path.get("kind", "earth"), half - distance(shape, _curve(points), half + WEAR_REACH))
     for yard in data.get("yards", []):
         points = smooth([(x * s.TILE, y * s.TILE) for x, y in yard["points"]], 5)
-        reach = s.TILE // 3
-        mask = polygon(shape, points).astype(float)
-        add(yard.get("kind", "earth"), (blur(mask, reach) - 0.5) * 3 * reach)
+        away = distance(shape, [*points, points[0]], WEAR_REACH)
+        add(yard.get("kind", "earth"), np.where(polygon(shape, points), away, -away))
     return fields
 
 

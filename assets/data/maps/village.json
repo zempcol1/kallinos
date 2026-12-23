@@ -43,7 +43,7 @@
     {"points": [[21.8, 21.6], [22.2, 19.8], [25, 19.2], [28.6, 19.2], [31, 20.8], [29, 23], [24, 24]]},
     {"points": [[42.6, 25.4], [42.2, 23.4], [43.2, 22.2], [46, 22.4], [46.6, 24], [46, 25.4]]},
     {"points": [[17.4, 24.8], [22, 24.8], [22.2, 26.2], [20.8, 27.2], [18.4, 27]]},
-    {"points": [[15.2, 10.2], [19.8, 10], [21, 12], [19.6, 13.6], [15.4, 13.2]]},
+    {"points": [[15, 10.4], [19, 10], [22.4, 10.2], [23.2, 12], [20.6, 13.6], [15.4, 13.2]]},
     {"points": [[2, 23.2], [11.4, 23], [12.4, 24.6], [6, 25.4], [1.6, 24.8]]},
     {"points": [[47.2, 41.72], [54.8, 41.60], [62.2, 41.78], [62.3, 42.20], [54.6, 42.30], [47.2, 42.22]]},
     {"points": [[47.2, 43.14], [54.8, 43.02], [62.2, 43.20], [62.3, 43.62], [54.6, 43.72], [47.2, 43.64]]},
@@ -69,7 +69,8 @@
     {"type": "cypress", "x": 40, "y": 3.8, "w": 2, "h": 5},
     {"type": "cypress", "x": 41.8, "y": 1.6, "w": 2, "h": 5, "variant": 1},
 
-    {"type": "olive_press", "x": 16, "y": 9.4, "w": 3, "h": 3, "examine": ["The olive mill. It takes two men and a donkey, or one donkey in a good mood."]},
+    {"type": "olive_press", "x": 15.4, "y": 9.2, "w": 3, "h": 3, "examine": ["The olive mill. It takes two men and a donkey, or one donkey in a good mood."]},
+    {"type": "olive_press", "x": 19.2, "y": 8.8, "w": 3, "h": 3, "variant": 1, "examine": ["The press. Stones pull, the beam groans, oil drips. The best sound of the year."]},
     {"type": "olive_tree", "x": 0.6, "y": -1.6, "w": 4, "h": 4, "variant": 1},
     {"type": "olive_tree", "x": 6.2, "y": -1.2, "w": 4, "h": 4, "variant": 6},
     {"type": "olive_tree", "x": 12, "y": -1.8, "w": 4, "h": 4, "variant": 3},
@@ -80,7 +81,7 @@
     {"type": "olive_tree", "x": 15.2, "y": 3.8, "w": 4, "h": 4, "variant": 5},
     {"type": "olive_tree", "x": 0.8, "y": 8.4, "w": 4, "h": 4, "variant": 0},
     {"type": "olive_tree", "x": 7, "y": 8, "w": 4, "h": 4, "variant": 2},
-    {"type": "bush", "x": 20.6, "y": 9.8, "w": 1, "h": 1, "variant": 2},
+    {"type": "bush", "x": 22.6, "y": 9.2, "w": 1, "h": 1, "variant": 2},
     {"type": "bush", "x": 4.6, "y": 13.4, "w": 2, "h": 1, "variant": 3},
 
     {"type": "beehives", "x": 47.4, "y": 9.2, "w": 2, "h": 2, "examine": ["Clay hives, humming. They smell of thyme and of a bad idea."]},

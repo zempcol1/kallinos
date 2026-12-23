@@ -167,7 +167,7 @@ def olive_press(w: int = 3, h: int = 3, variant: int = 0) -> pygame.Surface:
 
 
 def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
-    """A round basin of stone; a millstone on a beam goes round in it, pushed or pulled."""
+    """A round basin of stone; two millstones on one beam go round in it, pushed by two people."""
     shape = pic.shape
     y, x = grid(shape)
     tall, rim_y = 15, foot - 13 - 15
@@ -188,33 +188,31 @@ def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     pic.paint(mash & (noise(shape, 2, "gloss", *seed) > 0.80), (186, 178, 118), 0.55)
     pic.shade(trough & (y < rim_y - 4), 0.46)
     pic.shade(trough & (x < cx - 14), 0.22)
-    # The drum in the middle and its post
-    pottery.vessel(pic, cx - 3, rim_y + 3, ((0, 7), (6, 6.4), (8, 6)), MILLSTONE, "drum", *seed,
-                   mouth=False, tilt=0.4)
-    pic.paint(ellipse(pic, cx - 3, rim_y - 5, 6.2, 2.6), tones(0.72, MILLSTONE, shape=shape))
-    joinery.pole(pic, [(cx - 3, rim_y - 3, 2.6), (cx - 2.6, rim_y - 26, 2.2)], "post", *seed)
-    joinery.pole(pic, [(cx - 14, rim_y - 17.4, 1.9), (cx - 3, rim_y - 15.6, 2.0)], "beam end",
-                 *seed)
-    # The stone: a thick wheel, its worn face towards us
-    sx, sy, rx, ry, thick = cx + 13, rim_y - 9.4, 9.4, 14.2, 7
-    pic.shade(ellipse(pic, sx + 1, rim_y + 5, 12, 4) & trough, 0.5)
-    rim = np.zeros(shape, bool)
-    for step in range(thick * 2 + 1):
-        rim |= ellipse(pic, sx - step / 2, sy - step * 0.16, rx, ry)
-    front = ellipse(pic, sx, sy, rx, ry)
-    pic.paint(rim, tones(light(1.4 * rough) - 0.10 - 0.016 * (y - sy), MILLSTONE,
-                         speckle(shape, "tread", *seed, stretch=(1, 3)), 0.09))
-    away = np.hypot((x - sx) / rx, (y - sy) / ry)
-    dish = 1.6 * np.cos(np.clip(away, 0, 1) * 5.4)
-    pic.paint(front, tones(light(dish + 1.6 * rough) + 0.02, MILLSTONE,
-                           speckle(shape, "face", *seed), 0.06))
-    pic.shade(rim & ~front & (away < 1.12), 0.24)
-    pic.shade((rim | front) & (y > sy + ry * 0.62), 0.34, POMACE.dark)
-    joinery.pole(pic, [(sx - 1, sy, 2.2), (sx + 10, sy + 3.2, 2.0),
-                       (shape[1] - 1, sy + 5.4, 1.7)], "push", *seed)
-    pin = distance(shape, [(sx + 4.4, sy - 2.6), (sx + 3.4, sy + 5)]) < 1.2
-    pic.paint(pin, tones(0.70 - 0.05 * (y - sy), joinery.LOG_OLD))
-    _lashing(pic, cx - 2.8, rim_y - 15.8, 3.6, 2.6)
+    # Two lens-shaped stones hang on one beam and roll around the drum in the middle
+    middle, sy = cx - 1, rim_y - 6.5
+    pottery.vessel(pic, middle, rim_y + 3.4, ((0, 7), (7, 6.4), (11, 5.6)), MILLSTONE, "drum",
+                   *seed, mouth=False, tilt=0.4)
+    pic.paint(ellipse(pic, middle, rim_y - 7.6, 5.6, 2.3), tones(0.72, MILLSTONE, shape=shape))
+    for side in (-1, 1):
+        flat = middle + side * 9
+        pic.shade(ellipse(pic, flat + side * 5, rim_y + 5.4, 9, 3.4) & trough, 0.5)
+        out = (x - flat) * side
+        stone = (np.hypot(out / 10, (y - sy) / 12.6) < 1) & (out > 0)
+        bulge = 7 * np.sqrt(np.clip(1 - np.hypot(out / 10, (y - sy) / 12.6) ** 2, 0, 1))
+        pic.paint(stone, tones(light(bulge + 1.4 * rough) - 0.10, MILLSTONE,
+                               speckle(shape, "stone", side, *seed), 0.08))
+        face = ellipse(pic, flat, sy, 2.6, 12.4)
+        pic.paint(face, tones(0.62 + 0.16 * side + 0.5 * (rough - 0.5), MILLSTONE,
+                              speckle(shape, "face", side, *seed), 0.06))
+        pic.shade((stone | face) & (y > sy + 7), 0.34, POMACE.dark)
+    joinery.pole(pic, [(middle, rim_y - 7, 2.6), (middle + 0.4, rim_y - 24, 2.2)], "post", *seed)
+    joinery.pole(pic, [(cx - 31, sy - 2.4, 1.8), (middle, sy - 0.6, 2.1), (cx + 31, sy + 1.4, 1.7)],
+                 "beam", *seed)
+    for side in (-1, 1):
+        pin = middle + side * 21
+        pic.paint(distance(shape, [(pin, sy - 4), (pin + 0.4, sy + 3.4)]) < 1.1,
+                  tones(0.70 - 0.05 * (y - sy), joinery.LOG_OLD))
+    _lashing(pic, middle, sy - 0.6, 3.4, 2.8)
 
 
 def _lashing(pic: Picture, cx: float, cy: float, rx: float, ry: float) -> None:

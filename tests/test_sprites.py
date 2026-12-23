@@ -9,7 +9,7 @@ import settings as s
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    dirt_path, earth, enemy, fret_corner, grass, ground_shadow, interact_bubble, item, laurel,
+    enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
@@ -19,6 +19,7 @@ from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_dress import OUTFITS
 from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portraits import FACES, LIDS, MOUTHS, PORTRAIT_SCALE
+from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
@@ -26,7 +27,7 @@ from ui.widgets import font, wrap_text
 OBJECT_SIZES = {"farmhouse": (7, 6), "terrace_wall": (8, 2), "stone_steps": (2, 2),
                 "house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well": (2, 2),
                 "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
-                "plane_tree": (6, 6), "aleppo_pine": (4, 5), "fig_tree": (3, 3),
+                "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3),
                 "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1), "notice_board": (2, 2),
                 "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2), "table": (2, 1),
                 "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2), "loom": (2, 2),
@@ -126,7 +127,7 @@ def test_enemies_and_items():
     assert item("not_drawn_yet") is None                # callers fall back to a color
 
 
-@pytest.mark.parametrize("tile_id", sorted(GROUND_TYPES))
+@pytest.mark.parametrize("tile_id", sorted(i for i, kind in GROUND_TYPES.items() if kind.draw))
 def test_ground_types_draw(tile_id):
     kind = GROUND_TYPES[tile_id]
     for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
@@ -134,10 +135,15 @@ def test_ground_types_draw(tile_id):
             assert kind.draw(surround, roll).get_size() == (s.TILE, s.TILE)
 
 
+@pytest.mark.parametrize("kind", sorted(SCATTER))
+def test_scatter_draws_small_and_never_the_same_twice(kind):
+    pieces = [scatter(kind, variant) for variant in range(SCATTER[kind])]
+    assert all(has_pixels(piece) and piece.get_width() <= s.TILE for piece in pieces)
+    assert len({pygame.image.tobytes(piece, "RGBA") for piece in pieces}) == len(pieces)
+
+
 def test_tiles_icons_and_scenes():
-    near = (True, False, True, False) * 2
-    for surface in (grass(0), grass(6), grass(8), dirt_path(near), earth(near, 1),
-                    interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
+    for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
                     title.sky(), title.sea(), title.islands(), title.headland(),
                     title.foreground(), title.logo(), title.gull(0), title.cloud(40, 1)):
         assert has_pixels(surface)

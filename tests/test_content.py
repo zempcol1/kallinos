@@ -10,6 +10,7 @@ import dataclasses
 import functools
 import os
 
+import pygame
 import pytest
 
 import settings as s
@@ -25,6 +26,7 @@ from systems.sprites import OBJECT_TYPES
 from systems.sprites.creatures import ENEMY_GENERATORS
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.status_icons import STATUS_ICONS
+from systems.terrain import KINDS
 
 MAP_NAMES = sorted(name[:-len(".json")]
                    for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
@@ -104,14 +106,43 @@ def test_quests_can_start_and_end():
         assert needed <= content.items().keys(), quest_id
 
 
+@pytest.mark.parametrize("map_name", [name for name in MAP_NAMES if content.load_map(name).get("paths")])
+def test_paths_are_free_and_lead_somewhere(map_name):
+    """Nobody plants a tree on a walkway, and nobody treads a path to nowhere."""
+    data = content.load_map(map_name)
+    tile_map = TileMap(data)
+    paths = [[pygame.Vector2(p) for p in path["points"]] for path in data["paths"]]
+    places = [prop.interaction_rect() for prop in tile_map.props] + \
+        [warp.zone for warp in tile_map.warps]
+    yards = [[pygame.Vector2(p) for p in yard["points"]] for yard in data.get("yards", [])]
+
+    for points in paths:
+        for start, end in zip(points, points[1:]):
+            for step in range(9):
+                spot = start.lerp(end, step / 8) * s.TILE
+                feet = pygame.Rect(0, 0, s.TILE // 2, s.TILE // 3)
+                feet.center = spot
+                inside = pygame.Rect(0, 0, tile_map.pixel_width, tile_map.pixel_height)
+                if inside.contains(feet):
+                    assert feet.collidelist(tile_map.collisions) == -1, f"blocked at {spot / s.TILE}"
+        for end in (points[0], points[-1]):
+            others = [p for path in paths + yards if path is not points for p in path]
+            assert (not (0 < end.x < tile_map.width and 0 < end.y < tile_map.height)
+                    or any(end.distance_to(p) < 3 for p in others)
+                    or pygame.Rect(end * s.TILE, (1, 1)).collidelist(places) != -1), \
+                f"path ends nowhere at {end}"
+
+
 @pytest.mark.parametrize("map_name", MAP_NAMES)
 def test_map_references(map_name):
     data = content.load_map(map_name)
     tile_map = TileMap(data)
 
     assert data["name"] == map_name
-    assert len(data["ground"]) == data["height"]
-    assert all(len(row) == data["width"] for row in data["ground"])
+    assert len(tile_map.ground) == data["height"]
+    assert all(len(row) == data["width"] for row in tile_map.ground)
+    assert all(way.get("kind", "earth") in KINDS
+               for way in data.get("paths", []) + data.get("yards", []))
     assert tile_map.music is None or tile_map.music in audio.TRACK_NAMES
     assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
 

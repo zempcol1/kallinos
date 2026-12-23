@@ -21,8 +21,8 @@ NAMES = Names(npcs={"niko"}, props={"tree"}, zones={"zone"}, scripts={"intro"})
 @pytest.fixture
 def world(monkeypatch) -> dict:
     """The room's map (``world["map"]``) and script file (``world["story"]``), to fill in."""
-    room = {"name": "room", "script": "room", "width": 24, "height": 14, "player_start": [2, 2],
-            "ground": [[0] * 24 for _ in range(14)],
+    room = {"name": "room", "script": "room", "width": 40, "height": 20, "player_start": [2, 2],
+            "ground": [[0] * 40 for _ in range(20)],
             "spawns": {"corner": {"x": 9, "y": 8, "facing": "left"}},
             "objects": [{"type": "boulder", "id": "rock", "x": 8, "y": 1, "w": 2, "h": 2}],
             "npcs": [{"id": "niko", "name": "Niko", "x": 5, "y": 5, "color": [200, 120, 80]}]}
@@ -190,7 +190,7 @@ def test_screen_effects_play_out_and_leave_no_trace(play, world):
     enter(play)
     camera, rock = play.scene._camera, play.scene.tile_map.get_prop("rock")
     before = (camera.x, camera.y)
-    done = run(play, {"camera_pan": [20, 8], "ms": 200}, {"shake": 200}, {"flash": 100},
+    done = run(play, {"camera_pan": [30, 8], "ms": 200}, {"shake": 200}, {"flash": 100},
                {"shimmer": "rock", "ms": 300}, "fade_out", {"wait": 50}, "fade_in",
                {"play_music": "garden"})
     play.step(12)

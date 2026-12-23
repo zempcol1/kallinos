@@ -49,14 +49,14 @@ def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Arr
     """Smooth random hills between 0 and 1; ``cell`` is their size in px, or (tall, wide)."""
     tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
     rows, columns = int(shape[0] / tall) + 2, int(shape[1] / wide) + 2
-    knots = rng("noise", *seed).random((rows, columns))
-    y, x = np.arange(shape[0]) / tall, np.arange(shape[1]) / wide
+    knots = rng("noise", *seed).random((rows, columns)).astype(np.float32)
+    y = np.arange(shape[0], dtype=np.float32) / tall
+    x = np.arange(shape[1], dtype=np.float32) / wide
     iy, ix = y.astype(int), x.astype(int)
     fy, fx = y - iy, x - ix
     fy, fx = (fy * fy * (3 - 2 * fy))[:, None], (fx * fx * (3 - 2 * fx))[None, :]
-    top = knots[np.ix_(iy, ix)] * (1 - fx) + knots[np.ix_(iy, ix + 1)] * fx
-    bottom = knots[np.ix_(iy + 1, ix)] * (1 - fx) + knots[np.ix_(iy + 1, ix + 1)] * fx
-    return top * (1 - fy) + bottom * fy
+    across = knots[:, ix] * (1 - fx) + knots[:, ix + 1] * fx
+    return across[iy] * (1 - fy) + across[iy + 1] * fy
 
 
 def fractal(shape: Shape, cell: float | tuple[float, float], *seed: object,
@@ -105,10 +105,17 @@ def polygon(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
     y, x = grid(shape)
     inside = np.zeros(shape, bool)
     for (x0, y0), (x1, y1) in zip(points, [*points[1:], points[0]]):
+        rows = _between(y0, y1, shape[0])
         if y0 != y1:
-            crosses = (y0 > y) != (y1 > y)
-            inside ^= crosses & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+            crosses = (y0 > y[rows]) != (y1 > y[rows])
+            inside[rows] ^= crosses & (x[rows] < (x1 - x0) * (y[rows] - y0) / (y1 - y0) + x0)
     return inside
+
+
+def _between(a: float, b: float, size: int, margin: float = 1) -> slice:
+    """The rows (or columns) from one coordinate to another, inside a picture."""
+    low, high = min(a, b) - margin, max(a, b) + margin + 1
+    return slice(int(min(max(low, 0), size)), int(min(max(high, 0), size)))
 
 
 def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
@@ -136,14 +143,21 @@ def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
     return field
 
 
-def distance(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
-    """How far every pixel is from a line through (x, y) points."""
+def distance(shape: Shape, points: Sequence[tuple[float, float]],
+             reach: float = np.inf) -> Array:
+    """How far every pixel is from a line through (x, y) points.
+
+    Pixels further than ``reach`` just count as that far, which is much quicker on big pictures.
+    """
     y, x = grid(shape)
-    nearest = np.full(shape, np.inf)
+    nearest = np.full(shape, reach)
     for (x0, y0), (x1, y1) in zip(points, points[1:] or points):
+        near = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
+        from_x, from_y = x[near] - x0, y[near] - y0
         dx, dy = x1 - x0, y1 - y0
-        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
-        nearest = np.minimum(nearest, np.hypot(x - x0 - along * dx, y - y0 - along * dy))
+        along = np.clip((from_x * dx + from_y * dy) / (dx * dx + dy * dy or 1), 0, 1)
+        away = np.hypot(from_x - along * dx, from_y - along * dy)
+        nearest[near] = np.minimum(nearest[near], away)
     return nearest
 
 

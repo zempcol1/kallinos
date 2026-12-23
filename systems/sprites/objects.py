@@ -9,7 +9,7 @@ import pygame
 
 import settings as s
 from systems.sprites import (
-    dwellings, furniture, house, masonry, nature, sanctuary, structures, temple, village,
+    dwellings, furniture, house, masonry, nature, sanctuary, structures, temple, trees, village,
 )
 
 # Layers, bottom to top
@@ -49,8 +49,8 @@ class ObjectType:
             (``shadow`` is not needed) and a foot that grows into the ground.
         foot: what gathers around the base (see ``systems/terrain.py``): ``"grass"``
             (whatever grows there), ``"litter"`` (fallen leaves) or None (stands on legs).
-        height: how tall a boxy thing (house, wall, wood stack) stands above its footprint,
-            in canvas px, for its cast shadow; None for upright thin things.
+        height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
+            px, for its shadow. None = upright and flat, casts its own outline (trees).
     """
 
     draw: Callable[..., pygame.Surface]
@@ -139,12 +139,12 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "athena_statue": ObjectType(sanctuary.athena_statue, SORTED, sanctuary.statue_footprint,
                                 furniture.floor_shadow),
     # Nature
-    "olive_tree": ObjectType(nature.olive_tree, SORTED, nature.olive_tree_footprint,
-                             nature.tree_shadow, see_through=True),
-    "cypress": ObjectType(nature.cypress, SORTED, nature.cypress_footprint,
-                          nature.cypress_shadow, see_through=True),
-    "plane_tree": ObjectType(nature.plane_tree, SORTED, nature.plane_tree_footprint,
-                             nature.tree_shadow, see_through=True),
+    "olive_tree": ObjectType(trees.olive_tree, SORTED, trees.olive_tree_footprint,
+                             see_through=True, pixel=1, foot="litter"),
+    "cypress": ObjectType(trees.cypress, SORTED, trees.cypress_footprint,
+                          see_through=True, pixel=1),
+    "plane_tree": ObjectType(trees.plane_tree, SORTED, trees.plane_tree_footprint,
+                             see_through=True, pixel=1, foot="litter"),
     "aleppo_pine": ObjectType(nature.aleppo_pine, SORTED, nature.aleppo_pine_footprint,
                               nature.pine_shadow, see_through=True),
     "fig_tree": ObjectType(nature.fig_tree, SORTED, nature.fig_tree_footprint,

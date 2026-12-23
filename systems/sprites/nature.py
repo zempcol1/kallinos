@@ -37,9 +37,6 @@ CYPRESS = (52, 86, 58)
 CYPRESS_DARK = (34, 60, 44)
 CYPRESS_LIGHT = (84, 122, 74)
 
-PLANE_LEAVES = ((36, 62, 38), (58, 94, 48), (90, 132, 62), (136, 172, 84), (184, 206, 120))
-PLANE_BARK = ((196, 190, 158), (148, 144, 116), (100, 98, 78), (62, 60, 48))
-PLANE_PATCHES = ((224, 216, 180), (110, 118, 90), (156, 126, 84), (128, 132, 100))
 
 PINE_NEEDLES = ((38, 62, 40), (62, 96, 50), (104, 138, 64), (150, 178, 88), (198, 212, 130))
 PINE_BARK = ((196, 150, 112), (150, 104, 80), (98, 66, 54), (62, 42, 36))
@@ -363,69 +360,6 @@ def cypress_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 def cypress_shadow(w: int, h: int, variant: int = 0) -> list[tuple[str, tuple[int, int, int, int]]]:
     pw, ph = w * T, h * T
     return [("ellipse", (pw // 2 - 5, ph - 7, 14, 6))]
-
-
-# ── Oriental plane (platanos) ────────────────────────────────────────────────
-
-_PLANE_LEAF = [  # a palmate plane leaf
-    "l.l.l",
-    "lllll",
-    ".lvl.",
-    "..v..",
-]
-
-
-@cached
-def plane_tree(w: int = 6, h: int = 6, variant: int = 0) -> pygame.Surface:
-    """Oriental plane: a massive mottled trunk under a vast, broad crown."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    rng = seeded("plane", w, h, variant)
-    k = pw / (6 * T)                      # designed for a 6×6 tree
-    bx, by = pw / 2 + rng.uniform(-3, 3), ph - 4
-
-    # Buttressed base, then a short massive trunk splitting into great limbs
-    for dx in (-18, -12, 12, 18):
-        pygame.draw.line(surf, PLANE_BARK[2], (bx, by - 4), (bx + dx * k, by + 1), 3)
-    fork_y = by - 30 * k
-    limbs = [(-30, -52), (-12, -66), (10, -64), (30, -50)]
-    for i, (dx, dy) in enumerate(limbs):
-        side = -1 if dx < 0 else 1
-        _strand(surf, [(bx + side * 5 * k, by, 12 * k), (bx + side * 4 * k, fork_y, 9 * k),
-                       (bx + dx * 0.5 * k, by + dy * 0.75 * k, 6 * k),
-                       (bx + dx * k, by + dy * k, 3 * k)], PLANE_BARK)
-    _strand(surf, [(bx, by, 18 * k), (bx - 1, by - 14 * k, 14 * k), (bx, fork_y + 2, 11 * k)],
-            PLANE_BARK)
-    # Plane bark sheds in pale and olive patches: a camouflage mosaic
-    mask = pygame.mask.from_surface(surf)
-    for _ in range(int(260 * k * k)):
-        x = round(bx + rng.uniform(-22, 22) * k)
-        y = rng.randrange(int(by - 60 * k), ph)
-        if not mask.get_at((x, y)) or surf.get_at((x, y))[:3] == PLANE_BARK[3][:3]:
-            continue
-        color = rng.choice(PLANE_PATCHES)
-        for _ in range(rng.randint(3, 7)):   # an irregular blotch of a few pixels
-            px, py = x + rng.randint(-2, 2), y + rng.randint(-1, 1)
-            if 0 <= px < pw and 0 <= py < ph and mask.get_at((px, py)):
-                surf.set_at((px, py), color)
-
-    # Broad dome of big leaf clumps
-    anchors = [(-36, -46, 12), (-24, -62, 14), (-4, -72, 15), (16, -66, 14), (34, -50, 12),
-               (-12, -50, 11), (18, -48, 11), (2, -56, 12), (-40, -34, 8), (40, -36, 8)]
-    clumps = []
-    for dx, dy, r in anchors:
-        rx, ry = r * k, r * k * 0.78
-        x = max(rx + 3, min(pw - rx - 3, bx + (dx + rng.uniform(-3, 3)) * k))
-        y = max(ry + 3, by + (dy + rng.uniform(-2, 2)) * k)
-        clumps.append((x, y, rx, ry))
-    for x, y, rx, ry in sorted(clumps, key=lambda c: c[1]):
-        _leafy_clump(surf, rng, (x, y), (rx, ry), PLANE_LEAVES, _PLANE_LEAF)
-    return scale(outline(surf, OUTLINE))
-
-
-def plane_tree_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
-    pw, ph = w * T, h * T
-    return [(pw // 2 - w * 2 - 2, ph - 10, w * 4 + 4, 8)]
 
 
 # ── Aleppo pine ──────────────────────────────────────────────────────────────

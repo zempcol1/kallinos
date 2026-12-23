@@ -11,16 +11,19 @@ from entities.prop import Prop
 from entities.warp import Spawn, Warp
 from systems import content
 from systems.sprites import GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, missing_tile, scale
+from systems.terrain import Standing, Terrain, ground_of
 
 # Neighbouring tiles in the order sprites expect: the four sides, then the corners
 _SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))
 _CORNERS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
+TILE_LOOKS = 6          # how many looks a tiled type on the single pixel grid takes turns in
 
 
 class TileMap:
     """A map built from its JSON data and pre-rendered into layers.
 
-    - Ground layer: tiles, ground objects (houses, walls) and every shadow.
+    - Ground layer: the painted terrain (see ``systems/terrain.py``), floor tiles of
+      interiors, ground objects (rugs, doorways) and every shadow.
     - Props: sorted objects (trees, bushes, fences), drawn depth-sorted with
       characters by the exploration state.
     - Overhead layer: objects drawn above characters.
@@ -52,7 +55,7 @@ class TileMap:
         self.height: int = data["height"]
         self.player_start: tuple[int, int] = tuple(data["player_start"])
 
-        self.ground: list[list[int]] = data["ground"]
+        self.ground: list[list[int]] = ground_of(data)
         self.objects: list[dict] = present("objects")
         self.collisions: list[pygame.Rect] = [self._tile_rect(r) for r in present("collisions")]
         self.trigger_data: list[dict] = data.get("triggers", [])
@@ -74,6 +77,7 @@ class TileMap:
                             pygame.Rect(-t, 0, t, h), pygame.Rect(w, 0, t, h)]
 
         self.props: list[Prop] = []
+        self._terrain = Terrain(data) if Terrain.needed(data) else None
         self._ground_layer = pygame.Surface((self.pixel_width, self.pixel_height), pygame.SRCALPHA)
         self._overhead_layer: pygame.Surface | None = None
         self._build()
@@ -106,7 +110,9 @@ class TileMap:
     def is_bare(self, x: float, y: float) -> bool:
         """Whether a world position is on dusty ground (footsteps kick up dust there)."""
         kind = GROUND_TYPES.get(self.tile_at(x, y))
-        return kind is not None and kind.bare
+        if kind is None:
+            return False
+        return kind.bare if kind.draw else self._terrain.is_bare(x, y)
 
     def get_prop(self, prop_id: str) -> Prop | None:
         """The sorted object with this ``"id"`` in the map JSON, if any."""
@@ -123,21 +129,20 @@ class TileMap:
         return None
 
     def _draw_ground(self, ground: pygame.Surface, col: int, row: int) -> None:
-        """One tile, which can depend on its neighbours and its position."""
+        """One floor or wall tile, which can depend on its neighbours and its position."""
         spot = (col * s.TILE, row * s.TILE)
         tile_id = self.ground[row][col]
         kind = GROUND_TYPES.get(tile_id)
         if kind is None:
             ground.blit(missing_tile(), spot)
             return
+        if kind.draw is None:
+            return                              # part of the terrain
         neighbours = [self._tile_id(col + dc, row + dr) for dc, dr in _SIDES + _CORNERS]
         edges = tuple(other in kind.edge_ids if kind.edge_ids is not None
                       else other is not None and other != tile_id for other in neighbours)
         roll = (col * 73856093) ^ (row * 19349663)      # stable variety per position
         ground.blit(kind.draw(edges, roll), spot)
-        spills = tuple(other in kind.spill_ids for other in neighbours)
-        if any(spills):
-            ground.blit(kind.spill(spills, edges, roll), spot)
 
     def _solid_ground(self) -> list[pygame.Rect]:
         """Collision rects for solid ground tiles, one per horizontal run."""
@@ -167,6 +172,9 @@ class TileMap:
                 for ty in range(obj["y"], obj["y"] + obj["h"]):
                     for tx in range(obj["x"], obj["x"] + obj["w"]):
                         cells[(tx, ty)] = {**obj, "x": tx, "y": ty, "w": 1, "h": 1}
+                        if kind.pixel == 1:             # no two tiles of a wall alike
+                            cells[(tx, ty)]["variant"] = (obj.get("variant", 0) * TILE_LOOKS
+                                                          + (tx * 7 + ty * 3) % TILE_LOOKS)
 
         placements: list[tuple[dict, tuple[bool, ...] | None]] = []
         for obj in self.objects:
@@ -181,6 +189,8 @@ class TileMap:
         return placements
 
     def _build(self) -> None:
+        placements = [(obj, links, OBJECT_TYPES.get(obj["type"]))
+                      for obj, links in self._placements()]
         ground = self._ground_layer
         for row in range(self.height):
             for col in range(self.width):
@@ -192,9 +202,9 @@ class TileMap:
         t = s.TILE_SIZE
         shadows = pygame.Surface((self.width * t, self.height * t), pygame.SRCALPHA)
         overhead: list[tuple[pygame.Surface, pygame.Rect]] = []
+        standing: list[tuple[Prop, Standing]] = []      # objects that grow into the terrain
 
-        for obj, links in self._placements():
-            kind = OBJECT_TYPES.get(obj["type"])
+        for obj, links, kind in placements:
             dest = self._tile_rect(obj)
             if kind is None:
                 pygame.draw.rect(ground, (255, 0, 255), dest)
@@ -202,24 +212,36 @@ class TileMap:
             geometry = (links,) if kind.tiled else (obj["w"], obj["h"])
             variant = obj.get("variant", 0)
             origin = (obj["x"] * t, obj["y"] * t)
+            px = kind.pixel
 
             for shape, (x, y, w, h) in kind.shadow(*geometry, variant) if kind.shadow else ():
                 draw = pygame.draw.ellipse if shape == "ellipse" else pygame.draw.rect
                 draw(shadows, self.SHADOW_COLOR, (origin[0] + x, origin[1] + y, w, h))
 
-            footprints = [pygame.Rect((origin[0] + x) * s.SCALE, (origin[1] + y) * s.SCALE,
-                                      w * s.SCALE, h * s.SCALE)
+            footprints = [pygame.Rect(dest.x + x * px, dest.y + y * px, w * px, h * px)
                           for x, y, w, h in (kind.footprint(*geometry) if kind.footprint else ())]
             if obj.get("solid", True):
                 self.collisions.extend(footprints)
 
             if kind.layer == SORTED:
-                self.props.append(Prop(obj, kind, dest, footprints, geometry))
+                prop = Prop(obj, kind, dest, footprints, geometry)
+                self.props.append(prop)
+                if self._terrain and px == 1:
+                    standing.append((prop, Standing(prop.sprite, prop.rect, footprints,
+                                                    kind.foot, kind.height)))
             elif kind.layer == OVERHEAD:
                 overhead.append((kind.draw(*geometry, variant, **kind.options_from(obj)), dest))
             else:
                 ground.blit(kind.draw(*geometry, variant, **kind.options_from(obj)), dest)
 
+        if self._terrain:
+            for _, thing in standing:
+                self._terrain.stand(thing)
+            for prop, thing in standing:
+                prop.foot = self._terrain.foot(thing)
+            painted = self._terrain.finish()
+            painted.blit(ground, (0, 0))
+            ground = self._ground_layer = painted
         ground.blit(scale(shadows), (0, 0))
         if overhead:
             self._overhead_layer = pygame.Surface((self.pixel_width, self.pixel_height),

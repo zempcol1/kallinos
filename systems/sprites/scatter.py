@@ -14,21 +14,22 @@ import numpy as np
 import pygame
 
 from systems.sprites.foliage import Leaves
-from systems.sprites.paint import Picture, dome, light, noise, rng, speckle, tones
+from systems.sprites.paint import Picture, grid, light, noise, rng, speckle, tones
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached, from_grid
 
 # Kinds and how many variants they have
 SCATTER: dict[str, int] = {
-    "tuft": 14, "dry_tuft": 8, "weed": 10, "flower": 12, "pebble": 10, "stone": 8,
+    "tuft": 14, "dry_tuft": 8, "weed": 10, "flower": 12, "pebble": 10, "stone": 12,
     "leaf_litter": 8, "reed": 4,
 }
 
 GRASS = Ramp((58, 74, 44), (80, 98, 52), (106, 122, 62), (138, 150, 76), (174, 178, 100))
-FRESH = Ramp((54, 78, 46), (76, 106, 54), (104, 134, 62), (138, 162, 76), (176, 188, 100))
+FRESH = Ramp((56, 76, 44), (78, 102, 52), (102, 126, 60), (134, 154, 74), (170, 180, 98))
 DRY = Ramp((104, 88, 54), (136, 118, 68), (166, 148, 86), (196, 178, 108), (220, 204, 140))
-SAGE = Ramp((64, 78, 60), (92, 106, 78), (124, 136, 100), (158, 166, 128), (190, 194, 158))
-PEBBLE = Ramp((92, 78, 72), (126, 110, 94), (160, 144, 120), (190, 176, 148), (216, 204, 176))
+SAGE = Ramp((58, 72, 52), (78, 92, 62), (102, 116, 78), (130, 140, 98), (160, 166, 124))
+PEBBLE = Ramp((78, 66, 64), (108, 94, 82), (138, 122, 102), (166, 150, 124), (190, 176, 148))
+MOSSY = Ramp((54, 60, 44), (76, 84, 52), (102, 110, 62), (130, 136, 78), (158, 160, 100))
 LITTER = Ramp((82, 56, 44), (118, 82, 52), (152, 112, 64), (180, 142, 82), (202, 170, 106))
 
 
@@ -192,32 +193,37 @@ _FLOWERS: tuple[tuple[Sequence[str], dict[str, tuple[int, int, int]]], ...] = (
     (("rR.", "RdR", ".s."), {"r": (222, 104, 66), "R": (196, 66, 48), "d": (74, 34, 42)}),
     ((".w.", "wyw", ".W."), {"w": (240, 234, 212), "W": (206, 200, 184), "y": (222, 178, 70)}),
     (("p.p", ".P.", ".s."), {"p": (222, 158, 176), "P": (184, 104, 138)}),
-    (("v.v", "vov", ".V."), {"v": (176, 148, 196), "V": (128, 100, 156), "o": (232, 164, 72)}),
+    (("v.V", "voV", ".V."), {"v": (176, 146, 192), "V": (126, 98, 152), "o": (222, 156, 78)}),
 )
 
 
 def _flower(variant: int) -> Picture:
-    """Three to six flowers of one kind, standing in their own few leaves."""
+    """A loose clump of one kind: blossoms at different heights over their own leaves."""
     kind, random = variant % len(_FLOWERS), rng("flower", variant)
     rows, colors = _FLOWERS[kind]
     head = from_grid(list(rows), {**colors, "s": GRASS[1]})
     pixels = pygame.surfarray.array3d(head).transpose(1, 0, 2)
     solid = pygame.surfarray.array_alpha(head).T > 0
-    pic = Picture(22, (17, 13, 10, 10)[kind])
-    ground = pic.shape[0]
+    tall = (17, 14, 12, 11)[kind]                                   # of the clump
+    stalk = (8, 5, 5, 3)[kind]                                      # shortest stalk
+    pic = Picture(20, tall + 1)
+    count = 3 + variant // len(_FLOWERS) + int(random.integers(0, 2))
     if kind == 2:
-        _rosette(pic, ("cyclamen", variant), SAGE, "oval", 7, 5, middle=(11, ground - 3.5))
-    count = int(random.integers(3, 7))
-    feet = np.sort(random.uniform(ground - 4, ground - 0.5, count))
-    for i, foot in enumerate(feet):
-        x = 3.5 + (15 * (i + random.uniform(0.1, 0.9))) / count
-        for _ in range((3, 4, 1, 3)[kind]):
-            _blade(pic, (x, foot), (x + random.normal(0, 2.6), foot - random.uniform(2, 5)), 0.4,
+        _rosette(pic, ("cyclamen", variant), SAGE, "oval", 7, 5, middle=(10, tall - 3.5))
+    # The plants stand around a middle; the ones behind are higher up on the picture
+    turn = random.uniform(0, math.tau) + np.arange(count) * 2.4
+    away = np.sqrt((np.arange(count) + 0.5) / count)
+    feet_x = 10 + np.cos(turn) * away * 7 + random.normal(0, 0.5, count)
+    feet_y = tall - 3 + np.sin(turn) * away * 3
+    for i in np.argsort(feet_y):
+        x, foot = feet_x[i], feet_y[i]
+        for _ in range((4, 5, 1, 3)[kind]):
+            _blade(pic, (x, foot), (x + random.normal(0, 2.4), foot - random.uniform(2, 5.5)), 0.4,
                    GRASS, random.uniform(0.35, 0.65))
-        stalk = min(foot - 2, random.uniform((8, 5, 4, 3)[kind], (12, 8, 6, 5)[kind]))
-        top = int(max(0, foot - stalk - 2))
-        _blade(pic, (x, foot), (x + 0.4, top + 2), 0.2, GRASS, 0.5)
-        left = int(np.clip(x - 1, 0, 19))
+        top = int(max(0, foot - stalk - random.uniform(0, 4) - 2))
+        lean = random.normal(0, 1.2)
+        _blade(pic, (x, foot), (x + lean, top + 2), 0.2, GRASS, 0.5)
+        left = int(np.clip(x + lean - 1, 0, 17))
         here = np.s_[top:top + 3, left:left + 3]
         pic.color[here][solid], pic.alpha[here][solid] = pixels[solid], 1
     return pic
@@ -225,39 +231,51 @@ def _flower(variant: int) -> Picture:
 
 # ── Stones and litter ────────────────────────────────────────────────────────
 
-def _rock(pic: Picture, x: float, y: float, rx: float, ry: float, seed: object) -> None:
+def _rock(pic: Picture, x: float, y: float, rx: float, ry: float, seed: object,
+          mossy: bool = False) -> None:
     """A small stone lying half in the ground: a rounded block with a flat lit top."""
-    bulge = dome(pic.shape, x, y, rx, ry, min(rx, ry) * 1.1)
-    bulge = np.minimum(bulge, min(rx, ry) * 0.8) * (0.8 + 0.4 * noise(pic.shape, 3, seed))
+    random = rng("rock", seed)
+    down, right = grid(pic.shape)
+    dx, dy = (right - x) / rx, (down - y) / ry
+    size = min(rx, ry)
+    bulge = np.full(pic.shape, size * random.uniform(0.5, 0.75))
+    for angle in np.arange(6) * math.tau / 6 + random.uniform(-0.4, 0.4, 6):
+        edge = random.uniform(0.82, 1.0)
+        bulge = np.minimum(bulge, 1.3 * size * (edge - dx * math.cos(angle) - dy * math.sin(angle)))
+    where = bulge > 0.12 * size
+    bright = light(np.maximum(bulge, 0) + 0.8 * noise(pic.shape, 3, seed)) * 0.94 - 0.14 * dy
     grain = speckle(pic.shape, "pebble", seed)
-    pic.paint(bulge > 0.5, tones(light(bulge) * 0.95, PEBBLE, grain, 0.08))
+    pic.paint(where, tones(bright, PEBBLE, grain, 0.08))
+    if mossy:
+        green = noise(pic.shape, 3, "moss", seed) + 0.7 * dy > 0.75
+        pic.paint(where & green, tones(bright, MOSSY, grain, 0.12), 0.8)
 
 
 def _pebble(variant: int) -> Picture:
     random = rng("pebble", variant)
-    pic = Picture(16, 9)
+    pic = Picture(17, 10)
     count = 1 + variant % 5
-    for i in range(count):
-        size = random.uniform(1.6, 3.4) * (1 if i == 0 else 0.75)
-        y = random.uniform(3, 6.5) if count > 1 else 5
-        x = 2.5 + 11 * (i + random.uniform(0.2, 0.8)) / count
-        _rock(pic, x, y, size, max(1.2, size * 0.7), (variant, i))
-    pic.outline(0.4, 0.1)
+    turn = random.uniform(0, math.tau) + np.arange(count) * 2.4
+    away = np.sqrt(np.arange(count) / 5)
+    spots = [(8.5 + math.cos(a) * r * 6.5, 5.5 + math.sin(a) * r * 3) for a, r in zip(turn, away)]
+    sizes = random.uniform(1.5, 2.4, count)
+    sizes[0] = random.uniform(2.2, 3.6)
+    for i in np.argsort([y for _, y in spots]):
+        _rock(pic, *spots[i], sizes[i], max(1.3, sizes[i] * 0.72), (variant, int(i)))
+    pic.outline(0.35, 0.05)
     return pic
 
 
 def _stone(variant: int) -> Picture:
     random = rng("stone", variant)
-    rx = random.uniform(4.2, 8)
-    ry = rx * random.uniform(0.6, 0.85)
-    pic = Picture(math.ceil(2 * rx) + 1, math.ceil(2 * ry))
+    rx = (4.2, 7.6, 5.4, 9.0)[variant % 4] * random.uniform(0.9, 1.1)
+    ry = rx * random.uniform(0.62, 0.85)
+    pic = Picture(math.ceil(2 * rx) + 3, math.ceil(2 * ry) + 1)
     x, y = pic.shape[1] / 2, pic.shape[0] / 2
-    _rock(pic, x, y, rx, ry, variant)
-    if variant % 3 == 0:
-        _rock(pic, x + rx * 0.55, y + ry * 0.55, rx * 0.42, ry * 0.42, (variant, "small"))
-    lichen = noise(pic.shape, 3, "lichen", variant) > 0.72
-    pic.paint(lichen & pic.mask, (164, 156, 96), 0.4)
-    pic.outline(0.45, 0.1)
+    _rock(pic, x, y, rx, ry, variant, mossy=variant % 3 != 1)
+    if variant % 4 == 1:
+        _rock(pic, x + rx * 0.62, y + ry * 0.6, rx * 0.4, ry * 0.42, (variant, "small"))
+    pic.outline(0.4, 0.05)
     return pic
 
 

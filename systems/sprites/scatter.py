@@ -14,14 +14,16 @@ import numpy as np
 import pygame
 
 from systems.sprites.foliage import Leaves
-from systems.sprites.paint import Picture, grid, light, noise, rng, speckle, tones
+from systems.sprites.paint import (
+    Picture, grid, light, noise, picture_of, rng, speckle, tones,
+)
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached, from_grid
 
 # Kinds and how many variants they have
 SCATTER: dict[str, int] = {
     "tuft": 14, "dry_tuft": 8, "weed": 10, "flower": 12, "pebble": 10, "stone": 12,
-    "leaf_litter": 8, "reed": 4,
+    "leaf_litter": 8, "needles": 6, "reed": 4, "tall_grass": 6, "thyme": 6,
 }
 
 GRASS = Ramp((58, 74, 44), (80, 98, 52), (106, 122, 62), (138, 150, 76), (174, 178, 100))
@@ -30,6 +32,8 @@ DRY = Ramp((104, 88, 54), (136, 118, 68), (166, 148, 86), (196, 178, 108), (220,
 SAGE = Ramp((58, 72, 52), (78, 92, 62), (102, 116, 78), (130, 140, 98), (160, 166, 124))
 PEBBLE = Ramp((78, 66, 64), (108, 94, 82), (138, 122, 102), (166, 150, 124), (190, 176, 148))
 MOSSY = Ramp((54, 60, 44), (76, 84, 52), (102, 110, 62), (130, 136, 78), (158, 160, 100))
+GOLD = Ramp((96, 76, 48), (138, 112, 62), (176, 148, 82), (206, 180, 110), (228, 208, 146))
+SCRUB = Ramp((58, 64, 54), (80, 88, 70), (106, 112, 88), (134, 138, 112), (164, 164, 138))
 LITTER = Ramp((82, 56, 44), (118, 82, 52), (152, 112, 64), (180, 142, 82), (202, 170, 106))
 
 
@@ -188,45 +192,101 @@ def _weed(variant: int) -> Picture:
     return pic
 
 
-# Poppy, chamomile, cyclamen, crocus
-_FLOWERS: tuple[tuple[Sequence[str], dict[str, tuple[int, int, int]]], ...] = (
-    (("rR.", "RdR", ".s."), {"r": (222, 104, 66), "R": (196, 66, 48), "d": (74, 34, 42)}),
-    ((".w.", "wyw", ".W."), {"w": (240, 234, 212), "W": (206, 200, 184), "y": (222, 178, 70)}),
-    ((".p.", "pP.", ".s."), {"p": (214, 150, 170), "P": (176, 100, 134)}),
-    (("v.V", "voV", ".V."), {"v": (176, 146, 192), "V": (126, 98, 152), "o": (222, 156, 78)}),
-)
+# Late summer: the hills are dry, spring's poppies and daisies the exception.
+# Blossoms (grid, colors), the clump's height, its shortest stalk, stalk tones
+_FLOWERS: dict[str, tuple[Sequence[str], dict[str, tuple[int, int, int]], int, int, Ramp]] = {
+    "thistle": (("t.t", "tTt", ".b."),
+                {"t": (202, 178, 128), "T": (166, 134, 92), "b": (116, 92, 62)}, 18, 7, DRY),
+    "carrot": (("cCc", "bcb", ".b."),                               # umbels closed like nests
+               {"c": (196, 182, 144), "C": (164, 146, 108), "b": (128, 106, 74)}, 19, 8, DRY),
+    "chicory": ((".c.", "cCc", ".c."), {"c": (158, 172, 204), "C": (120, 134, 176)}, 18, 6, GRASS),
+    "yellow": (("y.", "Yy"), {"y": (214, 182, 88), "Y": (176, 142, 64)}, 13, 4, GRASS),
+    "poppy": (("rR.", "RdR", ".s."),
+              {"r": (214, 100, 66), "R": (184, 66, 50), "d": (74, 34, 42)}, 17, 7, GRASS),
+    "chamomile": ((".w.", "wyw", ".W."),
+                  {"w": (234, 226, 202), "W": (200, 192, 170), "y": (214, 170, 72)}, 15, 4, GRASS),
+    "cyclamen": ((".p.", "pP.", ".s."), {"p": (208, 148, 166), "P": (172, 100, 132)}, 13, 3, GRASS),
+    "crocus": (("v.V", "voV", ".V."),
+               {"v": (170, 142, 184), "V": (124, 98, 148), "o": (214, 152, 80)}, 12, 2, GRASS),
+}
+_BLOOMING = ("thistle", "yellow", "carrot", "chicory", "thistle", "poppy", "yellow", "carrot",
+             "chamomile", "yellow", "cyclamen", "crocus")           # per variant
 
 
 def _flower(variant: int) -> Picture:
     """A loose clump of one kind: blossoms at different heights over their own leaves."""
-    kind, random = variant % len(_FLOWERS), rng("flower", variant)
-    rows, colors = _FLOWERS[kind]
+    kind, random = _BLOOMING[variant], rng("flower", variant)
+    rows, colors, tall, stalk, green = _FLOWERS[kind]
     head = from_grid(list(rows), {**colors, "s": GRASS[1]})
     pixels = pygame.surfarray.array3d(head).transpose(1, 0, 2)
     solid = pygame.surfarray.array_alpha(head).T > 0
-    tall = (18, 15, 13, 12)[kind]                                   # of the clump
-    stalk = (7, 4, 3, 2)[kind]                                      # shortest stalk
     pic = Picture(20, tall + 1)
-    count = 3 + variant // len(_FLOWERS) + int(random.integers(0, 2))
-    if kind == 2:
+    count = int(random.integers(3, 6)) + 2 * (kind == "yellow")
+    if kind == "cyclamen":
         _rosette(pic, ("cyclamen", variant), SAGE, "oval", 7, 5, middle=(10, tall - 3.5))
     # The plants stand around a middle; the ones behind are higher up on the picture
     turn = random.uniform(0, math.tau) + np.arange(count) * 2.4
     away = np.sqrt((np.arange(count) + 0.5) / count)
-    feet_x = 10 + np.cos(turn) * away * 7 + random.normal(0, 0.5, count)
+    feet_x = 10 + np.cos(turn) * away * 6.5 + random.normal(0, 0.5, count)
     feet_y = tall - 3.5 + np.sin(turn) * away * 3.5
     rise = random.permutation(np.linspace(0, 5, count))             # no two equally tall
     for i in np.argsort(feet_y):
         x, foot = feet_x[i], feet_y[i]
-        for _ in range((4, 5, 1, 3)[kind]):
+        for _ in range(1 if kind == "cyclamen" else 3):
             _blade(pic, (x, foot), (x + random.normal(0, 2.4), foot - random.uniform(2, 5.5)), 0.4,
-                   GRASS, random.uniform(0.35, 0.65))
+                   green, random.uniform(0.35, 0.65))
         top = int(max(0, foot - stalk - rise[i] - 2))
         lean = random.normal(0, 1.2)
-        _blade(pic, (x, foot), (x + lean, top + 2), 0.2, GRASS, 0.5)
-        left = int(np.clip(x + lean - 1, 0, 17))
-        here = np.s_[top:top + 3, left:left + 3]
+        _blade(pic, (x, foot), (x + lean, top + 2), 0.2, green, 0.5)
+        left = int(np.clip(x + lean - 1, 0, 20 - solid.shape[1]))
+        here = np.s_[top:top + solid.shape[0], left:left + solid.shape[1]]
         pic.color[here][solid], pic.alpha[here][solid] = pixels[solid], 1
+    return pic
+
+
+def _tall_grass(variant: int) -> Picture:
+    """Golden late-summer grass: long blades bending under their ears."""
+    random = rng("tall grass", variant)
+    height, width = random.uniform(16, 20), random.uniform(20, 27)
+    pic = Picture(round(width) + 4, round(height) + 2)
+    foot, lean = pic.shape[1] / 2, random.uniform(-0.25, 0.35)
+    n = int(random.uniform(30, 40))
+    for i in range(n):
+        depth = i / (n - 1)                                         # 0 back, 1 front
+        way = random.uniform(-1, 1)
+        reach = height * (1 - 0.5 * depth) * (1 - 0.35 * abs(way) ** 1.8) * random.uniform(0.78, 1)
+        base = (foot + way * width * 0.2, pic.shape[0] - 0.5 - random.uniform(0, 1.5) * (1 - depth))
+        tip = (foot + (0.8 * way + lean) * width * 0.5, base[1] - reach)
+        green = random.random() < 0.16 + 0.2 * depth
+        _blade(pic, base, tip, random.uniform(0.3, 1.1), GRASS if green else GOLD,
+               0.36 + 0.26 * depth - 0.14 * way + random.normal(0, 0.09))
+        if depth < 0.55 and not green and random.random() < 0.7:    # an ear, nodding outwards
+            for step in range(4):
+                column = int(tip[0] + (step - 1) * 0.5 * np.sign(way + lean))
+                row = int(tip[1] + step * 0.8)
+                if 0 <= row < pic.shape[0] and 0 <= column < pic.shape[1]:
+                    pic.color[row, column] = GOLD[(4, 3, 3, 2)[step]]
+                    pic.alpha[row, column] = 1
+    return pic
+
+
+def _thyme(variant: int) -> Picture:
+    """A low cushion of wild thyme, grey-green, with the last few violet flowers."""
+    random = rng("thyme", variant)
+    rx, ry = random.uniform(7.5, 12), random.uniform(3.6, 5)
+    pic = Picture(round(2 * rx) + 5, round(2 * ry) + 5)
+    x, y = pic.shape[1] / 2, pic.shape[0] - ry - 1.5
+    layer = Leaves(pic.shape, "thyme", variant)
+    for side, size in ((-0.42, 0.62), (0.46, 0.56), (0.0, 0.7)):
+        side += random.normal(0, 0.1)
+        layer.spray("oval", x + side * rx, y + 0.4 * abs(side) * ry, rx * size, ry * (0.6 + size / 2),
+                    2.8, low=0.22, high=0.74 - 0.2 * side, density=0.8, fill=0.8, droop=-0.9,
+                    shade=0.3, hue=0.2)
+    layer.onto(pic, SCRUB, GRASS)
+    for _ in range(int(random.integers(3, 9))):
+        spot = (int(y + random.uniform(-0.9, 0.3) * ry), int(x + random.uniform(-0.75, 0.75) * rx))
+        if pic.mask[spot]:
+            pic.color[spot] = ((158, 128, 158), (128, 100, 134))[int(random.integers(2))]
     return pic
 
 
@@ -298,7 +358,28 @@ def _leaf_litter(variant: int) -> Picture:
     return pic
 
 
+def _needles(variant: int) -> Picture:
+    """Fallen pine needles in a thin drift, now and then a cone."""
+    pic = Picture(22, 12)
+    random = rng("needles", variant)
+    turn = random.uniform(-0.5, 0.5)
+    for _ in range(20):
+        x, y = random.normal(11, 4.2), random.normal(6.5, 2.2)
+        angle = turn + random.normal(0, 0.7)
+        dx, dy = 2.4 * math.cos(angle), 1.5 * math.sin(angle)
+        ends = [(float(np.clip(x + side * dx, 0, 20)), float(np.clip(y + side * dy, 1, 11)))
+                for side in (-1, 1)]
+        _blade(pic, ends[0], ends[1], 0.1, LITTER, random.uniform(0.35, 0.95))
+    if variant % 3 == 0:
+        x, y = int(random.integers(6, 14)), int(random.integers(4, 7))
+        cone = from_grid([".lm.", "lmdm", "mdmd", ".dd."],
+                         {"l": LITTER.light, "m": LITTER.dark, "d": LITTER.deep})
+        pic.stamp(picture_of(cone), x, y)
+    return pic
+
+
 _PAINTERS: dict[str, Callable[[int], Picture]] = {
     "tuft": _tuft, "dry_tuft": _dry_tuft, "weed": _weed, "flower": _flower,
-    "pebble": _pebble, "stone": _stone, "leaf_litter": _leaf_litter, "reed": _reed,
+    "pebble": _pebble, "stone": _stone, "leaf_litter": _leaf_litter, "needles": _needles,
+    "reed": _reed, "tall_grass": _tall_grass, "thyme": _thyme,
 }

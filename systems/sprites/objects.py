@@ -10,6 +10,7 @@ import pygame
 import settings as s
 from systems.sprites import (
     animals,
+    crops,
     dwellings,
     furniture,
     house,
@@ -61,7 +62,8 @@ class ObjectType:
         pixel: size of one art pixel. Types at 1 get a cast shadow in their own shape
             (``shadow`` is not needed) and a foot that grows into the ground.
         foot: what gathers around the base (see ``systems/terrain.py``): ``"grass"``
-            (whatever grows there), ``"litter"`` (fallen leaves) or None (stands on legs).
+            (whatever grows there), ``"litter"`` (fallen leaves), ``"needles"`` (of a pine)
+            or None (stands on legs).
         height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
             px, for its shadow. None = upright and flat, casts its own outline (trees).
         smoke: where smoke rises from it, in px from the sprite's top-left corner.
@@ -167,9 +169,11 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "plane_tree": ObjectType(trees.plane_tree, SORTED, trees.plane_tree_footprint,
                              see_through=True, pixel=1, foot="litter"),
     "aleppo_pine": ObjectType(trees.aleppo_pine, SORTED, trees.aleppo_pine_footprint,
-                              see_through=True, pixel=1, foot="litter"),
+                              see_through=True, pixel=1, foot="needles"),
     "fig_tree": ObjectType(trees.fig_tree, SORTED, trees.fig_tree_footprint,
                            see_through=True, harvestable=True, pixel=1),
+    "vine": ObjectType(crops.vine, SORTED, crops.vine_footprint, pixel=1),
+    "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, pixel=1),
     "bush": ObjectType(plants.bush, SORTED, plants.bush_footprint, pixel=1),
     "boulder": ObjectType(plants.boulder, SORTED, plants.boulder_footprint, pixel=1),
 }

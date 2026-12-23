@@ -26,7 +26,7 @@ from ui.widgets import font, wrap_text
 
 # One sensible size per object type, as used in the maps
 OBJECT_SIZES = {"farmhouse": (7, 6), "terrace_wall": (8, 2), "stone_steps": (2, 2), "stone_bench": (2, 1),
-                "firewood": (2, 1), "donkey": (2, 2),
+                "firewood": (2, 1), "donkey": (2, 2), "vine": (1, 1), "vegetables": (4, 1),
                 "house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well": (2, 2),
                 "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
                 "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3),

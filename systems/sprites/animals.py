@@ -80,7 +80,8 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     along = along / np.hypot(*along)
     chin = np.array((-along[1], along[0])) * -1                         # towards the throat
     middle = np.array(poll) + along * 5
-    head: Path = ((*poll, 5.0), (*middle, 4.4), (*(np.array(nose) - along * 2.6), 3.0), (*nose, 2.7))
+    head: Path = ((*poll, 5.0), (*middle, 4.4), (*(np.array(nose) - along * 2.6), 3.0),
+                  (*nose, 2.7))
     jaw_drop = chin * (1.6 + 0.9 * chew)
     jaw: Path = ((*(np.array(poll) + along * 2 + chin * 2), 3.2),
                  (*(np.array(nose) - along * 1.5 + jaw_drop), 2.0))

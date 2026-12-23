@@ -220,7 +220,7 @@ class TileMap:
                 draw(shadows, self.SHADOW_COLOR, (origin[0] + x, origin[1] + y, w, h))
 
             footprints = [pygame.Rect(dest.x + x * px, dest.y + y * px, w * px, h * px)
-                          for x, y, w, h in (kind.footprint(*geometry) if kind.footprint else ())]
+                          for x, y, w, h in kind.blocked(geometry, variant)]
             if obj.get("solid", True):
                 self.collisions.extend(footprints)
 

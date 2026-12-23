@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 
 import pygame
 
@@ -49,6 +49,7 @@ class ObjectType:
         footprint: ``(w, h) -> rects`` that block movement, added to the map's
             collisions automatically. For sorted objects the lowest footprint
             edge is the depth line: characters below it are drawn in front.
+        footprints: other footprints for some variants (a shut gate): ``{variant: function}``.
         shadow: ``(w, h, variant) -> [(kind, rect)]`` ground shadow shapes,
             kind ``"ellipse"`` or ``"rect"``. May reach outside the object.
         tiled: drawn tile by tile, each tile linking to same-type neighbours
@@ -85,6 +86,12 @@ class ObjectType:
     foot: str | None = "grass"
     height: int | None = None
     smoke: tuple[int, int] | None = None
+    footprints: Mapping[int, Callable[..., list[Rect]]] = field(default_factory=dict)
+
+    def blocked(self, geometry: tuple, variant: int = 0) -> list[Rect]:
+        """What of it blocks movement; ``geometry`` is ``(w, h)``, or ``(links,)`` if tiled."""
+        footprint = self.footprints.get(variant, self.footprint)
+        return footprint(*geometry) if footprint else []
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""
@@ -98,8 +105,7 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint,
                          structures.building_shadow, see_through=True),
     "stone_wall": ObjectType(structures.stone_wall, shadow=structures.stone_wall_shadow),
-    "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
-                        structures.fence_shadow, tiled=True),
+    "fence": ObjectType(joinery.fence, SORTED, joinery.fence_footprint, tiled=True, pixel=1),
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
                             see_through=True, options=("door",), pixel=1, height=66,
                             smoke=dwellings.SMOKE),
@@ -107,7 +113,9 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,
                              tiled=True, pixel=1, height=16),
-    "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1),
+    "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1,
+                              footprints={1: joinery.shut_gate_footprint}),
+
     # Village
     "well": ObjectType(yard.well, SORTED, yard.well_footprint, pixel=1, height=24),
     "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1,

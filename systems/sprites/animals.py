@@ -574,7 +574,6 @@ def cat(w: int = 1, h: int = 1, variant: int = 0, frame: int = 0) -> pygame.Surf
     return pic.surface()
 
 
-
 def small_animal_footprint(w: int, h: int) -> list[Rect]:
     """Something the size of a sleeping dog."""
     return [(4, h * T - 12, w * T - 8, 9)]

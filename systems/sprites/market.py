@@ -344,6 +344,5 @@ def _scale(pic: Picture, x: float, line: float, *seed: object) -> None:
         pic.paint(pan, tones(0.80 - 0.09 * (gx - px), bronze))
 
 
-
 _GOODS = (_harvest, _pots, _catch)
 _HANGING = (_hang_harvest, _hang_pots, _hang_catch)

@@ -217,7 +217,6 @@ def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     _lashing(pic, cx - 2.8, rim_y - 15.8, 3.6, 2.6)
 
 
-
 def _lashing(pic: Picture, cx: float, cy: float, rx: float, ry: float) -> None:
     """Rope wound around two crossing timbers."""
     y, x = grid(pic.shape)
@@ -601,7 +600,6 @@ def _straw_load(pic: Picture, cx: float, base: float, half: float, *seed: object
 def cart_footprint(w: int, h: int) -> Rects:
     """The wheels and the box; the shafts lie in front of it."""
     return [(w * T - 60, h * T - 17, 46, 10), (6, h * T - 10, w * T - 66, 5)]
-
 
 
 # ── Drying, drinking, eating ─────────────────────────────────────────────────

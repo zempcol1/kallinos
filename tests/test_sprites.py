@@ -12,10 +12,11 @@ from entities.npc import NPC
 from systems import content
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
-    app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
+    app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
+    continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
+from systems.sprites.battle_poses import READY, STRIKE, STRUCK, WEAPONS
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
@@ -83,18 +84,15 @@ def test_characters_walk_in_all_directions(hair_style):
 
 
 @pytest.mark.parametrize("outfit", sorted(GARMENTS))
-def test_outfits_on_the_map_and_in_battle(outfit):
+def test_outfits_on_the_map(outfit):
     look = Look(tunic=(200, 120, 80), outfit=outfit, wreath=True)
     sizes = {character(look, direction, frame).get_size()
              for direction in DIRECTIONS for frame in range(WALK_FRAMES + 1)}
     assert len(sizes) == 1
-    assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
 
 
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "ready"))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "strike"))
     assert has_pixels(character_shadow())
     assert app_icon(s.ICON_SIZE).get_size() == (s.ICON_SIZE, s.ICON_SIZE)
 
@@ -140,10 +138,20 @@ def test_portraits_show_moods(mood):
     assert pygame.image.tobytes(portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
 
 
+@pytest.mark.parametrize("pose", (READY, STRIKE, STRUCK))
+def test_kallinos_fights_with_every_weapon(pose):
+    bare = battle_pose(PLAYER_LOOK, pose)
+    assert has_pixels(cast_shadow(bare))
+    for weapon in WEAPONS:
+        armed = battle_pose(PLAYER_LOOK, pose, weapon)
+        assert armed.get_size() == bare.get_size()      # he stays put when the pose changes
+        assert pygame.image.tobytes(armed, "RGBA") != pygame.image.tobytes(bare, "RGBA")
+
+
 def test_enemies_and_items():
     for enemy_id in ENEMY_GENERATORS:
         for frame in range(ENEMY_IDLE_FRAMES[enemy_id]):
-            assert has_pixels(enemy(enemy_id, frame, s.COMBAT_SCALE))
+            assert has_pixels(enemy(enemy_id, frame))
         idle = enemy(enemy_id)
         for pose in POSES:                              # poses share the idle frame's canvas
             assert enemy(enemy_id, pose=pose).get_size() == idle.get_size()
@@ -170,7 +178,7 @@ def test_tiles_icons_and_scenes():
 
 
 def test_ornaments():
-    assert has_pixels(wreath()) and has_pixels(medallion(20, 2)) and has_pixels(ground_shadow(17))
+    assert has_pixels(wreath()) and has_pixels(medallion(20, 2))
     assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
     for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
         assert width - meander(10).get_width() < meander(width).get_width() <= width

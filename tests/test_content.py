@@ -22,6 +22,8 @@ from systems.inventory_system import ITEM_TYPES
 from systems.map_system import TileMap
 from systems.sound.effects import effects
 from systems.sprites import OBJECT_TYPES
+from systems.sprites.backdrops import PLACES
+from systems.sprites.battle_poses import WEAPONS
 from systems.sprites.creatures import ENEMY_GENERATORS
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.status_icons import STATUS_ICONS
@@ -47,6 +49,7 @@ def test_items_have_what_the_game_reads():
         assert item["name"] and item["type"] in ITEM_TYPES, item_id
         assert item["description"], item_id
         assert item_id in ITEM_GENERATORS, f"{item_id} has no sprite"
+        assert item["type"] != "weapon" or item_id in WEAPONS, f"{item_id} can't be held"
 
 
 def test_enemies_have_stats_sprites_and_known_sounds():
@@ -54,6 +57,7 @@ def test_enemies_have_stats_sprites_and_known_sounds():
     for enemy_id, enemy in content.enemies().items():
         assert {"name", "hp", "attack", "defense"} <= enemy.keys(), enemy_id
         assert enemy.get("type", "beast") in content.combat_rules()["types"], enemy_id
+        assert enemy.get("place") in (None, *PLACES), enemy_id
         assert all(drop["item"] in content.items() for drop in enemy.get("loot", [])), enemy_id
         for stage in (enemy, *enemy.get("phases", [])):
             assert stage.get("sprite", enemy_id) in ENEMY_GENERATORS, f"{enemy_id} has no sprite"
@@ -117,6 +121,7 @@ def test_map_references(map_name):
                for way in data.get("paths", []) + data.get("yards", []))
     assert tile_map.music is None or tile_map.music in audio.TRACK_NAMES
     assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
+    assert tile_map.battle_place in (None, *PLACES)
 
     for obj in data.get("objects", []):
         assert obj["type"] in OBJECT_TYPES, obj

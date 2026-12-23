@@ -154,6 +154,25 @@ def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
     return field
 
 
+def limbs(shape: Shape, paths: Sequence[Sequence[tuple[float, float, float]]]) -> Array:
+    """Several limbs grown together, as one height field."""
+    field = np.zeros(shape)
+    for path in paths:
+        for a, b in zip(path, path[1:]):
+            reach = max(a[2], b[2]) + 1
+            top, bottom = (max(0, int(min(a[1], b[1]) - reach)),
+                           min(shape[0], int(max(a[1], b[1]) + reach) + 1))
+            left, right = (max(0, int(min(a[0], b[0]) - reach)),
+                           min(shape[1], int(max(a[0], b[0]) + reach) + 1))
+            if top >= bottom or left >= right:
+                continue
+            here = np.s_[top:bottom, left:right]
+            part = limb((bottom - top, right - left),
+                        [(x - left, y - top, r) for x, y, r in (a, b)])
+            field[here] = np.maximum(field[here], part)
+    return field
+
+
 def distance(shape: Shape, points: Sequence[tuple[float, float]],
              reach: float = np.inf) -> Array:
     """How far every pixel is from a line through (x, y) points.

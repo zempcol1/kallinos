@@ -17,9 +17,8 @@ import pygame
 
 from systems.sprites.looks import Look
 from systems.sprites.mannequin import FACINGS, Half, Mannequin, Mark, Spot
-from systems.sprites.paint import Picture, mix
 from systems.sprites.palette import BRONZE, FOLIAGE, LINEN, ramp
-from systems.sprites.people_tones import cloth_tones, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
 from systems.sprites.pixel_art import Color, cached, lerp
 
 DIRECTIONS = tuple(FACINGS)
@@ -34,7 +33,6 @@ _STRIDE = 5.2           # how far a foot reaches to the front and back
 _EYE = (46, 26, 30)
 _LONG, _LONG_REACH = ("peplos", "himation"), 0.74
 _FACE_LIFT = 0.13        # faces catch a little more light, so they read from afar
-_CONTOUR = (56, 30, 26)
 _OLIVE_WOOD = (186, 156, 108)
 _STAFF = 25.5            # how tall a walking staff is: below the face
 _SHADOW = (26, 20, 40)
@@ -492,25 +490,8 @@ def character(look: Look, direction: str = "down", frame: int = 0) -> pygame.Sur
     if look.wreath:
         _wreath(model, z)
     pic = model.render(direction, SIZE, _ramps(look))
-    _contour(pic)
+    contour(pic)
     return pic.surface()
-
-
-def _contour(pic: Picture) -> None:
-    """A dark brown line that lifts the figure off the ground, thin where the light comes from.
-
-    On the right and below it runs around the figure; to the left and above the figure's own
-    rim is darkened instead, and at the top left the line is almost open.
-    """
-    solid = np.pad(pic.mask, 1)
-    inside = solid[1:-1, 1:-1]
-    above, before = solid[:-2, 1:-1], solid[1:-1, :-2]
-    for rim, amount in ((inside & ~before, 0.5), (inside & before & ~above, 0.3),
-                        (inside & ~before & ~above, 0.0)):
-        pic.shade(rim, amount, _CONTOUR)
-    beside = np.pad(pic.color, ((1, 0), (1, 0), (0, 0)))
-    for around, color in ((~inside & before, beside[1:, :-1]), (~inside & above, beside[:-1, 1:])):
-        pic.paint(around, mix(color, _CONTOUR, 0.82))
 
 
 @cached

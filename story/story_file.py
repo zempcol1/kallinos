@@ -66,6 +66,12 @@ class Story:
         return {step.args["to_map"] for program in self.programs.values()
                 for step in program.steps if "to_map" in step.args}
 
+    @property
+    def fights(self) -> set[str]:
+        """The ids of the enemies its scripts let the player fight."""
+        return {step.args["enemy"] for program in self.programs.values()
+                for step in program.steps if step.name == "start_combat"}
+
     def once_flag(self, entry: dict) -> str:
         """The session flag that remembers a ``once`` entry has been played."""
         return f"once:{self._map}:{entry.get('id') or entry['script']}"

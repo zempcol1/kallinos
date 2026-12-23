@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -25,6 +26,7 @@ from systems.camera import Camera
 from systems.map_system import TileMap
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
+from ui.battle_stage import paint_ahead
 from ui.effects import ScreenFade
 from ui.widgets import draw_fade_strip, draw_shadowed_text, draw_text_box, font
 
@@ -118,9 +120,18 @@ class Exploration(State):
 
         self._script = MapScript(self)
         self._script.on_load()
-        ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
-        self.game.preloader.want((name, session.check) for name in dict.fromkeys(ways))
+        self._look_ahead()
         self._fade.fade_in(self._on_faded_in)
+
+    def _look_ahead(self) -> None:
+        """Have what may come next painted in the background: fights here, maps next door."""
+        weapon = self.player.inventory.weapon
+        fights = [functools.partial(paint_ahead, self.player.look, weapon and weapon["id"],
+                                    enemy.sprite, self._battle_place(enemy))
+                  for enemy in map(self._enemy, sorted(self._script.fights))]
+        ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
+        self.game.preloader.want(
+            ((name, self.game.session.check) for name in dict.fromkeys(ways)), fights)
 
     def resume(self) -> None:
         """Back from an overlay (combat changes the music): the scene's track again."""
@@ -214,6 +225,7 @@ class Exploration(State):
             self.player.inventory.add_item(item_id)
             if self.player.inventory.equipped(item_data["type"]) is None:
                 self.player.inventory.equip(item_id)
+                self._look_ahead()              # fighters are painted with their weapon
         return item_data
 
     def give_xp(self, amount: int) -> None:
@@ -243,13 +255,22 @@ class Exploration(State):
     def start_combat(self, enemy_id: str, can_flee: bool = True, hint: str | None = None,
                      on_victory: Callable[[], None] | None = None) -> None:
         """Fight an enemy from enemies.json; ``on_victory`` is called after a win."""
+        enemy = self._enemy(enemy_id)
         self._push("combat", {
             "player": self.player,
-            "enemy": Enemy(content.enemies()[enemy_id]),
+            "enemy": enemy,
+            "place": self._battle_place(enemy),
             "can_flee": can_flee,
             "hint": hint,
             "on_victory": on_victory,
         })
+
+    @staticmethod
+    def _enemy(enemy_id: str) -> Enemy:
+        return Enemy(content.enemies()[enemy_id])
+
+    def _battle_place(self, enemy: Enemy) -> str | None:
+        return enemy.place or self.tile_map.battle_place
 
     def fade_out(self, callback: Callable[[], None]) -> None:
         """Fade to black, then call ``callback``."""

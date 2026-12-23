@@ -101,6 +101,7 @@ class TileMap:
         self.music: str | None = data.get("music")
         self.soundscape: str | None = data.get("soundscape")
         self.ambience: dict = data.get("ambience", {})
+        self.battle_place: str | None = data.get("battle_place")    # the backdrop of fights here
         self.width: int = data["width"]
         self.height: int = data["height"]
         self.player_start: tuple[int, int] = tuple(data["player_start"])

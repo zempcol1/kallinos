@@ -90,7 +90,11 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     top, tall = cy - 19, 20
     pottery.vessel(pic, cx, cy + 1, ((0, 18), (2.5, 18), (3.5, 16.4), (13, 15.8), (14.5, 17.6),
                                      (tall, 18.2)), CARVED, *seed, mouth=False, tilt=0.42,
-                   bright=-0.04)
+                   bright=-0.09)
+    damp = (fractal(shape, 5, "moss", *seed) + 0.03 * (y - cy) > 0.66) & (y > top + 9) \
+        & (np.abs(x - cx) < 18) & (y < cy + 7)
+    pic.color = np.where((damp & pic.mask)[..., None], mix(pic.color, (112, 112, 74), 0.4),
+                         pic.color)
     mouth_y = top
     ring = _ellipse(pic, cx, mouth_y, 18.4, 7.8)
     hole = _ellipse(pic, cx, mouth_y + 0.4, 13.2, 5.2)
@@ -239,16 +243,15 @@ def firewood(w: int = 2, h: int = 1, variant: int = 0) -> object:
     front = (x > left) & (x < right) & (y > crest + 2) & (y < foot)
     pic.paint(front, (40, 30, 36))
     spots = []
-    row, cy = 0, foot - 3.2
-    while cy > 11:
-        cx = left + 3 + (row % 2) * 2.5 + dice.random()
-        while cx < right - 2:
-            r = 2.7 + 1.5 * dice.random()
-            if cy - r > np.interp(cx, np.arange(width), crest[0]) - 1:
-                spots.append((cx, cy + (dice.random() - 0.5), r))
-            cx += r * 1.75 + 1.3
-        cy -= 5.4
-        row += 1
+    for row in range(3):
+        cx = left + 2.4 + (row % 2) * 3.4 + dice.random()
+        while cx < right - 1:
+            r = 3.4 + 1.1 * dice.random()
+            cy = foot - 3.6 - row * 5.9 + 0.8 * (dice.random() - 0.5)
+            spots.append((cx, cy, r))
+            if dice.random() < 0.6:             # thin branches fill the gaps
+                spots.insert(0, (cx + r + 0.4, cy - 3.2, 1.7))
+            cx += r * 1.86 + 0.3
     joinery.log_ends(pic, spots, *seed)
     for _ in range(9):                          # olive prunings thrown on top
         tx, ty = left + 6 + dice.random() * (right - left - 14), crest[0, width // 2] - 4

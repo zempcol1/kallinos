@@ -20,43 +20,53 @@ T = s.TILE
 
 # Island marble after a hundred winters: grey gold in the sun, grey violet in the folds
 OLD_MARBLE = Ramp((82, 72, 74), (126, 114, 104), (170, 156, 134), (200, 187, 160), (226, 215, 190))
-POPPY = Ramp((96, 30, 40), (146, 48, 46), (190, 74, 58), (216, 112, 84), (236, 160, 126))
+POPPY = Ramp((90, 34, 40), (134, 52, 48), (174, 78, 62), (202, 114, 88), (226, 160, 128))
 DAISY = Ramp((150, 130, 110), (196, 178, 150), (226, 214, 188), (242, 234, 214), (252, 248, 236))
-WOAD = Ramp((38, 44, 70), (54, 68, 98), (78, 98, 130), (114, 136, 160), (158, 176, 188))
+WOAD = Ramp((42, 46, 64), (60, 70, 90), (86, 100, 120), (120, 136, 148), (160, 172, 176))
 
-# The bearded head of Hermes, in the old style: a row of snail curls, almond eyes, a wedge of
-# beard. One digit per pixel, dark to light.
+# The paint is gone from his skin, but a brown shimmer is left in his hair and beard
+PAINTED_HAIR = Ramp((66, 46, 44), (100, 72, 60), (140, 108, 86), (172, 142, 114), (202, 178, 148))
+
+# The bearded head of Hermes, in the old style: two rows of snail curls, almond eyes, a wedge
+# of beard. One tone per pixel, dark to light: digits are skin, letters (a to i) are hair.
 _HERMES = (
-    "....777665....",
-    "..7788877654..",
-    ".778788777554.",
-    ".787878767654.",
-    "77575757565544",
-    "76838383736344",
-    "75888888776343",
-    "75833887334343",
-    "75862787623343",
-    "75877887776343",
-    "74788896765333",
-    "73677886654333",
-    "63755555565232",
-    ".3656336564222",
-    ".2676756554221",
-    "..67575655421.",
-    "..5675656431..",
-    "...566554421..",
-    "....5654432...",
-    ".....55432....",
+    ".....hhggf......",
+    "...hihhhggfed...",
+    "..hgihhghgfedc..",
+    ".hgfhigfhgfdecb.",
+    ".gfhgfhgfhfedcb.",
+    "hchchdidhdgcfbcb",
+    "gbgbhbhbgbfbebca",
+    "gd67788887765cba",
+    "fd533377833344ba",
+    "fc621276521254ba",
+    "ed776788777654ba",
+    "dd777788776543ba",
+    "cc67678886654cba",
+    ".chg55444556dcb.",
+    ".dhhgfeeefggdcb.",
+    ".dgf32222dgfcdb.",
+    ".cfghfddfhgedba.",
+    "..fghgfhgfedcb..",
+    "..egfhgfhefdb...",
+    "...fghgefedc....",
+    "....efgfedb.....",
+    ".....eefdc......",
+    "......dcb.......",
 )
 
 
-def _carving(pic: Picture, rows: tuple[str, ...], left: int, top: int, colors: Ramp) -> None:
-    """Stamp a relief drawn in digits, one tone of the ramp per digit."""
+def _carving(pic: Picture, rows: tuple[str, ...], left: int, top: int, skin: Ramp,
+             hair: Ramp) -> None:
+    """Stamp a relief drawn in tones, digits in one material and letters in the other."""
     for row, marks in enumerate(rows):
         for column, mark in enumerate(marks):
-            if mark != ".":
+            if mark.isdigit():
                 greenery.dot(pic, left + column, top + row,
-                             greenery.ramp_color(colors, int(mark) / 8.6))
+                             greenery.ramp_color(skin, int(mark) / 8))
+            elif mark != ".":
+                greenery.dot(pic, left + column, top + row,
+                             greenery.ramp_color(hair, (ord(mark) - ord("a")) / 8))
 
 
 @cached
@@ -83,13 +93,13 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.shade(box(shape, 11, foot - 12, 13, 3), 0.34)
 
     # The shaft tapers downwards; short stumps for hanging wreaths at the shoulders
-    shaft_top = 19
-    half = 6.6 - 0.9 * np.clip((y - shaft_top) / 32, 0, 1)
+    shaft_top = 20
+    half = 7.4 - 1.0 * np.clip((y - shaft_top) / 32, 0, 1)
     shaft = (np.abs(x - 15.6) < half) & (y > shaft_top) & (y < foot - 9)
     value = 0.62 + 0.45 * (vein - 0.5) - 0.030 * (x - 16) + 0.16 * (x - 15.6 + half < 1.3) \
         - 0.26 * (15.6 + half - x < 1.8) - 0.10 * np.clip((y - 44) / 14, 0, 1)
     for side in (-1, 1):
-        stump = box(shape, 15.6 + side * 7.4 - 2.4, shaft_top + 3, 4.8, 5)
+        stump = box(shape, 15.6 + side * 8.2 - 2.4, shaft_top + 3, 4.8, 5)
         pic.paint(stump, tones(0.62 - 0.12 * side - 0.05 * (y - shaft_top - 5), OLD_MARBLE, grain,
                                0.04))
     pic.paint(shaft, tones(value, OLD_MARBLE, grain, 0.04))
@@ -102,13 +112,9 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
             & (speckle(shape, "letters", line) > -0.1)
         pic.shade(letters, 0.26)
 
-    pic.shade(box(shape, 9, shaft_top, 14, 3), 0.4)
-    _carving(pic, _HERMES, 9, 1, OLD_MARBLE)
-    hair = np.zeros(shape, bool)
-    hair[1:6, 9:23] = True
-    beard = polygon(shape, [(10, 14), (22, 14), (19, 21), (14, 21)])
-    pic.color = np.where(((hair | beard) & pic.mask)[..., None],        # a trace of old paint
-                         mix(pic.color, (128, 74, 58), 0.18), pic.color)
+    pic.paint(shaft & (y < shaft_top + 3), tones(0.86 - 0.02 * x, OLD_MARBLE, grain, 0.04))
+    pic.shade(box(shape, 11, shaft_top, 12, 5) & shaft, 0.42)
+    _carving(pic, _HERMES, 8, 0, OLD_MARBLE, PAINTED_HAIR)
     lichen = (fractal(shape, 5, "lichen", *seed) > 0.72) & pic.mask & (y > 22)
     pic.color = np.where(lichen[..., None], mix(pic.color, (170, 164, 104), 0.5), pic.color)
 
@@ -116,18 +122,18 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
     spots = []
     for step in range(30):
         along = step / 29
-        gx = 8 + 15.5 * along
-        gy = 24.5 + 9.5 * np.sin(np.pi * along) + (dice.random() - 0.5) * 2.4
+        gx = 7 + 17.5 * along
+        gy = 26.5 + 9 * np.sin(np.pi * along) + (dice.random() - 0.5) * 2.4
         spots.append((gx + (dice.random() - 0.5) * 2, gy,
                       0.62 - 0.26 * along + 0.16 * (dice.random() - 0.5)))
-    for side in (8, 23.5):                          # loose ends
-        spots += [(side + (dice.random() - 0.5) * 2, 25 + 2.2 * i, 0.5 - 0.04 * i)
+    for side in (7, 24.5):                          # loose ends
+        spots += [(side + (dice.random() - 0.5) * 2, 27 + 2.2 * i, 0.5 - 0.04 * i)
                   for i in range(5)]
     greenery.leaves(pic, spots, (greenery.SMALL_LEAF, greenery.ROUND_LEAF, greenery.TINY_LEAF),
                     greenery.VINE, *seed)
     for along, colors in ((0.12, DAISY), (0.30, POPPY), (0.47, DAISY), (0.62, POPPY),
                           (0.84, DAISY)):
-        gx, gy = 8 + 15.5 * along, 24.5 + 9.5 * np.sin(np.pi * along)
+        gx, gy = 7 + 17.5 * along, 26.5 + 9 * np.sin(np.pi * along)
         greenery.leaves(pic, [(gx, gy, 0.6)], (greenery.ROUND_LEAF,), colors, along, *seed,
                         shade=0.3)
         greenery.dot(pic, round(gx), round(gy),
@@ -193,7 +199,10 @@ def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
                           - 0.18 * ((x % 5) < 1), roofing.TILE_RED, grain, 0.07))
     pic.paint(box(shape, 3, ledge - 19, 26, 2), tones(0.70, OLD_MARBLE, grain, 0.05, shape=shape))
     pic.shade(box(shape, 6, ledge - 17, 20, 2) & cella, 0.4)
-    roofing.antefix(pic, 16, int(ledge - 36), *seed)
+    for dx, high in ((-3, 2), (-2, 4), (-1, 5), (0, 6), (1, 5), (2, 4), (3, 2)):     # a palmette
+        for step in range(high):
+            greenery.dot(pic, 16 + dx, int(ledge - 31 - step),
+                         greenery.ramp_color(pottery.BUFF, 0.75 - 0.08 * dx - 0.3 * (step == 0)))
     # Wool ribbons for a wish, an oil lamp, a bunch of grapes
     for rx, long, colors in ((5, 14, POPPY), (27, 11, WOAD), (28, 16, DAISY)):
         sway = [(rx, ledge - 16), (rx + 1.2, ledge - 16 + long * 0.5),

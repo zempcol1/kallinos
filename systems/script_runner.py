@@ -239,12 +239,6 @@ class ScriptRunner:
     def stop(self) -> None:
         self._at = len(self._steps)
 
-    def break_off(self) -> None:
-        """End early because the player got away: a ``once`` script may then play again."""
-        if self._once:
-            self.session.set_flag(self._once, False)
-        self.stop()
-
     def resume(self, target: Target | None = None) -> None:
         """Whatever the script was waiting for is over: go on (at ``target``)."""
         self._wait = None
@@ -252,6 +246,12 @@ class ScriptRunner:
         self.play()
 
     # ── For the map script ───────────────────────────────────────────────────
+
+    def break_off(self) -> None:
+        """End early; a ``once`` script may then play again."""
+        if self._once:
+            self.session.set_flag(self._once, False)
+        self.stop()
 
     def play(self) -> None:
         """Run commands until one has to wait, or the script is over."""

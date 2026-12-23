@@ -23,6 +23,6 @@
      "script": "boulder", "condition": {"not": {"flag": "frog_beaten"}}}
   ],
   "item_pickups": [
-    {"item_id": "olive_branch", "x": 18.4, "y": 12.4, "color": [140, 110, 60]}
+    {"item_id": "olive_branch", "x": 18.4, "y": 12.4}
   ]
 }

@@ -67,7 +67,7 @@ def test_a_locked_door_says_why_once(play, rooms):
 
 def test_pickups_and_harvests_stay_taken(play, rooms):
     rooms["hall"].update(
-        item_pickups=[{"item_id": "figs", "x": 2, "y": 2, "color": [90, 60, 90]}],
+        item_pickups=[{"item_id": "figs", "x": 2, "y": 2}],
         objects=[{"type": "fig_tree", "x": 4, "y": 2, "w": 3, "h": 3, "harvest": "figs"}])
     enter(play, "hall")
     play.press(pygame.K_e)
@@ -95,6 +95,21 @@ def test_people_answer_by_story_progress(play, rooms):
     del play.scene.push_dialogue
     assert said == [[("Sage", "Who are you?")],
                     [("Sage", "You again."), ("Kallinos", "Me again.")]]
+
+
+def test_only_one_dialogue_opens_in_a_frame(play, rooms):
+    rooms["yard"]["warps"][0].update(condition={"flag": "has_key"}, locked=["It is locked."])
+    rooms["yard"]["npcs"] = [{**NPC, "x": 4, "y": 0, "dialogue": ["Hello."]}]
+    enter(play, "yard", "hall")
+    play.player.y = play.scene.tile_map.warps[0].zone.bottom + 6    # one step from the door
+    play.player.facing = "right"
+    play.held.add(pygame.K_UP)
+    keys = [pygame.event.Event(pygame.KEYDOWN, key=key)
+            for key in (pygame.K_e, pygame.K_RETURN, pygame.K_ESCAPE)]
+    play.game.step(keys, 60)
+    assert [type(state).__name__ for state in play.game.state_machine.stack] == [
+        "Exploration", "Dialogue"]
+    assert play.game.state_machine.current._pages[0].text == "Hello."
 
 
 def test_conditions_decide_who_and_what_is_on_a_map(play, rooms):
@@ -142,6 +157,19 @@ def test_the_intro_toast_shows_on_the_first_visit_only(play, rooms):
     rooms["hall"]["intro_toast"] = "The next morning..."
     enter(play, "hall")
     assert play.scene._toasts.current.text == "The next morning..."
+    enter(play, "hall")
+    assert play.scene._toasts.current is None
+
+
+def test_news_come_along_through_a_door_but_not_into_another_journey(play, rooms):
+    enter(play, "yard", "hall")
+    play.scene.show_toast("Level 2!", heading="You are getting stronger")
+    play.scene.show_toast("New skill: Quick Jabs")
+    play.hold((pygame.K_UP,), 60)
+    play.step(60)
+    assert play.game.session.current_map == "hall"
+    assert [toast.text for toast in play.scene._toasts._waiting] == [
+        "Level 2!", "New skill: Quick Jabs"]
     enter(play, "hall")
     assert play.scene._toasts.current is None
 

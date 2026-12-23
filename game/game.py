@@ -78,9 +78,9 @@ class Game:
             if event.type == pygame.QUIT:
                 self.quit()
                 return
-            if event.type == pygame.KEYDOWN and event.key in controls.MUTE:
+            if controls.pressed(event, controls.MUTE):
                 self.audio.toggle_mute()
-            if event.type == pygame.KEYDOWN and event.key in controls.FULLSCREEN:
+            if controls.pressed(event, controls.FULLSCREEN):
                 toggle_fullscreen()
             if s.DEBUG and controls.pressed(event, controls.DEBUG):
                 self._toggle_debug_menu()

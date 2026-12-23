@@ -20,7 +20,6 @@ class FlatThing:
     PROMPT_LIFT = s.TILE // 2           # prompt bubble height above its middle
 
     def __init__(self, data: dict, rect: pygame.Rect) -> None:
-        self.type: str = data["type"]
         self.rect = rect
         self.examine = Reactions(data["examine"])
 

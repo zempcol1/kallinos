@@ -48,13 +48,12 @@ class Prop:
         if kind.sill is not None:               # people walk up its steps, in front of it
             self.depth = rect.bottom - kind.sill
         self.harvest: str | None = data.get("harvest") if kind.harvestable else None
-        self.harvest_text: str | None = data.get("harvest_text")
+        self.harvest_text: str = data.get("harvest_text", "Picked {name}")
         self.harvested = False
         self.examine = Reactions(data.get("examine"))
         self.world_id = self.id or f"{self.type}@{data['x']},{data['y']}"
         self.faded = False
         self.glow = 0.0
-        self.glow_color: tuple = s.COLOR_TITLE_GOLD
         # Grass and stones in front of the base (set by TileMap): (surface, offset)
         self.foot: tuple[pygame.Surface, tuple[int, int]] | None = None
 
@@ -112,12 +111,9 @@ class Prop:
         if not self.can_harvest:
             self.examine.play(scene)
             return
-        item_id = self.pick()
-        item_data = scene.give_item(item_id)
-        if item_data:
-            scene.mark_taken(self)
-            scene.show_find(item_id, self.prompt_anchor)
-            scene.show_toast(self.harvest_text or f"Picked {item_data['name']}", "harvest")
+        scene.mark_taken(self)
+        scene.give_item(self.pick(), text=self.harvest_text, sound="harvest",
+                        found_at=self.prompt_anchor)
 
     def update_fade(self, sprite_rect: pygame.Rect, feet_y: int) -> None:
         """Fade if the given character stands behind this prop and is hidden by it."""
@@ -156,7 +152,7 @@ class Prop:
             surface.blit(growth, (pos[0] + dx, pos[1] + dy))
         if self.glow > 0:
             # Drawn with the prop, so characters in front of it stay in front
-            light = silhouette(self.sprite, self.glow_color)
+            light = silhouette(self.sprite, s.COLOR_TITLE_GOLD)
             alpha = self.GLOW_ALPHA * self.glow
             light.set_alpha(int(alpha * (self.SEE_THROUGH_ALPHA / 255 if self.faded else 1)))
             surface.blit(light, pos)

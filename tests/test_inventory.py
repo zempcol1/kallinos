@@ -38,23 +38,33 @@ def test_unknown_items_are_rejected():
         Inventory().add_item("excalibur")
 
 
-def test_only_carried_weapons_can_be_equipped():
+def test_only_carried_gear_can_be_equipped():
     inventory = Inventory()
     assert inventory.weapon is None
-    assert not inventory.equip_weapon("olive_branch")      # not carried
+    assert not inventory.equip("olive_branch")             # not carried
 
     inventory.add_item("figs")
-    assert not inventory.equip_weapon("figs")              # not a weapon
+    assert not inventory.equip("figs")                     # nothing to wield or wear
 
     inventory.add_item("olive_branch")
-    assert inventory.equip_weapon("olive_branch")
+    assert inventory.equip("olive_branch")
     assert inventory.weapon["name"] == "Olive-Wood Branch"
+
+
+def test_what_is_collected_goes_into_an_empty_slot(monkeypatch):
+    club = {"id": "club", "name": "Club", "type": "weapon"}
+    monkeypatch.setitem(content.items(), "club", club)
+    inventory = Inventory()
+    for item_id in ("figs", "olive_branch", "club"):
+        inventory.collect(item_id, 2)
+        assert inventory.count(item_id) == 2
+    assert inventory.weapon["id"] == "olive_branch"
 
 
 def test_losing_the_last_copy_unequips_the_weapon():
     inventory = Inventory()
     inventory.add_item("olive_branch", 2)
-    inventory.equip_weapon("olive_branch")
+    inventory.equip("olive_branch")
 
     inventory.remove_item("olive_branch")
     assert inventory.weapon is not None

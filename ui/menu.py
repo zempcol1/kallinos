@@ -28,8 +28,7 @@ class Menu:
     def __init__(self, audio: Audio, options: Sequence[str] = (),
                  horizontal: bool = False) -> None:
         self._audio = audio
-        self._previous = controls.LEFT if horizontal else controls.UP
-        self._next = controls.RIGHT if horizontal else controls.DOWN
+        self._horizontal = horizontal
         self.options = list(options)
         self.selected = 0
         self.rects: dict[int, pygame.Rect] = {}     # where the options were drawn, by index
@@ -76,9 +75,9 @@ class Menu:
 
     def handle_key(self, key: int) -> bool:
         """Move the cursor on its two keys; True when the selection was confirmed."""
-        if key in self._previous:
+        if key in (controls.LEFT if self._horizontal else controls.UP):
             self._move(-1)
-        elif key in self._next:
+        elif key in (controls.RIGHT if self._horizontal else controls.DOWN):
             self._move(1)
         else:
             return key in controls.CONFIRM

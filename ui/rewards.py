@@ -14,8 +14,8 @@ import pygame
 
 import settings as s
 from systems import content
-from systems.battle import Reward
-from systems.progression import LevelUp
+from systems.progression import STAT_NAMES, LevelUp
+from systems.rewards import Reward
 from systems.sprites import coin, item, medallion
 from ui.effects import ease_out
 from ui.widgets import (
@@ -24,8 +24,6 @@ from ui.widgets import (
 
 PADDING = 24                    # text to panel edge, clear of the painted lines
 TALLY_STEPS = 8                 # the sounds ``tally_0`` to ``tally_7``
-STAT_NAMES = {"max_hp": "Max HP", "max_menos": "Max Menos", "attack": "Attack",
-              "defense": "Defense", "speed": "Speed"}
 
 Play = Callable[[str], None]
 Part = Callable[[pygame.Surface, pygame.Rect], None]      # draws itself into the rect
@@ -218,7 +216,7 @@ class LevelCard(Reveal):
         # What comes up line by line: (height, how it is drawn)
         self._rows: list[tuple[int, Part]] = [
             (self.STAT_ROW,
-             partial(_draw_growth, name=STAT_NAMES.get(stat, stat), old=old, new=new))
+             partial(_draw_growth, name=STAT_NAMES[stat], old=old, new=new))
             for stat, (old, new) in level_up.stats.items()]
         if level_up.grown:
             self._rows.append((self.GROWN_ROW, partial(_draw_grown, text=level_up.grown)))

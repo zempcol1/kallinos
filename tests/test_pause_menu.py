@@ -289,13 +289,15 @@ def test_mouse_quits_to_the_title(village):
     assert village.state == "MainMenu"
 
 
-def test_a_saved_spot_that_is_blocked_now_falls_back_to_the_spawn(village):
+def test_a_saved_spot_that_is_gone_now_falls_back_to_the_spawn(village):
     village.game.save_game("slot1")
-    saved = save.read("slot1")
-    saved.session["position"] = [4 * 48.0, 6 * 48.0, "up"]      # inside a house
-    village.game.load_game(saved)
-    feet = village.player.rect
-    assert feet.collidelist(village.scene.tile_map.collisions) == -1
+    saved, tile_map = save.read("slot1"), village.scene.tile_map
+    blocked = next(prop for prop in tile_map.props if prop.type == "well").footprints[0].center
+    for x, y in (blocked, (tile_map.pixel_width + 300, 300)):       # or beyond the map's edge
+        saved.session["position"] = [x, y, "up"]
+        village.game.load_game(saved)
+        assert (village.player.x, village.player.y) == village.player.tile_position(
+            *tile_map.player_start)
 
 
 def test_a_save_on_a_map_that_is_gone_wakes_up_at_home(village):

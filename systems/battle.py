@@ -11,17 +11,16 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from systems import content, progression
+from systems import content, rewards
 from systems.actions import Action
 
 if TYPE_CHECKING:
     from entities.enemy import Enemy
     from entities.player import Player
     from systems.actions import Move
-    from systems.progression import LevelUp, XpBar
 
 PLAYER = "player"
 ENEMY = "enemy"
@@ -56,17 +55,6 @@ class Event:
     status: str | None = None
     action: Action | None = None # act: what is being done
     sound: str | None = None
-
-
-@dataclass(frozen=True)
-class Reward:
-    """What winning brings."""
-
-    xp: int
-    drachma: int = 0
-    items: list[str] = field(default_factory=list)
-    level_ups: list[LevelUp] = field(default_factory=list)
-    xp_bars: list[XpBar] = field(default_factory=list)      # how the XP fills the bar
 
 
 class _Fighter:
@@ -376,14 +364,10 @@ class Battle:
 
     # ── Afterwards ───────────────────────────────────────────────────────────
 
-    def claim_reward(self) -> Reward:
+    def claim_reward(self) -> rewards.Reward:
         """Give the player everything the win brings: XP (and levels), drachma, loot."""
-        drachma = self._rng.randint(*self.enemy.drachma) if any(self.enemy.drachma) else 0
-        items = [drop["item"] for drop in self.enemy.loot
-                 if self._rng.random() < drop.get("chance", 1)]
-        self.player.drachma += drachma
-        for item_id in items:
-            self.player.inventory.add_item(item_id)
-        xp = self.enemy.xp_reward
-        bars = progression.xp_bars(self.player, xp)
-        return Reward(xp, drachma, items, progression.gain_xp(self.player, xp), bars)
+        loot = [drop["item"] for drop in self.enemy.loot
+                if self._rng.random() < drop.get("chance", 1)]
+        return rewards.receive(self.player, {
+            "xp": self.enemy.xp_reward, "drachma": self._rng.randint(*self.enemy.drachma),
+            "items": loot})

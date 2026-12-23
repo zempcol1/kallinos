@@ -70,6 +70,11 @@ class MapScript:
         if runner.on_done:
             runner.on_done()
 
+    def break_off(self) -> None:
+        """The player got away from a fight: the script ends here, and whichever ``run`` it."""
+        for runner in self._runners:
+            runner.break_off()
+
     def _play_first(self, entries: list[dict]) -> None:
         """Play the first entry that applies now, and tick it off if it is a ``once``."""
         session = self.scene.game.session

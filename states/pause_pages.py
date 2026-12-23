@@ -15,8 +15,9 @@ import pygame
 
 import settings as s
 from systems import content, controls, item_effects, save
-from systems.inventory_system import SLOTS
+from systems.inventory_system import GEAR_STATS, SLOTS
 from systems.preferences import TEXT_SPEEDS, VOLUME_STEPS
+from systems.progression import STAT_NAMES
 from systems.quests import QuestLog
 from systems.sprites import PORTRAIT_SIZE, laurel
 from systems.sprites import item as item_sprite
@@ -32,7 +33,6 @@ if TYPE_CHECKING:
     from states.pause_menu import PauseMenu
 
 GOOD, BAD = (130, 220, 120), (236, 120, 100)
-STATS = (("attack", "Attack"), ("defense", "Defense"))      # stats equipment can change
 
 
 def format_time(ms: float) -> str:
@@ -126,10 +126,11 @@ def draw_stat_change(surface: pygame.Surface, player: Player, slot: str, item: d
     """What the player's stats would become with ``item`` in ``slot`` (None: empty)."""
     x, y = pos
     worn = player.inventory.equipped(slot) or {}
-    for stat, label in STATS:
+    for stat in GEAR_STATS:
         now = getattr(player, stat) + player.inventory.bonus(stat)
         change = (item or {}).get(f"{stat}_bonus", 0) - worn.get(f"{stat}_bonus", 0)
-        rect = draw_shadowed_text(surface, f"{label} {now}", font(24), (x, y), s.COLOR_SAND)
+        rect = draw_shadowed_text(surface, f"{STAT_NAMES[stat]} {now}", font(24), (x, y),
+                                  s.COLOR_SAND)
         if change:
             draw_shadowed_text(surface, f"> {now + change}", font(24), (rect.right + 10, y),
                                GOOD if change > 0 else BAD)
@@ -363,7 +364,7 @@ class StatusPage(Page):
                                s.COLOR_TEXT_LIGHT, anchor="topright")
 
         y = frame.bottom + 28
-        rows = [(label, self._stat(stat)) for stat, label in STATS]
+        rows = [(STAT_NAMES[stat], self._stat(stat)) for stat in GEAR_STATS]
         rows += [("Drachma", str(player.drachma)),
                  ("Play time", format_time(self.game.session.play_time))]
         for label, value in rows:
@@ -608,7 +609,8 @@ class SettingsPage(Page):
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, active: bool) -> None:
         prefs = self.game.preferences
-        rows = pygame.Rect(area.x, area.y + 14, area.w, 3 * self.ROW_HEIGHT)
+        rows = pygame.Rect(area.x, area.y + 14, area.w,
+                           len(self._rows.options) * self.ROW_HEIGHT)
         draw_list(surface, self._rows, rows, self.ROW_HEIGHT, self.shell.time, active)
         bar = pygame.Rect((rows.right - self.BAR[0] - 44, rows.y + 7), self.BAR)
         for name, volume in self.VOLUMES.items():

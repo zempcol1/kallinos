@@ -94,6 +94,6 @@ class TitleCard(State):
 
         if self._timer >= self.HINT_DELAY_MS:
             pulse = 0.55 + 0.45 * math.sin((self._timer - self.HINT_DELAY_MS) / 400)
-            hint = font(24).render("Press Enter to continue", True, s.COLOR_TEXT_DIM)
+            hint = font(24).render("Press Enter to continue", s.COLOR_TEXT_DIM)
             hint.set_alpha(int(255 * pulse))
             surface.blit(hint, hint.get_rect(center=(cx, cy + self.HINT_Y)))

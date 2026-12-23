@@ -16,6 +16,10 @@ from systems import content
 if TYPE_CHECKING:
     from entities.player import Player
 
+# The stats that can grow, as they are called on the screen
+STAT_NAMES = {"max_hp": "Max HP", "max_menos": "Max Menos", "attack": "Attack",
+              "defense": "Defense", "speed": "Speed"}
+
 
 @dataclass(frozen=True)
 class LevelUp:
@@ -93,7 +97,6 @@ def _growth(per_level: float, level: int) -> int:
 
 def _level_up(player: Player) -> LevelUp:
     player.level += 1
-    player.xp_to_next = xp_to_next(player.level)
     changes = {}
     for stat, per_level in content.combat_rules()["levels"]["stats"].items():
         gain = _growth(per_level, player.level) - _growth(per_level, player.level - 1)

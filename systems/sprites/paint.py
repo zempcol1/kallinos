@@ -16,6 +16,7 @@ Arrays are indexed ``[y, x]``; ``shape`` is always ``(height, width)``.
 
 from __future__ import annotations
 
+import functools
 import zlib
 from collections.abc import Sequence
 
@@ -31,6 +32,7 @@ SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little
 AMBIENT = 0.34                  # brightness of a face turned away from the sun
 SHADOW_TINT = (0.56, 0.57, 0.68) # what is left of the light in a cast shadow (r, g, b)
 TONE_STEPS = 9                  # brightness levels a ramp is painted in
+SMALL = 40_000                  # px: pictures up to this size share their coordinates
 
 
 def rng(*parts: object) -> np.random.Generator:
@@ -41,9 +43,17 @@ def rng(*parts: object) -> np.random.Generator:
 # ── Fields ───────────────────────────────────────────────────────────────────
 
 def grid(shape: Shape) -> tuple[Array, Array]:
-    """The (y, x) coordinates of every pixel's center."""
-    y, x = np.mgrid[0:shape[0], 0:shape[1]]
-    return y + 0.5, x + 0.5
+    """The (y, x) coordinates of every pixel's center. Shared, so read-only."""
+    return _small_grid(tuple(shape)) if shape[0] * shape[1] <= SMALL else _grid(shape)
+
+
+def _grid(shape: Shape) -> tuple[Array, Array]:
+    y, x = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    y.flags.writeable = x.flags.writeable = False
+    return y, x
+
+
+_small_grid = functools.lru_cache(maxsize=256)(_grid)       # sprites ask for the same few sizes
 
 
 def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Array:

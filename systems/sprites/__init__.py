@@ -13,7 +13,7 @@ from systems.sprites.items import item
 from systems.sprites.looks import PLAYER_LOOK, Look
 from systems.sprites.objects import GROUND, OBJECT_TYPES, SORTED, ObjectType
 from systems.sprites.ornaments import fret_corner, laurel, meander, medallion, wreath
-from systems.sprites.pixel_art import clear_cache, light_pool, silhouette
+from systems.sprites.pixel_art import light_pool, silhouette
 from systems.sprites.portrait_profiles import MOODS
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
 from systems.sprites.tiles import GROUND_TYPES, GroundType
@@ -22,7 +22,7 @@ __all__ = [
     "DIRECTIONS", "ENEMY_IDLE_FRAMES", "GROUND", "GROUND_TYPES", "MOODS", "OBJECT_TYPES",
     "PLAYER_LOOK", "PORTRAIT_SIZE", "READY", "SHADOW_BELOW", "SORTED", "STRIKE",
     "STRUCK", "WALK_FRAMES", "GroundType", "Look", "ObjectType", "app_icon", "battle_pose",
-    "cast_shadow", "character", "character_shadow", "clear_cache", "combat_backdrop",
+    "cast_shadow", "character", "character_shadow", "combat_backdrop",
     "continue_arrow", "enemy", "fret_corner", "interact_bubble", "item", "laurel", "light_pool",
     "meander", "medallion", "portrait", "silhouette", "wreath",
 ]

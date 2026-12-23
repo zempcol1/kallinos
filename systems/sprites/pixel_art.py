@@ -18,20 +18,10 @@ Palette = dict[str, Color]
 
 TRANSPARENT = "."
 
-_cached_functions: list[functools._lru_cache_wrapper] = []
-
 
 def cached(func: Callable) -> Callable:
     """Memoize a sprite generator so each sprite is only drawn once."""
-    wrapper = functools.cache(func)
-    _cached_functions.append(wrapper)
-    return wrapper
-
-
-def clear_cache() -> None:
-    """Drop every cached sprite."""
-    for func in _cached_functions:
-        func.cache_clear()
+    return functools.cache(func)
 
 
 def from_grid(rows: Sequence[str], palette: Palette) -> pygame.Surface:
@@ -47,49 +37,15 @@ def from_grid(rows: Sequence[str], palette: Palette) -> pygame.Surface:
     return surf
 
 
-def mirrored(half_rows: Sequence[str]) -> list[str]:
-    """Complete a left-right symmetric grid from its left half."""
-    return [row + row[::-1] for row in half_rows]
-
-
-
-def shade(color: Color, amount: float) -> tuple[int, int, int]:
-    """Lighten (amount > 0) or darken (amount < 0) a color by a 0–1 fraction."""
-    target = 255 if amount > 0 else 0
-    t = abs(amount)
-    return tuple(int(c + (target - c) * t) for c in color[:3])
-
-
 def lerp(a: Color, b: Color, t: float) -> tuple[int, int, int]:
     """Blend two colors; ``t`` = 0 gives ``a``, 1 gives ``b``."""
     return tuple(int(x + (y - x) * t) for x, y in zip(a[:3], b[:3]))
-
-
-def stamp(surf: pygame.Surface, rows: Sequence[str], palette: Palette,
-          pos: tuple[int, int]) -> None:
-    """Draw a small text grid (a leaf, a flower...) onto a surface at ``pos``."""
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != TRANSPARENT:
-                px, py = pos[0] + x, pos[1] + y
-                if 0 <= px < surf.get_width() and 0 <= py < surf.get_height():
-                    surf.set_at((px, py), palette[ch])
 
 
 def silhouette(surf: pygame.Surface, color: Color) -> pygame.Surface:
     """A same-size surface with every opaque pixel filled with one color."""
     mask = pygame.mask.from_surface(surf)
     return mask.to_surface(setcolor=color, unsetcolor=(0, 0, 0, 0))
-
-
-def outline(surf: pygame.Surface, color: Color) -> pygame.Surface:
-    """Draw a 1px outline around opaque pixels, inside the surface bounds."""
-    sil = silhouette(surf, color)
-    result = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        result.blit(sil, (dx, dy))
-    result.blit(surf, (0, 0))
-    return result
 
 
 @cached

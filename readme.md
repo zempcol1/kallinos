@@ -1,4 +1,4 @@
-# Kallinos — Rise of a Mortal
+# Kallinos: Rise of a Mortal
 
 A 2D turn-based RPG set in Ancient Greece. Start as a nobody from the village
 of Kyrillos, armed with a stick, and rise to legend and beyond.

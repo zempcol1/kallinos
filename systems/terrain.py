@@ -188,14 +188,19 @@ class Terrain:
         """Around a trunk leaves lie, and little sky gets through the crown."""
         center = pygame.Vector2(thing.footprints[0].center if thing.footprints
                                 else thing.rect.midbottom)
-        y, x = np.ogrid[:self.shape[0], :self.shape[1]]
-        away = np.hypot((x - center.x) / 1.25, y - center.y)
-        self._litter[away < LITTER_REACH * s.TILE] = 1 + list(LITTER).index(thing.foot)
         reach = thing.rect.w * 0.5
+        far = int(max(1.4 * reach, 1.25 * LITTER_REACH * s.TILE)) + 1
+        around = pygame.Rect(0, 0, 2 * far, 2 * far)
+        around.center = center
+        around = around.clip(pygame.Rect((0, 0), self.shape[::-1]))
+        area = np.s_[around.top:around.bottom, around.left:around.right]
+        y, x = np.ogrid[area]
+        away = np.hypot((x - center.x) / 1.25, y - center.y)
+        self._litter[area][away < LITTER_REACH * s.TILE] = 1 + list(LITTER).index(thing.foot)
         pool = np.clip(1.4 - np.hypot(x - center.x, (y - center.y - 10) * 1.9) / reach, 0, 1)
-        pool = UNDER_CROWN * np.minimum(pool, 1) * self._leaves_let_through
-        self._shade = np.maximum(self._shade, pool)
-        self._crowns = np.maximum(self._crowns, pool)
+        pool = UNDER_CROWN * np.minimum(pool, 1) * self._leaves_let_through[area]
+        self._shade[area] = np.maximum(self._shade[area], pool)
+        self._crowns[area] = np.maximum(self._crowns[area], pool)
 
     @functools.cached_property
     def _leaves_let_through(self) -> Array:

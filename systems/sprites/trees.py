@@ -9,7 +9,9 @@ the limbs in between, so the wood shows through the gaps.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
+from typing import NamedTuple
 
 import numpy as np
 import pygame
@@ -17,21 +19,95 @@ import pygame
 import settings as s
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, Shape, fractal, light, limb, noise, rng, speckle, tones,
+    Array, Picture, Shape, fractal, grid, light, limb, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
 
 T = s.TILE
 Rect = tuple[int, int, int, int]
+Tier = tuple[float, float, float, float]        # (x, y, rx, ry) of a pad of leaves
 Path = Sequence[tuple[float, float, float]]     # (x, y, radius) along a limb
 
 # ── Palette ──────────────────────────────────────────────────────────────────
-PLANE_LEAF = Ramp((30, 40, 44), (52, 72, 48), (88, 112, 54), (136, 152, 72), (190, 194, 104))
-PLANE_SUN = Ramp((38, 40, 40), (70, 74, 42), (120, 122, 52), (176, 164, 74), (222, 208, 122))
+PLANE_LEAF = Ramp((32, 38, 46), (52, 68, 50), (84, 104, 58), (126, 140, 76), (176, 180, 108))
+PLANE_SUN = Ramp((38, 40, 42), (68, 72, 46), (110, 114, 58), (158, 152, 80), (204, 192, 122))
+CYPRESS_LEAF = Ramp((26, 34, 42), (40, 54, 48), (60, 76, 54), (92, 104, 66), (134, 138, 88))
+CYPRESS_SUN = Ramp((32, 36, 42), (52, 58, 48), (78, 84, 56), (114, 116, 70), (156, 150, 96))
+CYPRESS_BARK = Ramp((48, 36, 42), (80, 62, 58), (116, 94, 80), (152, 130, 106), (186, 166, 136))
+OLIVE_LEAF = Ramp((38, 42, 46), (62, 70, 56), (94, 104, 70), (132, 138, 94), (176, 178, 130))
+OLIVE_SILVER = Ramp((50, 54, 58), (86, 94, 78), (124, 132, 104), (162, 168, 134), (200, 202, 168))
+OLIVE_BARK = Ramp((46, 36, 44), (80, 66, 62), (122, 104, 88), (164, 144, 118), (204, 186, 154))
 PLANE_BARK = Ramp((48, 40, 48), (80, 68, 64), (122, 106, 88), (160, 144, 114), (196, 182, 146))
 PLANE_CREAM = Ramp((78, 66, 68), (122, 108, 94), (170, 156, 126), (206, 194, 158), (234, 224, 190))
 PLANE_OLIVE = Ramp((48, 46, 48), (78, 76, 60), (114, 112, 78), (150, 148, 104), (186, 182, 136))
+
+
+class Design(NamedTuple):
+    """Stretches a tree drawn for one size to another, mirrored if wished (never its light)."""
+
+    shape: Shape
+    size: tuple[int, int]
+    mirrored: bool = False
+
+    def x(self, x: float) -> float:
+        return (self.size[0] - x if self.mirrored else x) * self.shape[1] / self.size[0]
+
+    def y(self, y: float) -> float:
+        return y * self.shape[0] / self.size[1]
+
+    @property
+    def scale(self) -> float:
+        """How much thicker or thinner the wood gets."""
+        return min(self.shape[1] / self.size[0], self.shape[0] / self.size[1])
+
+    def paths(self, paths: Sequence[Path]) -> list[Path]:
+        return [[(self.x(x), self.y(y), r * self.scale) for x, y, r in path] for path in paths]
+
+    def tiers(self, tiers: Sequence[Tier]) -> list[Tier]:
+        return [(self.x(x), self.y(y), rx * self.shape[1] / self.size[0],
+                 ry * self.shape[0] / self.size[1]) for x, y, rx, ry in tiers]
+
+
+class Habit(NamedTuple):
+    """How a kind of tree carries its leaves."""
+
+    leaf: str                               # shape, see foliage.LEAF_SHAPES
+    length: float
+    spray: tuple[float, float]              # half width and height of one spray
+    density: float = 1.0
+    fill: float = 0.72                      # how closed a spray is; the rest is sky
+    droop: float = 0.55
+    hue: tuple[float, float] = (-0.35, 0.9)  # second ramp: in the shade, and more of it in the sun
+    crown: float = 0.77                     # share of the height where the crown ends
+
+
+def _tier(layer: Leaves, habit: Habit, tier: Tier, low: float, high: float) -> None:
+    """A pad of foliage carried by one bough: sprays from its back row to its front row."""
+    x, y, rx, ry = tier
+    random = layer.rng
+    height, width = layer.shape
+    across, tall = habit.spray
+    layer.shadow(x + rx * 0.1, y + ry * 0.7, rx * 1.1, ry * 1.3, 0.62 * habit.fill)
+    rows = max(2, round(1.5 * ry / tall) + 1)
+    for row in range(rows):
+        down = -1 + 2 * row / (rows - 1)                    # -1 the far edge, 1 the near one
+        reach = math.sqrt(1 - (0.72 * down) ** 2)
+        count = max(1, round(reach * rx / across * 1.35))
+        for i in range(count):
+            aside = ((i + 0.5) / count * 2 - 1) * reach + random.normal(0, 0.14)
+            grow = random.uniform(0.7, 1.2) * (1 - 0.18 * abs(aside))
+            sx = x + aside * max(2, rx - across * 0.7)
+            sy = y + down * max(1, ry - tall * 0.55) + random.normal(0, 0.22 * tall)
+            sx = min(max(sx, across * grow), width - across * grow)
+            sy = max(sy, tall * grow)
+            bright = (0.6 - 0.1 * aside - 0.14 * down - 0.24 * (2 * sx / width - 1)
+                      - 0.24 * (2 * sy / (habit.crown * height) - 1) + random.normal(0, 0.06))
+            bright = low + (high - low) * min(max(bright, 0), 1)
+            layer.spray(habit.leaf, sx, sy, across * grow, tall * grow, habit.length,
+                        low=0.35 * bright, high=bright + 0.12, density=habit.density,
+                        fill=habit.fill, hue=habit.hue[0] + habit.hue[1] * bright,
+                        droop=habit.droop, tilt=0.3 * aside * abs(aside), shade=0.45 * habit.fill)
 
 
 def _limbs(shape: Shape, paths: Sequence[Path]) -> Array:
@@ -53,18 +129,26 @@ def _limbs(shape: Shape, paths: Sequence[Path]) -> Array:
     return field
 
 
+def _root(x0: float, y0: float, r0: float, x1: float, y1: float) -> Path:
+    """A root from high on the trunk (radius ``r0``) that dives, then creeps along the ground."""
+    steps = np.linspace(0, 1, 7)
+    way = steps ** 1.25
+    sway = np.sin(steps * 6.5 + x1) * steps * (1 - steps)
+    return tuple((float(x0 + (x1 - x0) * a), float(y0 + (y1 - y0) * (1 - (1 - t) ** 2.4) + 4 * b),
+                  float(max(1.4, r0 * (1 - t) ** 0.8)))
+                 for t, a, b in zip(steps, way, sway))
+
+
 # ── Oriental plane (platanos) ────────────────────────────────────────────────
 
 # Drawn for 224 x 256 px. Limbs: (x, y, radius) from the trunk outwards
 _PLANE_SIZE = (224, 256)
 _PLANE_TRUNK: tuple[Path, ...] = (
-    ((106, 246, 16), (103, 226, 13), (99, 206, 12), (92, 184, 12)),      # a bundle of old stems
-    ((122, 249, 18), (118, 230, 16), (110, 206, 15), (107, 180, 14)),
-    ((136, 246, 13), (131, 226, 11), (124, 204, 11), (122, 182, 12)),
-    ((104, 240, 12), (86, 249, 8), (66, 254, 4), (54, 257, 2)),          # roots
-    ((112, 244, 10), (101, 253, 8), (94, 259, 5)),
-    ((138, 240, 11), (156, 250, 7), (174, 253, 4), (186, 257, 2)),
-    ((128, 246, 11), (134, 255, 8), (140, 261, 5)),
+    ((106, 238, 15), (103, 226, 13), (99, 206, 12), (92, 184, 12)),      # a bundle of old stems
+    ((121, 238, 17), (118, 230, 16), (110, 206, 15), (107, 180, 14)),
+    ((135, 238, 12), (131, 226, 11), (124, 204, 11), (122, 182, 12)),
+    _root(103, 218, 10, 56, 247), _root(104, 230, 11, 76, 252), _root(114, 232, 11, 103, 254),
+    _root(124, 234, 10, 127, 254), _root(130, 216, 10, 182, 245), _root(132, 232, 10, 160, 252),
 )
 _PLANE_LIMBS: tuple[Path, ...] = (
     ((97, 194, 13), (80, 168, 10), (56, 152, 7), (32, 146, 4), (16, 144, 2)),
@@ -74,53 +158,39 @@ _PLANE_LIMBS: tuple[Path, ...] = (
     ((118, 194, 13), (138, 168, 10), (164, 152, 7), (190, 148, 4), (208, 146, 2)),
     ((148, 160, 6), (162, 130, 5), (176, 98, 3)),
 )
-# Sprays: (x, y, rx, ry, how far in front)
-_PLANE_BACK = (
-    (44, 100, 40, 30, 0), (180, 106, 42, 30, 0), (112, 92, 60, 40, 0), (82, 132, 38, 22, 0),
-    (142, 132, 38, 22, 0), (112, 50, 56, 32, 0), (26, 134, 22, 16, 0), (200, 138, 22, 16, 0),
+# Tiers of the crown, back to front: (x, y, rx, ry). Each is a pad of several sprays
+_PLANE_BACK: tuple[Tier, ...] = (
+    (110, 58, 58, 26), (54, 92, 38, 16), (172, 94, 40, 18), (108, 104, 60, 20),
 )
-_PLANE_FRONT = (
-    (128, 20, 30, 15, 0.0), (92, 22, 29, 16, 0.1), (160, 34, 27, 17, 0.0), (62, 40, 28, 18, 0.1),
-    (112, 42, 35, 20, 0.2), (188, 60, 24, 17, 0.0), (36, 64, 27, 18, 0.1), (150, 62, 33, 19, 0.2),
-    (78, 66, 32, 19, 0.25), (206, 88, 19, 15, 0.0), (18, 92, 19, 15, 0.05), (176, 90, 30, 19, 0.15),
-    (48, 94, 32, 19, 0.2), (118, 82, 35, 20, 0.3), (208, 116, 17, 13, 0.0), (148, 104, 27, 15, 0.15),
-    (84, 106, 28, 15, 0.2), (18, 122, 19, 14, 0.05), (182, 122, 27, 16, 0.1), (46, 126, 27, 16, 0.15),
-    (112, 118, 21, 11, 0.1), (24, 148, 21, 13, 0.0), (200, 148, 23, 14, 0.0), (66, 142, 19, 11, 0.1),
-    (164, 142, 19, 11, 0.05), (46, 160, 15, 9, 0.0), (178, 163, 14, 9, 0.0),
+_PLANE_FRONT: tuple[Tier, ...] = (
+    (100, 24, 44, 14), (150, 36, 42, 14), (58, 44, 36, 14), (112, 50, 50, 15),
+    (188, 62, 33, 13), (30, 74, 28, 12), (82, 76, 46, 15), (150, 80, 44, 14),
+    (200, 96, 23, 11), (52, 102, 40, 13), (112, 104, 44, 13), (172, 114, 38, 12),
+    (24, 126, 22, 10), (76, 124, 24, 9), (138, 126, 20, 8), (206, 138, 17, 8),
+    (44, 148, 20, 9), (172, 144, 18, 8),
 )
+
+
+_PLANE_HABIT = Habit("plane", 7.5, (18, 11))
 
 
 @cached
 def plane_tree(w: int = 7, h: int = 8, variant: int = 0) -> pygame.Surface:
     """The oriental plane of a village square: a mighty flaking trunk, a vast layered crown."""
     pic = Picture(w * T, h * T)
-    random = rng("plane", w, h, variant)
-    kx, ky = pic.shape[1] / _PLANE_SIZE[0], pic.shape[0] / _PLANE_SIZE[1]
+    design = Design(pic.shape, _PLANE_SIZE, variant % 2 == 1)
 
-    def place(x: float, y: float) -> tuple[float, float]:
-        return ((_PLANE_SIZE[0] - x if variant % 2 else x) * kx, y * ky)
-
-    def grown(paths: Sequence[Path]) -> list[Path]:
-        return [[(*place(x, y), r * min(kx, ky)) for x, y, r in path] for path in paths]
-
-    def sprays(layer: Leaves, spots: Sequence[tuple[float, ...]], low: float, reach: float) -> None:
-        for x, y, rx, ry, front in spots:
-            px, py = place(112 + 0.94 * (x - 112) + random.normal(0, 3), y + random.normal(0, 2))
-            aside, down = 2 * px / pic.shape[1] - 1, 2 * py / (0.66 * pic.shape[0]) - 1
-            bright = np.clip(0.55 - 0.3 * aside - 0.3 * down + front + random.normal(0, 0.05), 0, 1)
-            layer.spray("plane", px, py, rx * kx, ry * ky, 8.0, low=low + 0.14 * bright,
-                        high=low + reach * bright + 0.16, hue=0.7 * bright - 0.25,
-                        tilt=0.3 * aside * abs(aside), shade=0.5)
-
-    back = Leaves(pic.shape, "plane back", variant)
-    sprays(back, _PLANE_BACK, 0.03, 0.4)
+    back = Leaves(pic.shape, "plane back", w, h, variant)
+    for tier in design.tiers(_PLANE_BACK):
+        _tier(back, _PLANE_HABIT._replace(spray=(22, 14)), tier, 0.0, 0.45)
     back.onto(pic, PLANE_LEAF)
 
-    wood = _limbs(pic.shape, grown((*_PLANE_TRUNK, *_PLANE_LIMBS)))
+    wood = _limbs(pic.shape, design.paths((*_PLANE_TRUNK, *_PLANE_LIMBS)))
     _plane_bark(pic, wood, variant)
 
-    front = Leaves(pic.shape, "plane front", variant)
-    sprays(front, _PLANE_FRONT, 0.07, 0.8)
+    front = Leaves(pic.shape, "plane front", w, h, variant)
+    for tier in design.tiers(_PLANE_FRONT):
+        _tier(front, _PLANE_HABIT, tier, 0.12, 0.88)
     front.onto(pic, PLANE_LEAF, PLANE_SUN, shade=0.5)
     return pic.surface()
 
@@ -130,20 +200,20 @@ def _plane_bark(pic: Picture, wood: Array, variant: int) -> None:
     shape = pic.shape
     where = wood > 0.6
     height = np.linspace(1, 0, shape[0])[:, None]                       # 1 at the top
-    plates = fractal(shape, (15, 8), "plates", variant)
+    plates = fractal(shape, (18, 7), "plates", variant)
     deeper = fractal(shape, (12, 7), "deeper", variant)
     ridges = fractal(shape, (26, 5), "ridges", variant)
-    cream, olive = plates > 0.68 - 0.24 * height, deeper > 0.56         # the old foot stays rough
-    bright = light(wood + 2.4 * ridges, 0.9)
-    bright = 0.5 + (bright - 0.6) * 1.15 - 0.22 * np.clip((height - 0.2) * 3.4, 0, 1)
+    fresh = plates - 0.66 + 0.24 * height                               # the old foot stays rough
+    bright = light(wood + 2.6 * ridges, 0.9)
+    bright = 0.47 + (bright - 0.6) * 1.3 - 0.26 * np.clip((height - 0.2) * 3.4, 0, 1)
     grain = speckle(shape, "plane bark", variant, stretch=(4, 1))
-    pic.paint(where, tones(bright, PLANE_BARK, grain, 0.11))
-    pic.paint(where & olive, tones(bright, PLANE_OLIVE, grain, 0.09))
-    pic.paint(where & cream, tones(bright, PLANE_CREAM, grain, 0.06))
+    pic.paint(where, tones(bright, PLANE_BARK, grain, 0.12))
+    pic.paint(where & ((deeper > 0.56) | (fresh > -0.045)), tones(bright, PLANE_OLIVE, grain, 0.1))
+    pic.paint(where & (fresh > 0), tones(bright, PLANE_CREAM, grain, 0.08))
     lip = np.zeros(shape, bool)                                         # plates have an edge
-    lip[1:, 1:] = cream[:-1, :-1] & ~cream[1:, 1:]
-    pic.shade(where & lip, 0.35)
-    pic.shade(where & (wood < 3.2), 0.2)
+    lip[1:, 1:] = (fresh[:-1, :-1] > 0) & (fresh[1:, 1:] <= 0)
+    pic.shade(where & lip, 0.2)
+    pic.shade(where & (wood < 3.2), 0.24)
 
 
 def plane_tree_footprint(w: int, h: int) -> list[Rect]:
@@ -151,3 +221,192 @@ def plane_tree_footprint(w: int, h: int) -> list[Rect]:
     pw, ph = w * T, h * T
     half = round(pw * 0.15)
     return [(round(pw * 0.53) - half, ph - 20, 2 * half, 16)]
+
+
+# ── Olive ────────────────────────────────────────────────────────────────────
+
+_OLIVE_SIZE = (128, 128)
+_OLIVE_HABIT = Habit("lance", 5.4, (13, 8), density=0.95, fill=0.5, droop=0.4, hue=(0.0, 0.6),
+                     crown=0.62)
+
+
+class OliveForm(NamedTuple):
+    """One old olive, drawn for 128 x 128 px."""
+
+    stems: tuple[Path, ...]                 # twisted out of strands
+    limbs: tuple[Path, ...]                 # limbs and roots
+    hollow: tuple[float, float, float, float]
+    back: tuple[Tier, ...]
+    front: tuple[Tier, ...]
+
+
+_OLIVES = (
+    OliveForm(                              # hollow and broad
+        stems=(((66, 114, 15), (62, 104, 14), (64, 92, 12), (68, 82, 11)),),
+        limbs=(((62, 90, 8), (46, 76, 6), (28, 66, 4), (13, 62, 2)),
+               ((68, 86, 8), (72, 64, 5), (64, 42, 3), (62, 26, 2)),
+               ((70, 88, 8), (88, 74, 6), (104, 66, 4), (117, 63, 2)),
+               _root(60, 96, 10, 26, 121), _root(72, 98, 10, 104, 120), _root(60, 110, 9, 46, 126),
+               _root(70, 110, 9, 78, 126)),
+        hollow=(63, 103, 4.5, 9),
+        back=((62, 34, 40, 15), (30, 52, 20, 9), (98, 50, 22, 10)),
+        front=((62, 16, 24, 9), (94, 24, 20, 9), (32, 28, 20, 9), (60, 34, 24, 9), (108, 42, 16, 8),
+               (17, 46, 14, 8), (84, 48, 19, 8), (44, 52, 17, 7), (112, 60, 13, 6), (22, 64, 14, 6),
+               (66, 58, 11, 5)),
+    ),
+    OliveForm(                              # split in two by its age
+        stems=(((52, 115, 10), (46, 102, 9), (39, 86, 8), (30, 68, 5)),
+               ((78, 115, 11), (81, 102, 10), (86, 86, 8), (98, 68, 5))),
+        limbs=(((32, 72, 5), (22, 54, 4), (20, 36, 2)), ((40, 86, 6), (48, 66, 4), (52, 40, 2)),
+               ((98, 70, 5), (106, 52, 4), (104, 32, 2)), ((86, 86, 6), (78, 66, 4), (76, 42, 2)),
+               _root(48, 102, 9, 22, 122), _root(84, 102, 9, 110, 121), _root(52, 110, 9, 66, 124),
+               _root(78, 110, 9, 62, 122), _root(78, 112, 8, 88, 126), _root(50, 112, 8, 42, 126)),
+        hollow=(80, 101, 3, 7),
+        back=((36, 40, 28, 14), (92, 38, 28, 14)),
+        front=((44, 18, 20, 9), (84, 16, 20, 9), (22, 32, 17, 9), (106, 30, 17, 9), (46, 36, 16, 8),
+               (82, 36, 16, 8), (17, 52, 14, 7), (36, 56, 15, 7), (110, 52, 14, 7), (90, 56, 15, 7),
+               (62, 26, 12, 7)),
+    ),
+    OliveForm(                              # bent by the wind
+        stems=(((46, 113, 16), (50, 104, 15), (60, 92, 12), (74, 80, 9)),),
+        limbs=(((70, 84, 8), (90, 70, 6), (106, 64, 4), (118, 63, 2)),
+               ((56, 96, 9), (52, 74, 6), (44, 52, 4), (46, 32, 2)),
+               ((76, 80, 6), (80, 58, 4), (78, 38, 2)),
+               ((44, 100, 7), (32, 92, 5), (28, 88, 4)),
+               _root(40, 100, 10, 8, 121), _root(58, 102, 10, 92, 121), _root(42, 110, 10, 30, 126),
+               _root(52, 110, 10, 62, 126)),
+        hollow=(49, 105, 4, 9),
+        back=((52, 38, 30, 14), (88, 48, 28, 12)),
+        front=((44, 20, 23, 9), (74, 24, 22, 9), (28, 38, 17, 8), (56, 40, 21, 8), (96, 36, 20, 9),
+               (78, 50, 18, 8), (112, 52, 14, 8), (40, 56, 15, 7), (100, 62, 17, 7), (24, 54, 10, 6)),
+    ),
+)
+
+
+@cached
+def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
+    """An olive some centuries old: hollow twisted wood under an airy silver crown."""
+    pic = Picture(w * T, h * T)
+    form = _OLIVES[variant % len(_OLIVES)]
+    design = Design(pic.shape, _OLIVE_SIZE, variant // len(_OLIVES) % 2 == 1)
+    grow = 0.5 + 0.5 * design.scale
+    habit = _OLIVE_HABIT._replace(length=5.4 * grow, spray=(13 * grow, 8 * grow))
+
+    back = Leaves(pic.shape, "olive back", w, h, variant)
+    for tier in design.tiers(form.back):
+        _tier(back, habit, tier, 0.05, 0.4)
+    back.onto(pic, OLIVE_LEAF)
+
+    wood = _limbs(pic.shape, design.paths(form.limbs))
+    for i, stem in enumerate(design.paths(form.stems)):
+        wood = np.maximum(wood, _twisted(pic.shape, stem, ("olive", variant, i)))
+    x, y, rx, ry = form.hollow
+    _old_bark(pic, wood, (design.x(x), design.y(y), rx * design.scale, ry * design.scale), variant)
+
+    front = Leaves(pic.shape, "olive front", w, h, variant)
+    for tier in design.tiers(form.front):
+        _tier(front, habit, tier, 0.14, 0.9)
+    front.onto(pic, OLIVE_LEAF, OLIVE_SILVER, shade=0.4)
+    return pic.surface()
+
+
+def _twisted(shape: Shape, path: Path, seed: object, strands: int = 5) -> Array:
+    """A stem wrung out of strands that wind around each other, as a height field."""
+    random = rng("twist", seed)
+    start, turn = random.uniform(0, math.tau), random.choice((-1, 1)) * random.uniform(1.6, 2.4)
+    steps = np.linspace(0, 1, 14)
+    knots = np.linspace(0, 1, len(path))
+    x, y, r = (np.interp(steps, knots, [point[i] for point in path]) for i in range(3))
+    field = np.zeros(shape)
+    for i in range(strands):
+        phase = start + math.tau * i / strands + turn * steps + 0.3 * np.sin(5 * steps + i)
+        thick = r * random.uniform(0.42, 0.6)
+        strand = _limbs(shape, [list(zip(x + (r - 0.8 * thick) * np.sin(phase), y, thick))])
+        front = np.interp(np.arange(shape[0]), np.sort(y), (r * np.cos(phase))[np.argsort(y)])
+        field = np.maximum(field, np.where(strand > 0, strand + 0.8 * front[:, None], 0))
+    return np.maximum(field, 0.7 * _limbs(shape, [path]))
+
+
+def _old_bark(pic: Picture, wood: Array, hollow: tuple[float, float, float, float],
+              variant: int) -> None:
+    """Grey, deeply furrowed olive bark, and the dark hollow in its middle."""
+    shape = pic.shape
+    where = wood > 0.6
+    y, x = grid(shape)
+    x0, y0, rx, ry = hollow
+    wobble = noise(shape, (7, 3), "hollow", variant)
+    away = np.hypot((x - x0 - 0.12 * (y - y0)) / rx, (y - y0) / ry) + wobble - 0.5
+    lip = np.exp(-((away - 1.3) / 0.35) ** 2)                           # swollen around the hollow
+    furrows = fractal(shape, (17, 4), "furrows", variant)
+    bright = light(wood + 3.0 * furrows + 2.0 * lip, 0.95)
+    bright = 0.46 + (bright - 0.6) * 1.35
+    grain = speckle(shape, "olive bark", variant, stretch=(3, 1))
+    pic.paint(where, tones(bright, OLIVE_BARK, grain, 0.13))
+    moss = noise(shape, 9, "moss", variant) + 0.5 * y / shape[0] > 1.02
+    pic.paint(where & moss, tones(bright, OLIVE_LEAF, grain, 0.1), 0.35)
+    inside = np.clip(1.5 - 1.1 * away - 0.45 * (x - x0) / rx, 0.62, 0.93)      # lit far wall
+    pic.shade(where & (away < 1), inside, (38, 26, 34))
+    pic.shade(where & (wood < 2.4), 0.24)
+
+
+def olive_tree_footprint(w: int, h: int) -> list[Rect]:
+    pw, ph = w * T, h * T
+    half = round(pw * 0.19)
+    return [(pw // 2 - half, ph - 16, 2 * half, 13)]
+
+
+# ── Cypress ──────────────────────────────────────────────────────────────────
+
+@cached
+def cypress(w: int = 2, h: int = 5, variant: int = 0) -> pygame.Surface:
+    """Mediterranean cypress: a slim dark flame of upright plumes."""
+    pic = Picture(w * T, h * T)
+    height, width = pic.shape
+    random = rng("cypress", w, h, variant)
+    middle, lean = width / 2, random.uniform(-0.03, 0.03) * width
+    half = width * (0.31 if w > 1 else 0.36) * random.uniform(0.92, 1.08)
+    foot, top = height - 11, 5
+    wood = _limbs(pic.shape, [((middle, height - 4, 5), (middle, height - 30, 3.5)),
+                              _root(middle, height - 13, 4.5, middle - 9, height - 3),
+                              _root(middle, height - 13, 4.5, middle + 9, height - 3)])
+    grain = speckle(pic.shape, "cypress bark", variant, stretch=(4, 1))
+    pic.paint(wood > 0.6, tones(light(wood) * 0.8, CYPRESS_BARK, grain, 0.14))
+
+    def outline(rise: float) -> float:
+        """Half the flame's width at a height: 0 at the foot, 1 at the tip."""
+        return half * min(1.0, 0.62 + 2.4 * rise) * max(0.0, 1 - rise ** 2.1) ** 0.8
+
+    layer = Leaves(pic.shape, "cypress", w, h, variant)
+    rows = round((foot - top) / 7)
+    for row in range(rows):                                 # from the tip down, each over the last
+        rise = 1 - (row + 0.6) / rows
+        reach = outline(rise)
+        y = foot - rise * (foot - top)
+        plumes = max(1, round(reach / 5.5))
+        for i in random.permutation(plumes):
+            aside = ((i + 0.5) / plumes * 2 - 1) if plumes > 1 else random.uniform(-0.3, 0.3)
+            aside = min(max(aside + random.normal(0, 0.1), -1), 1)
+            wide = random.uniform(4.0, 6.0) * (0.6 + 0.4 * min(1, reach / 12))
+            tall = random.uniform(15, 24) * (0.7 + 0.3 * min(1, reach / 12))
+            x = middle + lean * rise * 3 + aside * max(0.0, reach - wide * 0.6)
+            bright = 0.5 - 0.3 * aside + 0.1 * rise + random.normal(0, 0.09)
+            _plume(layer, x, y + random.uniform(-3, 3), wide, tall, bright, aside)
+    layer.onto(pic, CYPRESS_LEAF, CYPRESS_SUN, shade=0.5)
+    return pic.surface()
+
+
+def _plume(layer: Leaves, x: float, y: float, wide: float, tall: float, bright: float,
+           aside: float) -> None:
+    """An upright tongue of scaly twigs with its foot at (x, y), dark where it is rooted."""
+    random = layer.rng
+    n = max(8, round(wide * tall / 6))
+    up = np.sort(random.uniform(0, 1, n))[::-1]                         # the lower ones in front
+    across = random.uniform(-1, 1, n) * (1 - up ** 1.6) ** 0.7
+    angle = -math.pi / 2 + 0.34 * across + 0.2 * aside + random.normal(0, 0.12, n)
+    value = 0.12 + (bright - 0.1) * (0.3 + 0.85 * up) - 0.14 * across + random.normal(0, 0.05, n)
+    layer.put("lance", 6.0, x + across * wide, y - up * (tall - 5), angle, np.clip(value, 0.04, 1),
+              0.9 * bright - 0.2 + random.normal(0, 0.15, n), relief=0.07)
+
+
+def cypress_footprint(w: int, h: int) -> list[Rect]:
+    return [(w * T // 2 - 7, h * T - 13, 14, 10)]

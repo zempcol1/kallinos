@@ -153,8 +153,9 @@ class Leaves:
             here, dy, dx = self._window(x, y, rx, ry + abs(tilt) * rx)
             dy = dy * (1 + abs(tilt) * rx / ry) - tilt * dx * rx / ry
             wobble = 0.2 * np.sin(dx * 7 + y) * np.cos(dy * 6 + x)
-            inner = dx * dx + dy * dy < fill ** 2 + wobble
-            self.value[here][inner] = low * 0.6
+            inner = dx * dx + (dy - 0.12) ** 2 < fill ** 2 + wobble     # never at the lit rim
+            depth = low * 0.6 + 0.4 * (high - low) * np.clip(0.1 - dy, 0, 1)
+            self.value[here][inner] = depth[inner]
             self.hue[here][inner] = 0
             self.cover[here][inner] = True
         gap = length * 0.62 / density ** 0.5

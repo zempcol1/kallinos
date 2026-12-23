@@ -16,6 +16,7 @@ from systems.sprites.paint import (
     Array, Shape, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
+from systems.sprites.sea import SAND, Sea, paint_beach
 
 # Late summer in the hills: olive grass, straw, a little deeper green where it is damp
 MEADOW = Ramp((58, 72, 44), (88, 99, 53), (115, 123, 64), (141, 147, 78), (171, 174, 103))
@@ -42,6 +43,7 @@ class Ground:
     color: Array                # (h, w, 3), 0 to 255
     bare: Array                 # trodden earth or paving, no grass
     edge: Array                 # wear of the bare ground in px, with its bent border
+    shore: Array | None = None  # px inside the water, negative on land; None without a sea
 
 
 def bend(wear: Array, *seed: object) -> Array:
@@ -138,8 +140,38 @@ def _around(mask: Array, margin: int = 24) -> tuple[slice, slice]:
             slice(max(0, columns[0] - margin), columns[-1] + margin))
 
 
-def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: str) -> Ground:
-    """The ground of a map from the wear fields of its bare earth and its paving."""
+def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: str,
+                 sea: Sea | None = None) -> Ground:
+    """The ground of a map from the wear fields of its bare earth and its paving, and its sea."""
+    ground = _paint_land(shape, earth, slabs, seed)
+    if sea is not None:
+        _lay_beach(ground, sea, seed)
+    return ground
+
+
+def _lay_beach(ground: Ground, sea: Sea, seed: str) -> None:
+    """Let the grass, and every path, run out into sand towards the water."""
+    here = sea.window
+    sand, inside = paint_beach(sea.depth, seed)
+    shape = inside.shape
+    fray = speckle(shape, "beach fray", seed, stretch=(4, 1)) * BORDER_FRAY
+    islands = np.clip((fractal(shape, 12, "beach islands", seed) - 0.56) * 90, 0, None)
+    sandy = inside + fray - islands * np.clip(1.3 - inside / WORN_IN, 0, 1) > 0
+    # Sand blows into the grass, and over the end of a path
+    dusty = np.clip(1 + inside / 30, 0, 1) * 0.5 * noise(shape, 9, "blown", seed)
+    color = mix(ground.color[here], SAND.mid, dusty)
+    above = np.zeros(shape, bool)
+    above[2:] = ~sandy[:-2]
+    sand = mix(sand, (92, 72, 58), np.where(above & sandy, 0.28, 0))
+    ground.color[here] = np.where(sandy[..., None], sand, color)
+    ground.bare[here] |= sandy
+    ground.edge[here] = np.maximum(ground.edge[here], inside)
+    ground.shore = np.full(ground.bare.shape, NOWHERE)
+    ground.shore[here] = sea.depth
+
+
+def _paint_land(shape: Shape, earth: Array | None, slabs: Array | None, seed: str) -> Ground:
+    """Grass, earth and paving."""
     color = _grass(shape, seed)
     if earth is None and slabs is None:
         return Ground(color, np.zeros(shape, bool), np.full(shape, NOWHERE))

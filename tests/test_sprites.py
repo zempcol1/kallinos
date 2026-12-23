@@ -46,7 +46,9 @@ OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1
                 "drying_rack": (2, 1), "trough": (2, 1), "baskets": (1, 1), "goat": (2, 2),
                 "hens": (1, 1), "dog": (1, 1), "cat": (1, 1), "potters_house": (8, 6),
                 "weavers_house": (6, 6), "tower_house": (6, 8), "fishers_house": (7, 6),
-                "gabled_house": (6, 7), "stable": (5, 4)}
+                "gabled_house": (6, 7), "stable": (5, 4),
+                "fishing_boat": (5, 2), "jetty": (5, 2), "drying_net": (3, 3),
+                "anchor_stones": (1, 1), "threshing_floor": (5, 4), "straw_heap": (2, 2)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

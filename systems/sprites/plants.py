@@ -205,13 +205,13 @@ def boulder(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
         if w > 2:
             blocks.insert(0, (0.72 * width, 0.42 * height, 0.26 * width, 0.36 * height))
     for i, (x, y, rx, ry) in enumerate(blocks):
-        rock = _block(pic.shape, place(x), y, rx, ry, random)
-        _paint_rock(pic, rock, (w, h, variant, i))
+        rock = block(pic.shape, place(x), y, rx, ry, random)
+        paint_rock(pic, rock, (w, h, variant, i))
     pic.outline(0.5, 0.12)
     return pic.surface()
 
 
-def _block(shape: Shape, cx: float, cy: float, rx: float, ry: float,
+def block(shape: Shape, cx: float, cy: float, rx: float, ry: float,
            random: np.random.Generator) -> Array:
     """A broken stone as a height field: the space under a few slanted planes."""
     y, x = grid(shape)
@@ -234,7 +234,7 @@ def _block(shape: Shape, cx: float, cy: float, rx: float, ry: float,
     return np.maximum(field, 0)
 
 
-def _paint_rock(pic: Picture, rock: Array, seed: object) -> None:
+def paint_rock(pic: Picture, rock: Array, seed: object) -> None:
     shape = pic.shape
     where = rock > 0.4
     if not where.any():

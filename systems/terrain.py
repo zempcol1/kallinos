@@ -6,6 +6,7 @@ Built once when a map loads, from its JSON:
   the curved ``"paths"`` and inside the ``"yards"`` (see :func:`wear_fields`).
 - **Shadows:** every object on the single pixel grid throws its own silhouette away from the
   sun and darkens the ground it touches.
+- **Sea:** a beach and water that moves, where the map has a ``"sea"`` (:func:`sea_of`).
 - **Growth:** tufts, flowers, pebbles and leaves, thickest along path edges, under trees and
   around the foot of walls. What grows *in front* of an object is kept apart
   (:meth:`Terrain.foot`) and drawn with it, so it stands in the grass instead of on it.
@@ -27,6 +28,7 @@ from systems.sprites.paint import (
 )
 from systems.sprites.palette import smooth
 from systems.sprites.scatter import SCATTER, scatter
+from systems.sprites.sea import BEACH, SHORE_SWING, WATER, Sea, bend_shore, paint_water
 from systems.sprites.tiles import COBBLE_ID, EARTH_ID, GRASS_ID, GROUND_TYPES, PATH_ID
 
 KINDS = ("earth", "slabs")              # what ``paths`` and ``yards`` can be made of
@@ -47,6 +49,7 @@ LOW = 30                                # px: things up to this height lie in le
 LEAF_SHADE = 0.7                        # ...this deep
 LITTER = {"litter": "leaf_litter", "needles": "needles"}   # a tree's foot: what it drops
 LITTER_REACH = 2.6                      # tiles around a trunk where leaves lie
+GROUND_KEYS = ("name", "width", "height", "ground", "paths", "yards", "sea")   # what it is made of
 
 
 @dataclass
@@ -156,13 +159,49 @@ def _curve(points: list[tuple[float, float]], steps: int = 6) -> list[tuple[floa
     return [*line, points[-1]]
 
 
+def layout_of(data: dict) -> str:
+    """Everything of a map that shapes its bare ground, as a key."""
+    return json.dumps({key: data[key] for key in GROUND_KEYS if key in data})
+
+
 @functools.lru_cache(maxsize=4)
 def _painted(layout: str) -> Ground:
     """The bare ground of a map layout; kept, so going in and out of a house is quick."""
     data = json.loads(layout)
     fields = wear_fields(data)
     return paint_ground((data["height"] * s.TILE, data["width"] * s.TILE),
-                        fields["earth"], fields["slabs"], data["name"])
+                        fields["earth"], fields["slabs"], data["name"], sea_of(layout))
+
+
+@functools.lru_cache(maxsize=4)
+def sea_of(layout: str) -> Sea | None:
+    """The sea of a map: how deep in the water every pixel near it lies, from its JSON.
+
+    ``"sea": [{"points": [[x, y], ...], "rocks"?: [[x, y, half width], ...]}]`` are closed
+    areas of water in tiles; the beach around them needs no telling.
+    """
+    data = json.loads(layout)
+    shape = (data["height"] * s.TILE, data["width"] * s.TILE)
+    whole = pygame.Rect((0, 0), shape[::-1])
+    waters = [smooth([(x * s.TILE, y * s.TILE) for x, y in water["points"]], 5)
+              for water in data.get("sea", [])]
+    if not waters:
+        return None
+    xs, ys = zip(*(point for points in waters for point in points))
+    beach = 2 * BEACH + SHORE_SWING
+    window = pygame.Rect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)) \
+        .inflate(2 * beach, 2 * beach).clip(whole)
+    if not window:
+        return None
+    here, reach = window.size[::-1], WATER[-1][0]
+    depth = np.full(here, -float(reach))
+    for points in waters:
+        points = [(x - window.x, y - window.y) for x, y in points]
+        away = distance(here, [*points, points[0]], reach)
+        depth = np.maximum(depth, np.where(polygon(here, points), away, -away))
+    rocks = [(x * s.TILE - window.x, y * s.TILE - window.y, half * s.TILE)
+             for water in data["sea"] for x, y, half in water.get("rocks", ())]
+    return Sea(window.x, window.y, bend_shore(depth, data["name"]), rocks)
 
 
 class Terrain:
@@ -171,9 +210,8 @@ class Terrain:
     def __init__(self, data: dict) -> None:
         self._seed = data["name"]
         self.shape: Shape = (data["height"] * s.TILE, data["width"] * s.TILE)
-        self._ground = _painted(json.dumps(
-            {key: data[key] for key in ("name", "width", "height", "ground", "paths", "yards")
-             if key in data}))
+        self._ground = _painted(layout_of(data))
+        self._sea = sea_of(layout_of(data))
         self._shade = np.zeros(self.shape)
         self._leafy = np.zeros(self.shape)                  # shade of leaves, drawn crisp
         self._crowns = np.zeros(self.shape)                 # the part of that from above
@@ -301,11 +339,22 @@ class Terrain:
         """Lay the shadows, let things grow, and return the finished ground."""
         shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
         shade = np.maximum(shade, self._leafy)
+        self._darkness = shade
         color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         self._grow(surface, shade)
         return surface.convert() if pygame.display.get_surface() else surface
+
+    def waves(self) -> tuple[tuple[int, int], list[pygame.Surface]] | None:
+        """The water, to lay over the finished ground at a place: one picture per frame."""
+        if self._sea is None:
+            return None
+        window = self._sea.window
+        frames = paint_water(self._sea, self._ground.color[window], self._darkness[window],
+                             self._seed)
+        return (self._sea.left, self._sea.top), [
+            pygame.image.frombytes(frame.tobytes(), frame.shape[1::-1], "RGBA") for frame in frames]
 
     def _grow(self, surface: pygame.Surface, shade: Array) -> None:
         """Scatter plants, stones and leaves, back to front."""
@@ -331,6 +380,9 @@ class Terrain:
                     rocky: Array) -> str | None:
         """What stands on a spot; plants and stones keep to patches, as they do outside."""
         wear = self._ground.edge[y, x]
+        if self._ground.shore is not None and wear > 9 and self._ground.shore[y, x] > -2 * BEACH:
+            dry = self._ground.shore[y, x] < -30                # above the weed of the last storm
+            return "stone" if dry and roll < 0.012 else "dry_tuft" if dry and roll < 0.03 else None
         stony = max(0.0, rocky[y, x] - 0.52)
         if self._litter[y, x] and roll < 0.16:
             return list(LITTER.values())[self._litter[y, x] - 1]

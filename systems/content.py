@@ -98,10 +98,20 @@ def _complete(data: dict) -> dict:
     for key in ("paths", "yards"):
         taken[key] = [{**way, "points": [[x - left, y - top] for x, y in way["points"]]}
                       for way in whole.get(key, [])] + data.get(key, [])
+    if any(x > left - SECTION_MARGIN and x < left + width + SECTION_MARGIN
+           and y > top - SECTION_MARGIN and y < top + height + SECTION_MARGIN
+           for water in whole.get("sea", ()) for x, y in water["points"]):
+        taken["sea"] = [_moved(water, left, top) for water in whole["sea"]]
     for key in ("objects", "collisions"):
         taken[key] = [{**thing, "x": thing["x"] - left, "y": thing["y"] - top}
                       for thing in whole.get(key, []) if inside(thing)] + data.get(key, [])
     return {**data, **taken}
+
+
+def _moved(water: dict, left: float, top: float) -> dict:
+    """A piece of sea, seen from the corner of a section."""
+    return {**water, "points": [[x - left, y - top] for x, y in water["points"]],
+            "rocks": [[x - left, y - top, half] for x, y, half in water.get("rocks", ())]}
 
 
 def has_map(name: str) -> bool:

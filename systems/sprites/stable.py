@@ -40,7 +40,7 @@ def stable(w: int = 5, h: int = 4, variant: int = 0) -> object:
     ground = walls.open_front(pic, left, right, base, STABLE_OPEN, *seed)
     _straw(pic, ground, *seed)
     _manger(pic, right - 72, base - 15, 58, *seed)
-    _hay_heap(pic, left + 24, base - 6, 22, 31, *seed)
+    hay_heap(pic, left + 24, base - 6, 22, 31, *seed)
     y, x = grid(pic.shape)
     pic.shade((x > left) & (x < right) & (y > base - STABLE_OPEN) & (y < base - 18) & pic.mask,
               0.50 * np.clip(1 - (y - base + STABLE_OPEN) / 26, 0, 1))
@@ -53,13 +53,13 @@ def stable(w: int = 5, h: int = 4, variant: int = 0) -> object:
 
     roofing.thatch_slope(pic, roofing.Slope(top, foot, left - 6, right + 6, 3), *seed)
     roofing.weigh_down(pic, left - 3, right + 3, base - 112, 60, *seed)
-    _hay_fork(pic, left + 13, base + 3, *seed)
+    hay_fork(pic, left + 13, base + 3, *seed)
     _plough(pic, right - 42, base + 3, *seed)
     pic.outline()
     return pic.surface()
 
 
-def _strokes(pic: Picture, count: int, where: Array, brightness: Array, *seed: object) -> None:
+def strokes(pic: Picture, count: int, where: Array, brightness: Array, *seed: object) -> None:
     """Stalks lying in all directions, each three to six pixels long."""
     dice = rng("strokes", *seed)
     rows, columns = np.nonzero(where)
@@ -81,10 +81,10 @@ def _straw(pic: Picture, ground: Array, *seed: object) -> None:
     lit = 0.30 + 0.018 * (y - y[ground].min())
     pic.paint(ground & (thick > 0.42), tones(lit, HAY, speckle(pic.shape, "straw", *seed,
                                                               stretch=(1, 4)), 0.14))
-    _strokes(pic, 150, ground, lit + 0.06, "floor", *seed)
+    strokes(pic, 150, ground, lit + 0.06, "floor", *seed)
 
 
-def _hay_heap(pic: Picture, cx: float, base: float, wide: float, high: float,
+def hay_heap(pic: Picture, cx: float, base: float, wide: float, high: float,
               *seed: object) -> None:
     """A heap of hay, thrown down here with the fork."""
     shape = pic.shape
@@ -95,7 +95,7 @@ def _hay_heap(pic: Picture, cx: float, base: float, wide: float, high: float,
     pic.shade((dome(shape, cx + 4, base, wide + 5, 7) > 0) & pic.mask, 0.42)
     value = light(body * 1.1 + 3.6 * lumps) - 0.10
     pic.paint(where, tones(value, HAY, speckle(shape, "heap", *seed, stretch=(2, 3)), 0.14))
-    _strokes(pic, 260, where, value, "heap", *seed)
+    strokes(pic, 260, where, value, "heap", *seed)
 
 
 def _manger(pic: Picture, x: int, base: int, w: int, *seed: object) -> None:
@@ -114,7 +114,7 @@ def _manger(pic: Picture, x: int, base: int, w: int, *seed: object) -> None:
     hay = (y > heap) & (y < top + 3) & (px > x + 3) & (px < x + w - 3)
     value = 0.66 - 0.035 * (y - heap) - 0.10 * (px - x) / w
     pic.paint(hay, tones(value, HAY, speckle(shape, "feed", *seed, stretch=(2, 2)), 0.16))
-    _strokes(pic, 60, hay, value, "feed", *seed)
+    strokes(pic, 60, hay, value, "feed", *seed)
     for index in range(9):                      # some hangs over the rim
         hx = x + 6 + index * (w - 12) / 8
         for step in range(int(2 + 4 * rng("over", index, *seed).random())):
@@ -136,7 +136,7 @@ def _harness(pic: Picture, x: int, y: int, *seed: object) -> None:
         greenery.dot(pic, x + dx, y + dy + 1, (140, 104, 62))
 
 
-def _hay_fork(pic: Picture, x: int, base: int, *seed: object) -> None:
+def hay_fork(pic: Picture, x: int, base: int, *seed: object) -> None:
     """A fork grown from one forked branch, leaning at the post."""
     head = base - 55
     pic.shade((distance(pic.shape, [(x + 3, base - 6), (x - 3, head + 8)]) < 1.2) & pic.mask, 0.3)

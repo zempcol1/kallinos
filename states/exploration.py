@@ -43,6 +43,7 @@ class Exploration(State):
     persist across maps.
     """
 
+    uses_mouse = False
     TOAST_MS = 2500
     TOAST_Y = 60
     PROMPT_BOB_MS = 300   # interaction bubble bob period

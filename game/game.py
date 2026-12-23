@@ -19,6 +19,7 @@ from systems.audio import Audio, open_mixer
 from systems.preferences import VOLUME_STEPS, Preferences
 from systems.preload import Preloader
 from systems.sprites import app_icon
+from ui.pointer import Pointer
 
 
 class Game:
@@ -40,6 +41,7 @@ class Game:
         self.preferences = Preferences.load()
         self.apply_preferences()
         self.preloader = Preloader()
+        self.pointer = Pointer()
 
         # State machine setup
         self.state_machine = StateMachine()
@@ -80,14 +82,18 @@ class Game:
             self.quit()
             return
 
+        self.pointer.update(events, dt, self.screen.get_rect())
         state.handle_events(events)
         state.update(dt)
         self.audio.update()
 
         # Render the full stack so overlay states (dialogue) draw
         # on top of the state below them.
-        for layer in self.state_machine.stack:
+        stack = self.state_machine.stack
+        for layer in stack:
             layer.render(self.screen)
+        if stack and stack[-1].uses_mouse:
+            self.pointer.render(self.screen)
 
     def new_game(self) -> None:
         """Start a fresh playthrough: the prologue, then the first map."""

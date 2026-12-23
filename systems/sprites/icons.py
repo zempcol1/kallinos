@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pygame
 
+from systems.sprites.joinery import REED
 from systems.sprites.looks import PLAYER_LOOK
-from systems.sprites.ornaments import GLAZE, GOLD_LEAF
-from systems.sprites.paint import Picture, grid, speckle, tones
+from systems.sprites.ornaments import GLAZE, GOLD_EDGE, GOLD_LEAF
+from systems.sprites.paint import Picture, grid, grow, speckle, tones
 from systems.sprites.palette import LINEN
 from systems.sprites.pixel_art import cached
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
@@ -44,6 +47,25 @@ def continue_arrow() -> pygame.Surface:
     pic.paint(np.abs(x - 8.5) < 8 - 0.78 * y + 1.6 * np.cos((x - 8.5) / 3) * (y < 2),
               tones(0.78 - 0.045 * (x - 8.5) - 0.03 * y, GOLD_LEAF))
     pic.outline(0.8, 0.45)
+    return pic.surface()
+
+
+@cached
+def arrowhead() -> pygame.Surface:
+    """The mouse pointer: a barbed arrowhead on a piece of its reed shaft, its tip at (0, 0)."""
+    pic = Picture(19, 26)
+    y, x = grid(pic.shape)
+    x, y = x - 0.8, y - 0.8                         # room for the dark edge around it
+    lean, spread = math.radians(66), math.tan(math.radians(24))     # its left side is upright
+    along = x * math.cos(lean) + y * math.sin(lean)                 # from the tip down the shaft
+    aside = x * math.sin(lean) - y * math.cos(lean)                 # to the right of the middle
+    blade = (np.abs(aside) < spread * along) & (along < 13 + 0.8 * np.abs(aside))
+    shaft = (np.abs(aside) < 1.5) & (along >= 12) & (along < 25)
+    pic.paint(grow(blade | shaft), GOLD_EDGE)
+    pic.paint(shaft, tones(0.62 + 0.16 * aside, REED))
+    pic.paint(shaft & (along < 18.5), tones(0.6 + 0.2 * aside, GOLD_LEAF))      # the socket
+    pic.paint(blade, tones(np.where(aside > 0, 0.86, 0.42) - 0.01 * along, GOLD_LEAF))
+    pic.paint(blade & (np.abs(aside) < 0.55) & (along > 3), GOLD_LEAF.glow)     # the ridge
     return pic.surface()
 
 

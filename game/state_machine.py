@@ -17,6 +17,8 @@ class State:
     enter() and exit() are optional hooks.
     """
 
+    uses_mouse = True       # whether the pointer may show while this state is on top
+
     def __init__(self, game: Game) -> None:
         self.game = game
 

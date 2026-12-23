@@ -1,25 +1,32 @@
 """The combat stage: backdrop, both fighters, their HP bars, hits and numbers.
 
-``states/combat.py`` tells it what happens (``lunge``, ``hit``, ``popup``...);
-the stage only animates. What it shows of a fighter comes from the battle's
-``View`` snapshots, so it stays in step with the messages.
+``states/combat.py`` tells it what happens (``act``, ``hit``, ``popup``...); the stage only
+animates. How an action is carried out is in ``battle_motions.py``, what flies around in
+``battle_effects.py``. What the stage shows of a fighter comes from the battle's ``View``
+snapshots, so it stays in step with the messages.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import pygame
 
 import settings as s
+from systems import content
 from systems.battle import ENEMY, PLAYER, View
 from systems.sprites import (
-    ENEMY_IDLE_FRAMES, READY, SHADOW_BELOW, STRIKE, STRUCK, battle_pose, cast_shadow,
-    combat_backdrop, enemy, medallion, silhouette,
+    SHADOW_BELOW, battle_pose, battle_poses, cast_shadow, combat_backdrop, creatures, enemy,
+    medallion, silhouette,
 )
-from systems.sprites.creatures import ATTACK, HURT, IDLE
+from systems.sprites.backdrops import SHADOW_REACH
+from systems.sprites.pixel_art import cached
+from ui import battle_effects
+from ui.battle_effects import Effect, Spark, Spot
+from ui.battle_motions import MOTIONS, Motion, glide
 from ui.effects import draw_motes, draw_veil, ease_out
 from ui.widgets import draw_shadowed_text, font
 
@@ -28,20 +35,48 @@ if TYPE_CHECKING:
     from systems.sprites import Look
 
 
+class Figure(NamedTuple):
+    """How a side is drawn: the names of its poses, and which way it goes to the other one."""
+
+    rest: str
+    hurt: str
+    guard: str
+    dodge: str                       # its motion when a blow goes past
+    way: tuple[int, int]             # px to within reach of the other side
+    away: tuple[int, int]            # px a blow pushes it back
+    face: tuple[int, int]            # from the feet to its eyes
+    closer: tuple[int, int] = (0, 0)    # px it has to step nearer still to reach the other one
+
+
 @dataclass
 class Side:
-    """One combatant on screen: where it stands, what it shows, how it is animated."""
+    """One combatant on screen: where it stands, what it shows, how it is animated.
+
+    Times ending in ``_at`` are stage time, those in ``_beat`` stand still with the fighters
+    while a blow lands.
+    """
 
     feet: tuple[int, int]            # screen position of the feet
     body: tuple[int, int]            # offset from the feet to the body center
+    figure: Figure
     view: View                       # HP and statuses as of the event being shown
     max_hp: int
     shown_hp: float = 0.0            # HP the bar shows; drains toward the view's
     trail_hp: float = 0.0            # the pale "damage" trail, which follows later
-    hit_at: float = -math.inf        # stage time of the last hit taken
-    lunge_at: float = -math.inf      # stage time of the last own attack
+    hit_at: float = -math.inf        # the last hit taken
     glow_at: float = -math.inf       # a short tint: healed, guarding, cursed...
     glow_color: tuple = field(default=s.COLOR_WHITE)
+    motion: Motion | None = None     # what it is doing
+    motion_beat: float = 0.0         # since when
+    landed: int = 0                  # hits of the motion that have landed
+    cued: int = 0                    # cues of the motion that have been given
+    voice: str | None = None         # the sound of the action, still to be heard
+    pushed_beat: float = -math.inf   # pushed back by a blow...
+    pushed: float = 0.0              # ...this hard (1 = a plain hit)
+    hurt_until: float = -math.inf    # beat until which it reels
+    dodge_beat: float = math.inf     # when it has to hop out of the way of a blow
+    drift: tuple[float, float, float] = (0, 0, 0)   # where it was when a motion was broken off
+    drift_beat: float = -math.inf
 
     def __post_init__(self) -> None:
         self.shown_hp = self.trail_hp = float(self.view.hp)
@@ -62,13 +97,19 @@ class _Popup:
     size: int
 
 
-@dataclass
-class _Spark:
-    """A burst of rays and flying flecks where a hit lands."""
+# The poses in which Kallinos turns his back to the enemy
+_TURNED = {key.pose for motion in MOTIONS.values() for key in motion.keys if key.turned}
 
-    pos: tuple[int, int]
-    born: float
-    reach: int
+
+@cached
+def _mirrored(sprite: pygame.Surface) -> pygame.Surface:
+    return pygame.transform.flip(sprite, True, False)
+
+
+def _kallinos(look: Look, weapon: str | None, pose: str, breath: bool = False,
+              turned: bool = False) -> pygame.Surface:
+    sprite = battle_pose(look, pose, weapon, breath)
+    return _mirrored(sprite) if turned else sprite
 
 
 def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None = None) -> None:
@@ -78,11 +119,14 @@ def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None
     fight starts without a pause.
     """
     combat_backdrop(BattleStage.PLAYER_FEET, BattleStage.ENEMY_FEET, place)
-    sprites = [battle_pose(look, pose, weapon) for pose in (READY, STRIKE, STRUCK)]
-    sprites += [enemy(enemy_id, frame) for frame in range(ENEMY_IDLE_FRAMES.get(enemy_id, 1))]
-    sprites += [enemy(enemy_id, 0, pose) for pose in (ATTACK, HURT)]
+    sprites = [_kallinos(look, weapon, pose) for pose in battle_poses.POSES]
+    sprites += [_kallinos(look, weapon, pose, breath=True) for pose in BattleStage.BREATHING]
+    sprites += [_kallinos(look, weapon, pose, turned=True) for pose in sorted(_TURNED)]
+    sprites += [enemy(enemy_id, frame, pose) for pose in creatures.enemy_poses(enemy_id)
+                for frame in range(creatures.enemy_frames(enemy_id, pose))]
     for sprite in sprites:
         cast_shadow(sprite)
+    battle_effects.paint_ahead()
     medallion(BattleStage.WREATH_RADIUS)
 
 
@@ -95,25 +139,35 @@ class BattleStage:
     PLAYER_BODY = (12, -95)
     ENEMY_BODY = (0, -70)
 
+    PLAYER_FIGURE = Figure(battle_poses.READY, battle_poses.STRUCK, battle_poses.GUARD, "dodge",
+                           way=(130, -46), away=(-12, 4), face=(24, 144))
+    BARE_STEP = (82, -20)               # with nothing but his fists he has to step closer
+    ENEMY_FIGURE = Figure(creatures.IDLE, creatures.HURT, creatures.GUARD, "hop_back",
+                          way=(-234, 68), away=(14, -5), face=(-44, 74))
+
     # Animation (ms and screen pixels), per design.md
     INTRO_MS = 700
     FLASH_MS = 220
     SLIDE_PX = 360
-    LUNGE_MS = 240
-    LUNGE = {PLAYER: (112, -40), ENEMY: (-70, 26)}   # how far each leaps at the other
-    HIT_FLASH_MS = 320
-    HIT_FLASH_ALPHA = 190           # the fighter still shows through the white
-    SHAKE_PX = 4
-    SHAKE_STEP_MS = 50
-    BLINK_STEP_MS = 80
+    STOP_MS, CRIT_STOP_MS = 70, 110     # both stand still for a moment when a blow lands
+    FLURRY_STOP_MS = 45                 # ...a shorter one if more follow
+    PUSH_MS = (70, 420)             # pushed back by a blow, and back again by then
+    CRIT_PUSH, GUARD_PUSH = 1.8, 0.6    # shares of a plain hit's push
+    DODGE_AHEAD_MS = 90             # a dodge begins this long before the blow goes past
+    DRIFT_MS = 170                  # to get home after a motion was broken off
+    HIT_FLASH_MS = 170
+    HIT_FLASH_ALPHA = 120           # the fighter still shows through the white
     CRIT_FLASH_MS = 160
     CRIT_FLASH_ALPHA = 130
     GLOW_MS = 420
-    GLOW_ALPHA = 150
+    GLOW_ALPHA = 105
     ENEMY_IDLE_MS = 230
-    ENEMY_POSE_MS = 420             # how long an enemy holds its attack or hurt pose
-    STRUCK_MS = 420                 # how long Kallinos reels from a blow
+    HURT_MS = 420                   # how long a fighter reels from a blow
+    FLINCH_MS = 460                 # ...or from dust and noise
+    BREATHING = (battle_poses.READY, battle_poses.CHEER)
+    BREATH_MS = 1500                # Kallinos breathes in, and out again
     DEFEAT_FADE_MS = 700
+    CHEER_AFTER_MS = 640            # then the winner straightens up
     DEFEAT_HOP = (160, 50)          # the beaten enemy hops this far right / this high
     WREATH_POS = (424, 226)         # the victor's laurel wreath, behind the message
     WREATH_MS = 900
@@ -126,12 +180,7 @@ class BattleStage:
     POPUP_RISE = 34
     POPUP_SPREAD = (0, -26, 26, -12, 14)    # x offsets, so numbers of a flurry don't overlap
     NUMBER_SIZE, WORD_SIZE, CRIT_SIZE = 48, 30, 60
-    SPARK_MS = 260
     SPARK_SPOT = {PLAYER: (24, -14), ENEMY: (-44, 16)}  # from the body center to where it is hit
-    SPARK_EDGE = (74, 40, 34)
-    SPARK_RAYS = 9
-    SPARK_REACH = 34
-    SPARK_FLECKS = 14
     HP_DRAIN_PER_MS = 0.02          # displayed HP catches up at this rate
     HP_LAG_DELAY_MS = 300           # the pale "damage" trail waits before shrinking
 
@@ -140,19 +189,29 @@ class BattleStage:
     POPUP_SHADOW = (40, 20, 24)
 
     def __init__(self, player: Player, views: dict[str, View], enemy_max_hp: int,
-                 place: str | None = None) -> None:
+                 place: str | None = None,
+                 play: Callable[[str, float], None] = lambda name, volume: None) -> None:
         paint_ahead(player.look, self._weapon(player), views[ENEMY].sprite, place)
         self._player = player
+        figure = self.PLAYER_FIGURE
+        if not self.armed(PLAYER):
+            figure = figure._replace(closer=self.BARE_STEP)
         self._place = place             # where they fight, a key of ``backdrops.PLACES``
         self.sides = {
-            PLAYER: Side(self.PLAYER_FEET, self.PLAYER_BODY, views[PLAYER], player.max_hp),
-            ENEMY: Side(self.ENEMY_FEET, self.ENEMY_BODY, views[ENEMY], enemy_max_hp),
+            PLAYER: Side(self.PLAYER_FEET, self.PLAYER_BODY, figure, views[PLAYER], player.max_hp),
+            ENEMY: Side(self.ENEMY_FEET, self.ENEMY_BODY, self.ENEMY_FIGURE, views[ENEMY],
+                        enemy_max_hp),
         }
+        self.play = play                # for the sounds of a motion
         self.time = 0.0
+        self.beat = 0.0                 # the fighters' own time: stands still when a blow lands
+        self._still = 0.0               # ms it still does
         self._defeated_at: float | None = None
+        self._cheering = False
+        self._wreathed = True           # the victor's wreath, until a level card takes its place
         self._crit_at = -math.inf
         self._popups: list[_Popup] = []
-        self._sparks: list[_Spark] = []
+        self._effects: list[Effect] = []
         self._popup_count = 0
 
     # ── What happens ─────────────────────────────────────────────────────────
@@ -168,23 +227,91 @@ class BattleStage:
 
     def level_up(self, views: dict[str, View]) -> None:
         """The player's bar grows with the new max HP and fills up."""
+        self._wreathed = False
         self.sides[PLAYER].max_hp = self._player.max_hp
         self.show(views)
 
-    def lunge(self, side: str) -> None:
-        self.sides[side].lunge_at = self.time
+    def act(self, side: str, motion: Motion, voice: str | None = None) -> None:
+        """A side begins an action; ``voice`` is the action's own sound."""
+        fighter = self.sides[side]
+        self._break_off(fighter)
+        fighter.motion, fighter.motion_beat = motion, self.beat
+        fighter.landed = fighter.cued = 0
+        fighter.voice = voice
+        fighter.hurt_until = -math.inf
+        fighter.dodge_beat = math.inf
+        self._give_cues(side)
 
-    def hit(self, side: str, amount: int, crit: bool = False) -> None:
-        """A blow lands: shake, flash, spark and the number."""
-        self.sides[side].hit_at = self.time
-        x, y = self.sides[side].center
-        aside, down = self.SPARK_SPOT[side]
-        self._sparks.append(_Spark((x + aside, y + down), self.time,
-                                   self.SPARK_REACH * (2 if crit else 1)))
+    def _break_off(self, fighter: Side) -> None:
+        """Whatever it was doing is over; from where it is now, it gets home by itself."""
+        fighter.drift, fighter.drift_beat = self._offset(fighter), self.beat
+        fighter.pushed_beat = -math.inf
+        fighter.motion = fighter.voice = None
+
+    def land(self, side: str) -> None:
+        """The next hit of this side's motion takes effect now (early, if it was skipped to)."""
+        fighter = self.sides[side]
+        motion = fighter.motion
+        if motion and fighter.landed < len(motion.lands):
+            due = motion.lands[fighter.landed]
+            fighter.motion_beat = min(fighter.motion_beat, self.beat - due)
+            fighter.landed += 1
+
+    def until_landing(self, side: str) -> float | None:
+        """Ms until the next hit of this side's motion lands; None if all of them have."""
+        fighter = self.sides[side]
+        if not fighter.motion or fighter.landed >= len(fighter.motion.lands):
+            return None
+        due = fighter.motion_beat + fighter.motion.lands[fighter.landed]
+        return self._still + max(0.0, due - self.beat)
+
+    @property
+    def busy(self) -> float:
+        """Ms until everybody stands at ease again."""
+        ends = [fighter.motion_beat + fighter.motion.length
+                for fighter in self.sides.values() if fighter.motion]
+        return self._still + max(0.0, max(ends, default=0.0) - self.beat)
+
+    def hit(self, side: str, amount: int, crit: bool = False, blow: bool = True) -> None:
+        """A blow lands: a stop, a push, a flash, a spark and the number.
+
+        ``blow`` is False for what hurts from within, like poison.
+        """
+        fighter = self.sides[side]
+        fighter.hit_at = self.time
+        if blow:
+            self._break_off(fighter)
+            more = self.until_landing(self.other(side)) is not None
+            self._still = (self.CRIT_STOP_MS if crit else self.FLURRY_STOP_MS if more
+                           else self.STOP_MS)
+            self._push(fighter, self.GUARD_PUSH if fighter.view.guarded
+                       else self.CRIT_PUSH if crit else 1.0)
+            x, y = self.sides[side].center
+            aside, down = self.SPARK_SPOT[side]
+            self.add(Spark(self.time, (x + aside, y + down), crit))
+        fighter.hurt_until = self.beat + self.HURT_MS
         if crit:
             self._crit_at = self.time
         self.popup(side, f"-{amount}", s.COLOR_TITLE_GOLD if crit else s.COLOR_WHITE,
                    self.CRIT_SIZE if crit else self.NUMBER_SIZE)
+
+    def dodge(self, side: str) -> None:
+        """The other one's next blow will go past: be out of the way just in time."""
+        due = self.until_landing(self.other(side)) or 0.0
+        self.sides[side].dodge_beat = self.beat + due - self._still - self.DODGE_AHEAD_MS
+
+    def miss(self, side: str) -> None:
+        """A blow goes past this side (which hops aside now, if it has not done so already)."""
+        fighter = self.sides[side]
+        if fighter.motion is not MOTIONS[fighter.figure.dodge]:
+            self.act(side, MOTIONS[fighter.figure.dodge])
+
+    def flinch(self, side: str) -> None:
+        """Dust in the eyes, a noise in the ears: it screws up its face."""
+        self.sides[side].hurt_until = self.beat + self.FLINCH_MS
+
+    def _push(self, fighter: Side, strength: float) -> None:
+        fighter.pushed, fighter.pushed_beat = strength, self.beat
 
     def popup(self, side: str, text: str, color: tuple, size: int = NUMBER_SIZE) -> None:
         x, y = self.sides[side].center
@@ -199,17 +326,89 @@ class BattleStage:
         self.sides[side].glow_at = self.time
         self.sides[side].glow_color = color
 
+    def add(self, effect: Effect) -> None:
+        self._effects.append(effect)
+
     def defeat_enemy(self) -> None:
         self._defeated_at = self.time
+
+    # ── Where things are ─────────────────────────────────────────────────────
+
+    @staticmethod
+    def other(side: str) -> str:
+        return ENEMY if side == PLAYER else PLAYER
+
+    def armed(self, side: str) -> bool:
+        return side == PLAYER and self._weapon(self._player) in battle_poses.WEAPONS
+
+    def stands_at(self, side: str) -> tuple[int, int]:
+        """The ground under a fighter, wherever its motion has taken it."""
+        fighter = self.sides[side]
+        x, y, _ = self._offset(fighter)
+        return round(fighter.feet[0] + x), round(fighter.feet[1] + y)
+
+    def spot(self, side: str, point: tuple[float, float], grounded: bool = False) -> Spot:
+        """Where a point of a figure is on the screen: (px towards the other one, px up)."""
+        x, y = self.stands_at(side)
+        rise = 0 if grounded else self._offset(self.sides[side])[2]
+        return x + (point[0] if side == PLAYER else -point[0]), y - point[1] - rise
+
+    def face(self, side: str) -> Spot:
+        x, y = self.stands_at(side)
+        aside, up = self.sides[side].figure.face
+        return x + aside, y - up
+
+    def _offset(self, fighter: Side) -> tuple[float, float, float]:
+        """How far a fighter is from its place: (x, y, px off the ground)."""
+        x = y = up = 0.0
+        if fighter.motion:
+            moment = fighter.motion.at(self.beat - fighter.motion_beat)
+            x, y = (moment.near * way + max(0.0, moment.near) * step
+                    for way, step in zip(fighter.figure.way, fighter.figure.closer))
+            up = moment.up
+        left = 1 - ease_out((self.beat - fighter.drift_beat) / self.DRIFT_MS)
+        x, y, up = (now + left * then for now, then in zip((x, y, up), fighter.drift))
+        since, (out, home) = self.beat - fighter.pushed_beat, self.PUSH_MS
+        if since < home:
+            far = fighter.pushed * (ease_out(since / out) if since < out
+                                    else 1 - glide((since - out) / (home - out)))
+            x, y = x + far * fighter.figure.away[0], y + far * fighter.figure.away[1]
+        return x, y, up
 
     # ── Update ───────────────────────────────────────────────────────────────
 
     def update(self, dt: float) -> None:
         self.time += dt
-        for side in self.sides.values():
+        self.beat += max(0.0, dt - self._still)
+        self._still = max(0.0, self._still - dt)
+        for name, side in self.sides.items():
             self._update_hp_bar(side, dt)
+            if self.beat >= side.dodge_beat:
+                self.act(name, MOTIONS[side.figure.dodge])
+            self._give_cues(name)
+            if (side.motion and not side.motion.stays
+                    and self.beat - side.motion_beat >= side.motion.length):
+                side.motion = None
         self._popups = [p for p in self._popups if self.time - p.born < self.POPUP_MS]
-        self._sparks = [sp for sp in self._sparks if self.time - sp.born < self.SPARK_MS]
+        self._effects = [effect for effect in self._effects if not effect.over(self.time)]
+        if self._defeated_at is not None and not self._cheering and (
+                self.time - self._defeated_at > self.CHEER_AFTER_MS):
+            self._cheering = True
+            self.act(PLAYER, MOTIONS["cheer"])
+
+    def _give_cues(self, side: str) -> None:
+        """What a motion sets off on its way, as soon as it is due."""
+        fighter = self.sides[side]
+        motion = fighter.motion
+        if not motion:
+            return
+        since = self.beat - fighter.motion_beat
+        if fighter.voice and since >= motion.voice:
+            self.play(fighter.voice, 1.0)
+            fighter.voice = None
+        while fighter.cued < len(motion.cues) and since >= motion.cues[fighter.cued][0]:
+            fighter.cued += 1
+            motion.cues[fighter.cued - 1][1](self, side)
 
     def _update_hp_bar(self, side: Side, dt: float) -> None:
         """Displayed HP drains toward the real value; a pale trail follows later."""
@@ -229,9 +428,10 @@ class BattleStage:
         surface.blit(combat_backdrop(self.PLAYER_FEET, self.ENEMY_FEET, self._place), (0, 0))
         slide = round((1 - ease_out(self.time / self.INTRO_MS)) * self.SLIDE_PX)
         self._draw_wreath(surface)
+        self._draw_effects(surface, ground=True)
         self._draw_enemy(surface, slide)
         self._draw_player(surface, -slide)
-        self._draw_sparks(surface)
+        self._draw_effects(surface, ground=False)
         self._draw_popups(surface)
 
     def render_flash(self, surface: pygame.Surface) -> None:
@@ -243,48 +443,58 @@ class BattleStage:
             draw_veil(surface, self.CRIT_FLASH_ALPHA * (1 - since_crit / self.CRIT_FLASH_MS),
                       s.COLOR_WHITE)
 
-    def _hit_offsets(self, side: str) -> tuple[int, int, bool]:
-        """(x offset, y offset, flashing) for a fighter, from its own lunge or the hit it took."""
-        fighter = self.sides[side]
-        since_hit = self.time - fighter.hit_at
-        if since_hit < self.HIT_FLASH_MS:
-            shake = self.SHAKE_PX if int(since_hit // self.SHAKE_STEP_MS) % 2 else -self.SHAKE_PX
-            return shake, 0, int(since_hit // self.BLINK_STEP_MS) % 2 == 0
-        since_lunge = self.time - fighter.lunge_at
-        if since_lunge < self.LUNGE_MS:
-            far = math.sin(math.pi * since_lunge / self.LUNGE_MS)
-            return round(far * self.LUNGE[side][0]), round(far * self.LUNGE[side][1]), False
-        return 0, 0, False
+    def _draw_effects(self, surface: pygame.Surface, ground: bool) -> None:
+        for effect in self._effects:
+            if effect.ground == ground:
+                effect.draw(surface, self)
+
+    def _pose(self, name: str) -> tuple[str, bool]:
+        """The pose a fighter shows now, and whether it has turned its back."""
+        fighter = self.sides[name]
+        figure, view = fighter.figure, fighter.view
+        statuses = content.combat_rules()["statuses"]
+        dazed = view.hp <= 0 or any(statuses[status].get("skip_turn")
+                                      for status, _ in view.statuses)
+        rest = figure.hurt if dazed else figure.guard if view.guarded else figure.rest
+        if self.beat < fighter.hurt_until and not (fighter.motion and fighter.motion.stays):
+            return figure.guard if view.guarded else figure.hurt, False
+        if fighter.motion:
+            moment = fighter.motion.at(self.beat - fighter.motion_beat)
+            return moment.pose or rest, moment.turned
+        return rest, False
 
     def _draw_body(self, surface: pygame.Surface, side: str, sprite: pygame.Surface,
-                   rect: pygame.Rect, flash: bool) -> None:
-        """The sprite, blinking white when hit or tinted by a glow."""
+                   feet: tuple[int, int], up: float = 0) -> None:
+        """Shadow and sprite, whitened for a moment by a hit or tinted by a glow."""
+        self._draw_shadow(surface, sprite, feet, up)
+        rect = sprite.get_rect(midbottom=(feet[0], feet[1] - round(up)))
         surface.blit(sprite, rect)
-        if flash:
-            white = silhouette(sprite, s.COLOR_WHITE).copy()
-            white.set_alpha(self.HIT_FLASH_ALPHA)
-            surface.blit(white, rect)
-            return
         fighter = self.sides[side]
-        t = (self.time - fighter.glow_at) / self.GLOW_MS
-        if t < 1:
-            tint = silhouette(sprite, fighter.glow_color)
-            tint.set_alpha(int(self.GLOW_ALPHA * math.sin(math.pi * t)))
-            surface.blit(tint, rect)
+        struck = (self.time - fighter.hit_at) / self.HIT_FLASH_MS
+        glow = (self.time - fighter.glow_at) / self.GLOW_MS
+        for t, color, alpha in (
+                (struck, s.COLOR_WHITE, self.HIT_FLASH_ALPHA * (1 - struck)),
+                (glow, fighter.glow_color, self.GLOW_ALPHA * math.sin(math.pi * min(1.0, glow)))):
+            if t < 1:
+                tint = silhouette(sprite, color)
+                tint.set_alpha(int(alpha))
+                surface.blit(tint, rect)
+                return
 
     def _draw_shadow(self, surface: pygame.Surface, sprite: pygame.Surface, feet: tuple[int, int],
-                     alpha: int = 255) -> None:
-        """What a fighter throws on the ground; it stays down when the fighter hops."""
+                     up: float = 0, alpha: int = 255) -> None:
+        """What a fighter throws on the ground; it stays down when the fighter leaves it."""
         shadow = cast_shadow(sprite)
         if alpha < 255:
             shadow = shadow.copy()
             shadow.set_alpha(alpha)
-        left = feet[0] - sprite.get_width() // 2
-        surface.blit(shadow, shadow.get_rect(bottomleft=(left, feet[1] + SHADOW_BELOW)))
+        left = feet[0] - sprite.get_width() // 2 + round(up * SHADOW_REACH[0])
+        bottom = feet[1] + SHADOW_BELOW + round(up * SHADOW_REACH[1])
+        surface.blit(shadow, shadow.get_rect(bottomleft=(left, bottom)))
 
     def _draw_wreath(self, surface: pygame.Surface) -> None:
         """Victory: a wreathed medallion sinks into view with golden motes around it."""
-        if self._defeated_at is None:
+        if self._defeated_at is None or not self._wreathed:
             return
         since = self.time - self._defeated_at - self.DEFEAT_FADE_MS / 2
         t = ease_out(since / self.WREATH_MS)
@@ -301,79 +511,42 @@ class BattleStage:
         draw_motes(surface, (x - width // 2, y + width // 2), (width, width * 1.2), self.time,
                    count=self.WREATH_MOTES, rise_ms=2600, sway=8, alpha=int(220 * t), glints=True)
 
-    def _enemy_pose(self) -> str:
-        foe = self.sides[ENEMY]
-        if self.time - foe.hit_at < self.ENEMY_POSE_MS or self._defeated_at is not None:
-            return HURT
-        return ATTACK if self.time - foe.lunge_at < self.ENEMY_POSE_MS else IDLE
-
     def _draw_enemy(self, surface: pygame.Surface, slide: int) -> None:
         sprite_id = self.sides[ENEMY].view.sprite
-        pose = self._enemy_pose()
-        frame = (int(self.time // self.ENEMY_IDLE_MS) % ENEMY_IDLE_FRAMES.get(sprite_id, 1)
-                 if pose == IDLE else 0)
-        sprite = enemy(sprite_id, frame, pose)
-        dx, dy, flash = self._hit_offsets(ENEMY)
-        x, ground = self.ENEMY_FEET[0] + dx + slide, self.ENEMY_FEET[1] + dy
+        pose, turned = self._pose(ENEMY)
+        if self._defeated_at is not None:
+            pose = creatures.HURT
+        sprite = enemy(sprite_id, int(self.time // self.ENEMY_IDLE_MS)
+                       % creatures.enemy_frames(sprite_id, pose), pose)
+        x, ground = self.stands_at(ENEMY)
+        x += slide
         if self._defeated_at is None:
-            self._draw_shadow(surface, sprite, (x, ground))
-            self._draw_body(surface, ENEMY, sprite, sprite.get_rect(midbottom=(x, ground)), flash)
+            if turned:
+                sprite = _mirrored(sprite)
+            self._draw_body(surface, ENEMY, sprite, (x, ground), self._offset(self.sides[ENEMY])[2])
             return
         # Turns round and hops away to the right, fading
         t = min(1.0, (self.time - self._defeated_at) / self.DEFEAT_FADE_MS)
         x += round(t * self.DEFEAT_HOP[0])
         hop = round(abs(math.sin(t * math.pi * 2)) * self.DEFEAT_HOP[1])
         alpha = int(255 * (1 - t))
-        self._draw_shadow(surface, sprite, (x, ground), alpha)
+        self._draw_shadow(surface, sprite, (x, ground), alpha=alpha)
         sprite = pygame.transform.flip(sprite, True, False)
         sprite.set_alpha(alpha)
-        self._draw_body(surface, ENEMY, sprite, sprite.get_rect(midbottom=(x, ground - hop)), flash)
+        surface.blit(sprite, sprite.get_rect(midbottom=(x, ground - hop)))
 
     @staticmethod
     def _weapon(player: Player) -> str | None:
         weapon = player.inventory.weapon
         return weapon["id"] if weapon else None
 
-    def _player_pose(self) -> str:
-        me = self.sides[PLAYER]
-        if self.time - me.hit_at < self.STRUCK_MS or me.view.hp <= 0:
-            return STRUCK
-        return (STRIKE if self.LUNGE_MS / 2 <= self.time - me.lunge_at < self.LUNGE_MS * 2
-                else READY)
-
     def _draw_player(self, surface: pygame.Surface, slide: int) -> None:
-        dx, dy, flash = self._hit_offsets(PLAYER)
-        body = battle_pose(self._player.look, self._player_pose(), self._weapon(self._player))
-        feet = self.PLAYER_FEET[0] + dx + slide, self.PLAYER_FEET[1] + dy
-        self._draw_shadow(surface, body, feet)
-        self._draw_body(surface, PLAYER, body, body.get_rect(midbottom=feet), flash)
-
-    def _draw_sparks(self, surface: pygame.Surface) -> None:
-        """Slim rays that let go of the middle, and flecks thrown further out."""
-        for spark in self._sparks:
-            t = (self.time - spark.born) / self.SPARK_MS
-            x, y = spark.pos
-            rays = []
-            for i in range(self.SPARK_RAYS):
-                a = i * math.tau / self.SPARK_RAYS + 0.3
-                far = spark.reach * (0.65 + 0.35 * (i % 2)) * ease_out(t * 1.4)
-                near, wide = far * min(0.95, 0.12 + t), 3.6 * (1 - t)
-                cos, sin, middle = math.cos(a), math.sin(a), near + (far - near) * 0.35
-                rays.append([(round(x + cos * along - sin * aside), round(y + sin * along
-                                                                         + cos * aside))
-                             for along, aside in ((near, 0), (middle, wide), (far, 0),
-                                                  (middle, -wide))])
-            for ray in rays:
-                pygame.draw.polygon(surface, self.SPARK_EDGE, ray, 3)
-            for ray in rays:
-                pygame.draw.polygon(surface, s.COLOR_WHITE if t < 0.4 else s.COLOR_TITLE_GOLD, ray)
-            for i in range(self.SPARK_FLECKS):
-                a, speed = i * 2.4, 0.8 + 0.7 * (i * 0.618 % 1)
-                far = spark.reach * speed * ease_out(t)
-                size = 2 if i % 3 and t < 0.6 else 1
-                surface.fill(s.COLOR_TITLE_GOLD if i % 2 else s.COLOR_WHITE,
-                             (round(x + math.cos(a) * far),
-                              round(y + math.sin(a) * far + 14 * t * t), size, size))
+        pose, turned = self._pose(PLAYER)
+        breath = pose in self.BREATHING and int(self.time // self.BREATH_MS) % 2 == 1
+        body = _kallinos(self._player.look, self._weapon(self._player), pose, breath, turned)
+        x, ground = self.stands_at(PLAYER)
+        self._draw_body(surface, PLAYER, body, (x + slide, ground),
+                        self._offset(self.sides[PLAYER])[2])
 
     def _draw_popups(self, surface: pygame.Surface) -> None:
         for popup in self._popups:

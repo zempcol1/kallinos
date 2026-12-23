@@ -11,8 +11,9 @@ from entities.enemy import Enemy
 from entities.player import Player
 from systems import content
 from systems.battle import ENEMY
-from systems.sprites.creatures import ATTACK, HURT, IDLE
+from systems.sprites.creatures import HURT, IDLE
 from ui import battle_hud as hud
+from ui.battle_motions import MOTIONS
 from ui.widgets import font, wrap_text
 
 DUMMY = {"id": "dummy", "name": "Dummy", "hp": 200, "attack": 3, "defense": 0, "xp_reward": 100,
@@ -138,13 +139,13 @@ def test_two_keys_in_one_frame_close_the_fight_only_once(play, fight):
 
 def test_the_enemy_shows_what_happens_to_it(play, fight):
     stage = fight()._stage
-    assert stage._enemy_pose() == IDLE
-    stage.lunge(ENEMY)
-    assert stage._enemy_pose() == ATTACK
+    assert stage._pose(ENEMY)[0] == IDLE
+    stage.act(ENEMY, MOTIONS["lunge"])
+    assert stage._pose(ENEMY)[0] == "squat"
     stage.hit(ENEMY, 3)
-    assert stage._enemy_pose() == HURT                  # a blow interrupts its attack
+    assert stage._pose(ENEMY)[0] == HURT                # a blow interrupts its attack
     play.step(60)
-    assert stage._enemy_pose() == IDLE
+    assert stage._pose(ENEMY)[0] == IDLE
 
 
 def test_names_and_descriptions_fit_the_panels():

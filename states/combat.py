@@ -18,6 +18,7 @@ from systems import content, controls
 from systems.battle import ENEMY, PLAYER, Battle, Event, Reward
 from ui import battle_hud as hud
 from ui.battle_hud import Row
+from ui.battle_motions import MOTIONS, motion_for
 from ui.battle_stage import BattleStage
 from ui.menu import Menu
 from ui.rewards import LevelCard, Reveal, Spoils
@@ -57,9 +58,9 @@ class Combat(State):
 
     # How long an event stays before the next one (ms); confirm skips ahead
     MESSAGE_MS = 1200
-    RESULT_MS = 900                 # a number or effect without a text of its own
-    FLURRY_MS = 320                 # between the hits of one attack
-    WINDUP_MS = BattleStage.LUNGE_MS // 2    # the hit lands halfway through the lunge
+    RESULT_MS = 780                 # a number or effect without a text of its own
+    FLURRY_MS = 320                 # between results that the motion has no moment for
+    RESULTS = ("hit", "miss", "heal", "guard")
     MUSIC_STOP_MS = 300
 
     def __init__(self, game: Game) -> None:
@@ -86,7 +87,7 @@ class Combat(State):
         battle = Battle(params["player"], params["enemy"], params.get("can_flee", True))
         self._battle = battle
         self._stage = BattleStage(battle.player, battle.views(), battle.enemy.max_hp,
-                                  params.get("place"))
+                                  params.get("place"), self.game.audio.play)
         self._actions.reset()
         self._on_victory = params.get("on_victory")
         self._hint = params.get("hint")
@@ -192,6 +193,7 @@ class Combat(State):
 
     def _next_event(self) -> None:
         if not self._events:
+            self._stage.show(self._battle.views())
             self._round_over()
             return
         event = self._events.pop(0)
@@ -199,29 +201,41 @@ class Combat(State):
             self._message = event.text
         self._stage.show(event.views)
         self._show(event)
-        self._hold = self._hold_for(event, self._events[0] if self._events else None)
+        following = self._events[0] if self._events else None
+        if following and following.kind == "miss":
+            self._stage.dodge(following.side)
+        self._hold = self._hold_for(event, following)
 
     def _hold_for(self, event: Event, following: Event | None) -> float:
-        """How long an event stays: what belongs together follows quickly."""
-        results = ("hit", "miss", "heal", "guard")
-        if following and following.kind in results:
-            if event.kind == "act":
-                return self.WINDUP_MS
-            if event.kind in ("hit", "miss"):
-                return self.FLURRY_MS
-        return self.RESULT_MS if event.kind in results else self.MESSAGE_MS
+        """How long an event stays: until the next hit of the motion lands, or long enough
+        to read it and for everybody to be back in their place."""
+        if following and following.kind in self.RESULTS:
+            due = self._stage.until_landing(self._doer(following))
+            return self.FLURRY_MS if due is None else due
+        shown = self.RESULT_MS if event.kind in self.RESULTS else self.MESSAGE_MS
+        return max(shown, self._stage.busy)
+
+    @staticmethod
+    def _doer(result: Event) -> str:
+        """Whose action a result belongs to: hits come from the other side."""
+        if result.kind in ("hit", "miss"):
+            return PLAYER if result.side == ENEMY else ENEMY
+        return result.side
 
     def _show(self, event: Event) -> None:
         """The animation and sound of one event."""
         stage, side = self._stage, event.side
         sound = event.sound
+        if event.kind in self.RESULTS:
+            stage.land(self._doer(event))
         if event.kind == "act":
-            if event.attacks:
-                stage.lunge(side)
+            stage.act(side, motion_for(event.action, side), sound)
+            sound = None                # the motion knows when
         elif event.kind == "hit":
             stage.hit(side, event.amount, event.crit)
             sound = "crit" if event.crit else "hit" if side == ENEMY else "hurt"
         elif event.kind == "miss":
+            stage.miss(side)
             stage.popup(side, "Miss", s.COLOR_TEXT_LIGHT, stage.WORD_SIZE)
             sound = "miss"
         elif event.kind == "heal":
@@ -235,13 +249,13 @@ class Combat(State):
             stage.glow(side, s.COLOR_SAND)
             sound = "status"
         elif event.kind == "tick" and event.amount:
-            stage.hit(side, event.amount)
+            stage.hit(side, event.amount, blow=False)
             sound = "hurt"
         elif event.kind == "phase":
             stage.glow(side, s.COLOR_TITLE_GOLD)
             sound = event.sound or "chime"
-        elif event.kind == "flee" and event.amount:
-            sound = "swoosh"
+        elif event.kind == "flee":
+            stage.act(side, MOTIONS["flee" if event.amount else "balk"])
         if sound:
             self.game.audio.play(sound)
 

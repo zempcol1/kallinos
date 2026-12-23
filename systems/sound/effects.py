@@ -36,6 +36,8 @@ def effects() -> dict[str, Samples]:
     """name → samples, already at the volume they are meant to be heard at."""
     croak = sequence(*[(tone(112 - i * 12, 0.14, THROAT, 0.015, 0.08, glide=-0.25, vibrato=0.06),
                         i * 0.17) for i in range(2)])
+    bellow = sequence(*[(tone(98 - i * 5, 0.2, THROAT, 0.02, 0.12, glide=-0.2, vibrato=0.08),
+                         i * 0.16) for i in range(4)])
     sounds = {
         # Menus and text
         "menu_move": (_string("D4", 0.1), 0.11),
@@ -58,6 +60,10 @@ def effects() -> dict[str, Samples]:
         "heal": (room(_strum("E4 G4 B4 E5", 0.08, 0.9)), 0.26),
         # Fights
         "swoosh": (fade_edges(noise(0.38, 900, 0.17, "swoosh"), 0.06, 0.15), 0.2),
+        "swing": (fade_edges(noise(0.16, 700, 0.07, "swing"), 0.05, 0.07), 0.15),
+        "dust": (fade_edges(noise(0.3, 1000, 0.12, "dust"), 0.02, 0.18), 0.15),
+        "munch": (sequence(*[(fade_edges(noise(0.07, 640, 0.03, f"munch {i}"), 0.012, 0.03),
+                              i * 0.15) for i in range(3)]), 0.15),
         "miss": (fade_edges(noise(0.2, 1100, 0.09, "miss"), 0.03, 0.08), 0.18),
         "hit": (_drum(125, 0.18, 0.8), 0.44),
         "hurt": (_drum(92, 0.22, 0.9), 0.46),
@@ -68,6 +74,7 @@ def effects() -> dict[str, Samples]:
         "status": (sequence((tone(330, 0.2, REED, 0.02, 0.09, glide=-0.3), 0),
                             (tone(262, 0.24, REED, 0.02, 0.1, glide=-0.3), 0.12)), 0.2),
         "croak": (croak, 0.34),
+        "bellow": (room(bellow), 0.4),
         "defeat": (room(_strum("A3 F3 E3", 0.42, 1.6, 0.998)), 0.38),
         # Gains: a coin on the palm; ``tally_0`` to ``tally_7`` climb with a bar that fills
         "coin": (sequence((_string("B4", 0.12, 1500), 0), (_string("E5", 0.18, 1500), 0.05)),

@@ -18,7 +18,7 @@ from systems.sprites.paint import (
     tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.pediment import GLAZE, owl, sphinx
+from systems.sprites.pediment import owl, sphinx
 from systems.sprites.pixel_art import cached
 from systems.sprites.shrines import ASH, EMBERS
 
@@ -340,19 +340,23 @@ def water_basin(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
 # ── The maiden ───────────────────────────────────────────────────────────────
 
-# Her face, a little smiling, almond eyes. Digits are marble, dark to light; k r painted
+# Her face: level brows, almond eyes painted long ago, cheeks lifted by the archaic smile.
+# Digits are marble, dark to light; b brows, k e eyes, r lips, p the last blush
 _MAIDEN = (
     "..56777665..",
     ".5677777654.",
-    ".6777777765.",
-    ".6kk77kk765.",
-    ".67b77b7665.",
-    ".6777677654.",
-    ".5777667654.",
-    ".5777rr6654.",
-    "..57666654..",
+    ".6777777665.",
+    ".67bb77bb65.",
+    ".6777777665.",
+    ".67kk77kk55.",
+    ".677e776e55.",
+    ".5777785654.",
+    ".5p5r77r4p..",
+    "..577rr654..",
     "...566654...",
 )
+# Marble that a hundred summers have warmed
+_PARIAN = Ramp((104, 88, 82), (152, 132, 114), (194, 174, 146), (218, 201, 172), (236, 223, 197))
 
 
 @cached
@@ -380,9 +384,9 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
     fan = np.sin((x - cx + 0.10 * (up - 18)) * 1.75 + 0.3)
     round_ = round_ + 0.55 * fan * (up < 20) + 1.0 * dome(shape, cx - 2.6, neck + 7, 2.8, 2.8) \
         + 1.0 * dome(shape, cx + 2.6, neck + 7, 2.8, 2.8)
-    pic.paint(dress, tones(light(round_) - 0.06, MARBLE, grain, 0.04, steps=12))
+    pic.paint(dress, tones(light(round_) - 0.06, _PARIAN, grain, 0.04, steps=12))
     feet = (np.abs(np.abs(x - cx + 0.4) - 2.3) < 1.7) & (up > -1.6) & (up <= 0.4)
-    pic.paint(feet, tones(0.62 - 0.03 * (x - cx), MARBLE))
+    pic.paint(feet, tones(0.62 - 0.03 * (x - cx), _PARIAN))
     worn = fractal(shape, 4, "worn", *seed) > 0.44
     mantle = dress & (up > 14) & (up < 31) & (x - cx > -6 + (31 - up) * 0.52) \
         if variant % 2 == 0 else dress & (up > 19) & (up < 34)
@@ -402,7 +406,7 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
                              (cx - 3.6, neck + 13, 1.5)], 0.03)):
         arm = limb(shape, points)
         pic.shade((np.roll(arm, (1, 1), (0, 1)) > 0.3) & dress, 0.30)
-        pic.mould(arm, MARBLE, bright, grain, 0.04)
+        pic.mould(arm, _PARIAN, bright, grain, 0.04)
     fruit = dome(shape, cx - 2.4, neck + 12.4, 2.4, 2.4, 2.2)
     pic.mould(fruit, RED, 0.02, above=0.2)
     greenery.dot(pic, int(cx - 2.4), int(neck + 9.6), RED.dark)
@@ -410,18 +414,19 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
     # Hair in long locks over the shoulders, a painted crown
     head = neck - 11
     pic.mould(limb(shape, [(cx, head + 4, 6.6), (cx, head + 8, 6.4)]), FADED_HAIR, -0.06, grain)
-    pic.mould(limb(shape, [(cx, head + 9, 2.8), (cx, neck + 2, 2.6)]), MARBLE, -0.10, grain)
+    pic.mould(limb(shape, [(cx, head + 9, 2.8), (cx, neck + 2, 2.6)]), _PARIAN, -0.10, grain)
     for dx in (-5.4, -3.6, 3.8, 5.6):
         lock = limb(shape, [(cx + dx * 0.95, head + 7, 1.3), (cx + dx * 0.9, neck + 8, 1.0)])
         waves = 0.18 * (np.floor(y) % 3 == 0)
         pic.mould(lock, FADED_HAIR, -0.02 - waves, above=0.3)
-    skin = [greenery.ramp_color(MARBLE, tone / 8 - 0.06) for tone in range(9)]
+    skin = [greenery.ramp_color(_PARIAN, tone / 8 - 0.06) for tone in range(9)]
     for row, marks in enumerate(_MAIDEN):
         for column_, mark in enumerate(marks):
             if mark == ".":
                 continue
             color = skin[int(mark)] if mark.isdigit() else \
-                {"k": GLAZE.light, "b": (96, 70, 62), "r": RED.mid}[mark]
+                {"k": (92, 70, 64), "e": (158, 130, 112), "b": (172, 146, 120),
+                 "r": (186, 124, 102), "p": (220, 184, 156)}[mark]
             greenery.dot(pic, int(cx) - 6 + column_, int(head) + 1 + row, color)
     fringe = limb(shape, [(cx - 5, head + 2.4, 1.2), (cx, head + 0.8, 1.5),
                           (cx + 5, head + 2.4, 1.2)])

@@ -210,3 +210,6 @@ __marimo__/
 PLAN.md
 CLAUDE.md
 design.md
+
+# Local working copies and tool settings
+.claude/

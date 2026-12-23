@@ -98,6 +98,22 @@ def test_story_checks_what_people_and_things_say(world):
             Story({**room, key: [entry]})
     with pytest.raises(ScriptError, match="needs a script or a list of lines"):
         Story({**room, "npcs": [{"id": "sage", "dialogue": [{"set_flag": "met"}]}]})
+    with pytest.raises(ScriptError, match="bare lines can't stand beside reactions"):
+        Story({**room, "npcs": [{"id": "sage", "dialogue": ["Hello.", {"lines": ["Hi."]}]}]})
+
+
+@pytest.mark.parametrize("key, entry", [
+    ("npcs", {"id": "sage"}), ("objects", {"type": "well"}), ("collisions", {}),
+    ("item_pickups", {}), ("warps", {"to_map": "room"}),
+])
+def test_story_checks_every_condition_of_the_map(world, key, entry):
+    for condition, problem in (({"flags": "met"}, "needs exactly one of"),
+                               ({"has_item": "sword"}, "unknown item")):
+        with pytest.raises(ScriptError, match=problem):
+            Story({**world["map"], key: [{**entry, "condition": condition}]})
+        said = {"id": "sage", "dialogue": [{"lines": ["Hi."], "condition": condition}]}
+        with pytest.raises(ScriptError, match=problem):
+            Story({**world["map"], "npcs": [said]})
 
 
 # ── Flow ─────────────────────────────────────────────────────────────────────

@@ -2,11 +2,14 @@
 
 He sits half turned towards Kallinos, who stands in front of him to the left. The far
 limbs come first, then the body, the folded hind leg, and last the head, which is all
-that moves while he waits: his throat breathes, now and then he blinks.
+that moves while he waits: his throat breathes, now and then he blinks. To leap he
+squats and stretches; his tongue is painted over the finished frog, on a wider canvas.
 """
 
 from __future__ import annotations
 
+import functools
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -14,13 +17,17 @@ import numpy as np
 import pygame
 
 from systems.sprites.modelling import Model, Space, Spot, between
-from systems.sprites.paint import Array, blur, distance, dome, fractal, grid, light, noise, rng
+from systems.sprites.paint import (
+    Array, Picture, blur, distance, dome, fractal, grid, light, noise, rng,
+)
 from systems.sprites.palette import Ramp
 from systems.sprites.people_tones import contour
 from systems.sprites.pixel_art import cached
 
-_SPACE = Space(300, 136)            # wide enough for the tongue
+_SPACE = Space(300, 136)            # wide enough for a leap
+_LASH = Space(560, 136)             # and for his tongue
 _at, _form = _SPACE.at, _SPACE.form
+_JOINT = (-8, 50)                   # where the head is hinged: the corner of the mouth
 
 _BACK = Ramp((38, 38, 36), (62, 64, 42), (98, 102, 54), (142, 142, 72), (192, 184, 106))
 _BELLY = Ramp((110, 96, 74), (154, 138, 98), (196, 180, 130), (224, 212, 164), (242, 234, 198))
@@ -38,15 +45,28 @@ class Frog:
     """How he holds himself."""
 
     puff: float = 0.0               # 0-1, how full the throat is
+    swell: float = 0.0              # 0-1, how far the whole body is blown up
+    sink: float = 0.0               # px the body is pressed down to the ground
     head: Spot = (0.0, 0.0)         # the head is moved by this
-    reach: float = 0.0              # the body leaps forward by this many px
+    tilt: float = 0.0               # degrees the snout is lifted
+    reach: float = 0.0              # the body leans forward by this many px
     eyes: str = "open"              # open, shut, squeezed
-    mouth: str = "closed"           # closed, gaping, grimace
+    mouth: str = "closed"           # closed, gaping, wide, grimace
+    tongue: Spot | None = None      # where the tip of the tongue is
+    leaping: bool = False           # stretched out in the air
 
 
-def _warts(model: Model, spots: int, box: tuple[float, float, float, float], name: str) -> Array:
-    """Small round bumps in a box (left, low, right, high), to add to a height field."""
-    dice, bumps = rng(name), np.zeros(model.pic.shape)
+@functools.cache
+def _pattern(name: str, cell: tuple[int, int], tall: int = 0) -> Array:
+    """A texture of his skin; every pose uses the same one."""
+    height, width = _SPACE.shape
+    return fractal((height + tall, width), cell, name, octaves=2)
+
+
+@functools.cache
+def _bumps(spots: int, box: tuple[float, float, float, float], name: str) -> Array:
+    """Small round warts in a box (left, low, right, high)."""
+    dice, bumps = rng(name), np.zeros(_SPACE.shape)
     left, low, right, high = box
     for _ in range(spots):
         size = dice.uniform(1.6, 3.4)
@@ -58,31 +78,49 @@ def _warts(model: Model, spots: int, box: tuple[float, float, float, float], nam
     return bumps
 
 
+def _moved(field: Array, by: Spot) -> Array:
+    """A texture or bumps, carried along with a part of him that has moved."""
+    right, up = round(by[0]), round(by[1])
+    return np.roll(field, (-up, right), (0, 1)) if right or up else field
+
+
 def _hide(model: Model, field: Array, name: str, *, dim: float = 0.0, warts: Array | float = 0.0,
-          belly: Array | None = None, shadow: float = 0.34, blotches: float = 0.62) -> Array:
-    """Paint one part in wet, blotched skin, pale where ``belly`` says."""
-    shape = model.pic.shape
-    skin = 0.10 * (fractal(shape, (5, 4), f"skin {name}", octaves=2) - 0.5)
+          belly: Array | None = None, shadow: float = 0.34, blotches: float = 0.62,
+          moved: Spot = (0, 0)) -> Array:
+    """Paint one part in wet, blotched skin, pale where ``belly`` says.
+
+    ``moved`` is how far the part is from where it sits at rest: its blotches go with it.
+    """
+    skin = 0.10 * (_moved(_pattern(f"skin {name}", (5, 4)), moved) - 0.5)
     form = field + warts * (field > 2)
     inside = model.lay(form, _BACK, dim=dim, texture=skin, relief=0.85, shadow=shadow)
     if belly is not None:
         model.lay(form, _BELLY, where=inside & belly, dim=dim, texture=skin * 0.6, shadow=0, rim=0)
-    y, x = grid(shape)
-    tall = shape[0] + shape[1] // 2, shape[1]
-    spots = fractal(tall, (9, 9), f"blotches {name}", octaves=2)[
-        (y + x / 2).astype(int), x.astype(int)]             # slanted: no straight edges
-    dark = inside & (spots > blotches)
+    dark = inside & (_moved(_slanted(f"blotches {name}"), moved) > blotches)
     if belly is not None:
         dark &= ~belly
     model.pic.paint(dark, _BLOTCH, 0.5)
     return inside
 
 
+@functools.cache
+def _slanted(name: str) -> Array:
+    """A pattern pushed over to one side: blotches without straight edges."""
+    height, width = _SPACE.shape
+    y, x = grid(_SPACE.shape)
+    return _pattern(name, (9, 9), tall=width // 2)[(y + x / 2).astype(int), x.astype(int)]
+
+
 def _glints(model: Model, field: Array, inside: Array, amount: float = 0.9) -> None:
     """The wet shine: crisp, small, only where the light falls straight on it."""
     lit = light(field, 0.95)
-    shine = inside & (lit > 0.965) & (noise(field.shape, (5, 2), "wet") > 0.56)
+    shine = inside & (lit > 0.965) & (_wet(field.shape) > 0.56)
     model.pic.paint(shine, _WET, amount * 0.6)
+
+
+@functools.cache
+def _wet(shape: tuple[int, int]) -> Array:
+    return noise(shape, (5, 2), "wet")
 
 
 # ── Limbs ────────────────────────────────────────────────────────────────────
@@ -101,57 +139,91 @@ def _toes(model: Model, wrist: Spot, tips: Sequence[Spot], thick: float, dim: fl
         model.lay(toe, _BACK, dim=dim + 0.03 * (number % 2), relief=0.8, shadow=0.3, steps=6)
 
 
-def _hind_leg(model: Model, reach: float) -> None:
+def _hind_leg(model: Model, frog: Frog) -> None:
     """Thigh and shank folded together, the long foot flat in front of them."""
-    hip, knee, heel = (50, 30), (13 + reach * 0.4, 33), (52, 11)
+    low = 0.6 * frog.sink
+    hip, knee, heel = (50, 30 - low), (13 + frog.reach * 0.4, 33 - low), (52, 11)
     _toes(model, (34, 6), ((-3, 2.5), (3, 0.5), (12, -0.6), (22, -1)), 3.6, 0.04, web=True)
     foot = _form(((*heel, 6), (34, 6.5, 4.6)))
     model.lay(foot, _BACK, dim=0.05)
-    shank = _form(((knee[0] + 1, knee[1] - 8, 7), (32, 18, 7.6), (*heel, 5.4)))
+    shank = _form(((knee[0] + 1, knee[1] - 8, 7), (32, 18 - low * 0.4, 7.6), (*heel, 5.4)))
     _hide(model, shank, "shank", dim=0.07)
     thigh = _form(((*hip, 17), (*between(hip, knee, 0.5), 15.5), (*knee, 10)))
     thigh = blur(thigh, 2) * (thigh > 0)
-    inside = _hide(model, thigh, "thigh", shadow=0.1, blotches=0.58,
-                   warts=_warts(model, 26, (8, 22, 62, 48), "thigh warts"))
+    warts = _moved(_bumps(26, (8, 22, 62, 48), "thigh warts"), (0, -low))
+    inside = _hide(model, thigh, "thigh", shadow=0.1, blotches=0.58, warts=warts, moved=(0, -low))
     _glints(model, thigh, inside)
 
 
-def _fore_leg(model: Model, near: bool, reach: float) -> None:
-    """A short arm, elbow out, fingers turned in."""
-    lift = 0.35 * reach
+def _stretched_leg(model: Model, near: bool) -> None:
+    """A hind leg that has just kicked off: thigh, shank and foot in one long line."""
+    aside, up, dim = (0, 0, 0.0) if near else (-13, 7, 0.16)
+    hip, knee, heel, ball = ((x + aside, y + up)
+                             for x, y in ((45, 38), (75, 25), (100, 33), (115, 20)))
+    tips = [(ball[0] + x, ball[1] + y) for x, y in ((9, -15), (15, -12), (20, -7), (21, -1))]
+    _toes(model, ball, tips, 3.2, dim + 0.04, web=True)
+    model.lay(_form(((*heel, 5), (*ball, 4))), _BACK, dim=dim + 0.05)
+    _hide(model, _form(((*knee, 7.6), (*between(knee, heel, 0.4), 7.4), (*heel, 4.8))), "shank",
+          dim=dim + 0.05)
+    thigh = _form(((*hip, 16), (*between(hip, knee, 0.5), 13), (*knee, 8.4)))
+    inside = _hide(model, blur(thigh, 1) * (thigh > 0), "thigh", dim=dim, shadow=0.1, blotches=0.58)
     if near:
-        shoulder, elbow, wrist = (-20, 34 - lift), (-9, 19), (-22, 7)
+        _glints(model, thigh, inside)
+
+
+def _fore_leg(model: Model, frog: Frog, near: bool) -> None:
+    """A short arm, elbow out, fingers turned in; stretched ahead of him in a leap."""
+    reach, lift = frog.reach, 0.35 * frog.reach
+    high = 8 * frog.swell - 0.7 * frog.sink
+    if frog.leaping:
+        shoulder, elbow, wrist = (-24, 48), (-38, 34), (-58, 33)
+        tips, dim = ((-73, 38), (-76, 32), (-74, 26), (-67, 22)), 0.0
+        if not near:
+            shoulder, elbow, wrist, *tips = ((x - 12, up + 8)
+                                             for x, up in (shoulder, elbow, wrist, *tips))
+            dim = 0.14
+    elif near:
+        shoulder, elbow, wrist = (-20, 34 - lift + high), (-9, 19 + high * 0.5), (-22, 7)
         tips, dim = ((-41, 2), (-34, -0.6), (-25, -1.4), (-14, 0)), 0.0
     else:
-        shoulder, elbow, wrist = (-47, 32 - lift), (-56, 19), (-55, 8)
+        shoulder, elbow, wrist = (-47, 32 - lift + high), (-56, 19 + high * 0.5), (-55, 8)
         tips, dim = ((-72, 5), (-67, 2.4), (-59, 1.4)), 0.14
     shoulder, elbow, wrist, *tips = ((x - reach, up + lift)
                                      for x, up in (shoulder, elbow, wrist, *tips))
     _toes(model, wrist, tips, 3.4 if near else 3, dim)
     arm = _form(((*shoulder, 10 if near else 8), (*elbow, 7), (*wrist, 4.6)))
     inside = _hide(model, arm, "arm" if near else "far arm", dim=dim,
-                   warts=_warts(model, 7, (-26, 14, -6, 38), "arm warts") if near else 0.0)
+                   warts=_bumps(7, (-26, 14, -6, 38), "arm warts") if near else 0.0)
     if near:
         _glints(model, arm, inside)
 
 
 # ── Body and head ────────────────────────────────────────────────────────────
 
-def _body(model: Model, reach: float, breath: float) -> None:
+def _body(model: Model, frog: Frog) -> None:
     """The heavy back, humped where the hips are, and the pale belly."""
-    shape = model.pic.shape
-    chest = -26 - reach * 0.8, 43 + breath
-    body = _form(((56, 27, 18), (30, 42, 24), (2, 45 + breath, 27), (*chest, 25)),
-                 ((44, 24, 20), (0, 28, 24), (chest[0], 30, 20)))
+    shape, reach = model.pic.shape, frog.reach
+    full, high = 11 * frog.swell, 8 * frog.swell + 1.2 * frog.puff - frog.sink
+    chest = -26 - reach * 0.8, 43 + high
+    if frog.leaping:
+        body = _form(((54, 38, 14), (32, 47, 19), (4, 55, 23), (-26, 59, 22)),
+                     ((46, 32, 13), (6, 43, 20), (-28, 49, 18)))
+    else:
+        body = _form(((56, 27 + high * 0.3, 18 + full * 0.6), (30, 42 + high * 0.8, 24 + full),
+                      (2, 45 + high, 27 + full), (*chest, 25 + full * 0.6)),
+                     ((44, 24, 20), (0, 28 + high * 0.5, 24 + full * 0.8), (chest[0], 30, 20)))
     body = blur(body, 3) * (body > 0)
     y, x = grid(shape)
     low = _at(0, 22)[1] - 0.16 * (x - _at(-20, 0)[0]) + 5 * noise(shape, 12, "belly line")
-    ridge = distance(shape, [_at(*spot) for spot in ((-8 - reach, 66), (20, 63), (44, 50),
-                                                     (62, 34))])
+    rise = 13 if frog.leaping else high + full
+    ridge = distance(shape, [_at(x, up + rise * share) for x, up, share in (
+        (-8 - reach, 66, 1), (20, 63, 0.8), (44, 50, 0.7), (62, 34, 0.4))])
     fold = np.clip(2.6 - ridge, 0, None) * 0.9
-    warts = np.maximum(_warts(model, 60, (-20, 30, 66, 74), "back warts"), fold)
-    inside = _hide(model, body, "back", warts=warts, blotches=0.55,
-                   belly=(y > low) & (x < _at(34, 0)[0]))
+    lifted = 0, rise * 0.8
+    warts = np.maximum(_moved(_bumps(60, (-20, 30, 66, 74), "back warts"), lifted), fold)
+    inside = _hide(model, body, "back", warts=warts, blotches=0.55, moved=lifted,
+                   belly=(y > low - rise * 0.5) & (x < _at(34, 0)[0] - 1.4 * frog.leaping
+                                                   * (y - _at(0, 40)[1])))
     model.pic.paint(inside & (ridge < 1.3), _BACK.glow, 0.35)
     _glints(model, body, inside)
 
@@ -185,19 +257,28 @@ def _eye(model: Model, at: Spot, size: float, state: str, dim: float) -> None:
     pic.paint((np.abs(x - gx - 0.5) < 1.1) & (np.abs(y - gy) < 0.6), (255, 250, 226))
 
 
-def _head(model: Model, frog: Frog) -> None:
-    """A broad flat wedge with a mouth from ear to ear, over the throat."""
+def _head(model: Model, frog: Frog) -> tuple[Array, Spot]:
+    """A broad flat wedge with a mouth from ear to ear, over the throat.
+
+    Returns where the upper jaw covers what is behind it, and the root of the tongue.
+    """
     pic, shape = model.pic, model.pic.shape
-    dx, dy = frog.head[0] - frog.reach, frog.head[1]
+    dx = frog.head[0] - frog.reach
+    dy = frog.head[1] + 5 * frog.swell - 0.8 * frog.sink
+    turn = math.radians(frog.tilt)
+    cos, sin = math.cos(turn), math.sin(turn)
 
     def on(x: float, up: float) -> Spot:
-        return x + dx, up + dy
+        """A point of the head, which turns around the corner of the mouth."""
+        x, up = x - _JOINT[0], up - _JOINT[1]
+        return _JOINT[0] + x * cos + up * sin + dx, _JOINT[1] - x * sin + up * cos + dy
 
+    moved = on(-36, 64)[0] + 36, on(-36, 64)[1] - 64
     _eye(model, on(-59, 80), 7, frog.eyes, 0.1)
     puff = frog.puff
     y, x = grid(shape)
-    if frog.mouth == "gaping":
-        _open_mouth(model, on)
+    if frog.mouth in ("gaping", "wide"):
+        _open_mouth(model, on, frog)
     else:
         sac = _form(((*on(-52, 47), 10 + 1.5 * puff),
                      (*on(-42 - 3 * puff, 41 - 4 * puff), 14 + 6 * puff),
@@ -214,8 +295,8 @@ def _head(model: Model, frog: Frog) -> None:
     xs, ys = zip(*(_at(*spot) for spot in lip))
     above = y < np.interp(x, xs, ys)
     field = np.where(above, skull, 0)
-    warts = _warts(model, 24, (*on(-46, 58), *on(6, 78)), "head warts")
-    inside = _hide(model, field, "head", warts=warts, blotches=0.66, shadow=0.45)
+    warts = _moved(_bumps(24, (-46, 58, 6, 78), "head warts"), moved)
+    inside = _hide(model, field, "head", warts=warts, blotches=0.66, shadow=0.45, moved=moved)
     line = distance(shape, [_at(*spot) for spot in lip])
     pic.paint((line < 1.0) & pic.mask, _BACK.deep)
     pic.paint((np.abs(line - 2.6) < 1.0) & inside, _BACK.light, 0.55)          # the pale lip
@@ -228,19 +309,53 @@ def _head(model: Model, frog: Frog) -> None:
     pic.paint(inside & (np.hypot((x - nx) / 1.7, y - ny) < 1), _BACK.deep)
     _glints(model, field, inside)
     _eye(model, on(-36, 81), 9.4, frog.eyes, 0.0)
+    return inside, on(-34, 45)
 
 
-def _open_mouth(model: Model, on: Callable[[float, float], Spot]) -> None:
-    """The lower jaw hangs, the tongue shoots out."""
-    jaw = _form(((*on(-64, 38), 8), (*on(-42, 35), 13), (*on(-16, 44), 13)))
+def _open_mouth(model: Model, on: Callable[[float, float], Spot], frog: Frog) -> None:
+    """The lower jaw hangs open, over the throat that gives the croak its voice."""
+    drop = 15 if frog.mouth == "wide" else 0
+    if frog.puff:
+        x, up = on(-38, 34)
+        sac = _form(((x - 6, up - drop, 11 + 5 * frog.puff), (x + 12, up - drop * 0.6, 12)))
+        model.lay(blur(sac, 1) * (sac > 0), _BELLY, relief=0.75, dim=0.04)
+    jaw = _form(((*on(-64, 38 - drop), 7), (*on(-42, 35 - drop * 0.9), 12), (*on(-16, 44), 13)))
     model.lay(blur(jaw, 1) * (jaw > 0), _BELLY, relief=0.75)
-    throat = _SPACE.outline([on(-72, 56), on(-70, 42), on(-56, 38), on(-34, 39), on(-12, 48),
-                             on(-10, 56)])
-    model.lay(throat * 1.0, _GULLET, where=throat, relief=0.4, dim=0.25, shadow=0, rim=0.5)
-    tongue = _form(((*on(-34, 44), 7), (*on(-62, 45), 6), (*on(-92, 40), 5), (*on(-116, 42), 6),
-                    (*on(-122, 45), 7)))
-    inside = model.lay(tongue, _TONGUE, relief=0.85, shadow=0.4)
-    _glints(model, tongue, inside, 1.2)
+    throat = _SPACE.outline([on(-72, 56), on(-70, 42 - drop), on(-56, 39 - drop),
+                             on(-34, 40 - drop * 0.7), on(-12, 48), on(-10, 56)])
+    x = grid(throat.shape)[1]
+    deeper = np.clip((x - _at(*on(-70, 0))[0]) / 50, 0, 1)
+    model.lay(throat * 1.0, _GULLET, where=throat, relief=0.4, dim=0.05, texture=-0.45 * deeper,
+              shadow=0, rim=0.5)
+    if not frog.tongue:                                     # it lies at the bottom of the mouth
+        bed = _form(((*on(-26, 45 - drop * 0.4), 5), (*on(-46, 42.5 - drop * 0.9), 5),
+                     (*on(-59, 42 - drop), 4.4)))
+        model.lay(bed, _TONGUE, where=(bed > 0.6) & throat, relief=0.8, dim=0.12, shadow=0.3)
+
+
+def _with_tongue(frog: Picture, head: Array, root: Spot, tip: Spot) -> Picture:
+    """The tongue shoots out from under the upper jaw: thin, with a thick sticky end."""
+    model = Model(_LASH)
+    left = (_LASH.width - _SPACE.width) // 2
+    model.pic.stamp(frog, left, 0)
+    lip = root[0] - 30, root[1] + 1
+    long = math.dist(lip, tip)
+    path = [(*root, 7), (*lip, 6)]
+    for step in range(1, 9):                                # it hangs a little, then whips up
+        share = step / 8
+        x, up = between(lip, tip, share)
+        path.append((x, up - 0.045 * long * math.sin(math.pi * share),
+                     3.6 + 2.2 * (1 - share) + 4.4 * share ** 6))
+    field = model.form(path)
+    over = np.zeros(_LASH.shape, bool)
+    over[:, left:left + _SPACE.width] = head
+    part = Model(_LASH)
+    inside = part.lay(np.where(over, 0, field), _TONGUE, relief=0.85, shadow=0)
+    _glints(part, field, inside, 1.2)
+    contour(part.pic)
+    part.pic.alpha *= ~over
+    model.pic.stamp(part.pic, 0, 0)
+    return model.pic
 
 
 @cached
@@ -248,10 +363,16 @@ def frog(pose: Frog) -> pygame.Surface:
     """The frog in one pose, standing in the middle of the sprite's lower edge."""
     model = Model(_SPACE)
     model.fallen = _FALLEN
-    _fore_leg(model, near=False, reach=pose.reach)
-    _body(model, pose.reach, 1.2 * pose.puff)
-    _hind_leg(model, pose.reach)
-    _head(model, pose)
-    _fore_leg(model, near=True, reach=pose.reach)
+    if pose.leaping:
+        _stretched_leg(model, near=False)
+    _fore_leg(model, pose, near=False)
+    _body(model, pose)
+    if pose.leaping:
+        _stretched_leg(model, near=True)
+    else:
+        _hind_leg(model, pose)
+    skull, root = _head(model, pose)
+    _fore_leg(model, pose, near=True)
     contour(model.pic)
-    return model.pic.surface()
+    pic = _with_tongue(model.pic, skull, root, pose.tongue) if pose.tongue else model.pic
+    return pic.surface()

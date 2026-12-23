@@ -8,7 +8,8 @@
       "description": "Swing with your whole body. Hits hard, sometimes only air.",
       "text": "You swing with all your might!",
       "power": 1.6,
-      "accuracy": 0.85
+      "accuracy": 0.85,
+      "motion": "sweep"
     },
     {
       "id": "grit_teeth",
@@ -19,7 +20,8 @@
       "text": "You grit your teeth and hold on!",
       "heal": 5,
       "guard": 3,
-      "first": true
+      "first": true,
+      "motion": "brace"
     },
     {
       "id": "quick_jabs",
@@ -29,7 +31,8 @@
       "description": "Three hasty pokes, one after the other.",
       "text": "You jab, and jab again!",
       "power": 0.75,
-      "hits": 3
+      "hits": 3,
+      "motion": "jabs"
     },
     {
       "id": "dust_throw",
@@ -38,7 +41,8 @@
       "cost": 3,
       "description": "Not heroic. Slows the enemy, and may leave it reeling.",
       "text": "You fling dust in its eyes!",
-      "inflict": {"slow": 1.0, "stun": 0.4}
+      "inflict": {"slow": 1.0, "stun": 0.4},
+      "motion": "throw"
     }
   ]
 }

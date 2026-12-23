@@ -35,6 +35,7 @@ class View:
     statuses: tuple[tuple[str, int], ...]    # (status id, turns left)
     menos: int
     sprite: str | None                       # enemies: which sprite (phases can change it)
+    guarded: bool = False                    # the next attack will do less
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class Event:
     amount: int = 0
     crit: bool = False
     status: str | None = None
-    attacks: bool = False        # act: the user lunges at the other side
+    action: Action | None = None # act: what is being done
     sound: str | None = None
 
 
@@ -121,6 +122,7 @@ class Battle:
     FLEE_RANGE = (0.2, 0.95)
     MENOS_PER_HIT = 2           # gained when a plain attack lands
     MENOS_PER_WOUND = 2         # gained when the enemy's attack lands
+    ITEM_MOTION = "eat"         # how an item is used that names no motion of its own
 
     def __init__(self, player: Player, enemy: Enemy, can_flee: bool = True,
                  rng: random.Random | None = None) -> None:
@@ -158,7 +160,8 @@ class Battle:
         """Both sides as they are right now."""
         return {side: View(fighter.body.hp, tuple(fighter.statuses.items()),
                            self.menos if side == PLAYER else 0,
-                           self.enemy.sprite if side == ENEMY else None)
+                           self.enemy.sprite if side == ENEMY else None,
+                           fighter.guard > 0)
                 for side, fighter in self._sides.items()}
 
     def can_afford(self, skill: dict) -> bool:
@@ -168,10 +171,10 @@ class Battle:
 
     def attack(self) -> list[Event]:
         """Strike with the equipped weapon (or bare fists)."""
-        weapon = self.player.inventory.weapon
+        weapon = self.player.inventory.weapon or {}
         means = f"the {weapon['name']}" if weapon else "your bare fists"
         action = Action(text=f"You strike with {means}!", power=1,
-                        damage_type=weapon.get("damage_type") if weapon else None)
+                        damage_type=weapon.get("damage_type"), motion=weapon.get("motion"))
         return self._round(action, builds_menos=True)
 
     def defend(self) -> list[Event]:
@@ -188,7 +191,8 @@ class Battle:
     def use_item(self, item: dict) -> list[Event]:
         """Consume one of ``item`` from the player's inventory."""
         self.player.inventory.remove_item(item["id"])
-        return self._round(Action.from_data(item, text=f"You use the {item['name']}.", first=True))
+        return self._round(Action.from_data({"motion": self.ITEM_MOTION, **item},
+                                            text=f"You use the {item['name']}.", first=True))
 
     def flee(self) -> list[Event]:
         """Try to get away; on a failure the enemy gets its turn."""
@@ -267,8 +271,7 @@ class Battle:
         if user.side == PLAYER:
             self.menos -= action.cost       # paid here: a stun before the turn costs nothing
         if action.text:
-            self._emit("act", user.side, action.text, attacks=action.power > 0,
-                       sound=action.sound)
+            self._emit("act", user.side, action.text, action=action, sound=action.sound)
         if action.power:
             self._strike(user, target, action, builds_menos)
             if user.down or target.down:

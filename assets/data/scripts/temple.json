@@ -5,7 +5,7 @@
         ["Elder Theron", "You came. And you brought it with you."],
         ["Kallinos", "This? It's only a branch. It was lying under the olive tree."],
         ["Elder Theron", "Athena's tree does not drop its branches for just anyone."],
-        ["Kallinos", "...Maybe it was windy?"],
+        ["Kallinos", "...Maybe it was windy?", "worried"],
         ["Elder Theron", "Perhaps. Keep it close all the same."],
         ["Elder Theron", "And if it ever does something a branch should not, come to me first."]
       ]},

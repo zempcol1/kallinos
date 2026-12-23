@@ -15,7 +15,7 @@ from entities.item_pickup import ItemPickup
 from entities.npc import NPC
 from entities.player import Player
 from entities.prop import Prop
-from entities.reactions import spoken
+from entities.reactions import Line, Lines, spoken
 from entities.warp import Warp
 from game.state_machine import State
 from story import MapScript
@@ -118,6 +118,8 @@ class Exploration(State):
 
         self._script = MapScript(self)
         self._script.on_load()
+        ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
+        self.game.preloader.want((name, session.check) for name in dict.fromkeys(ways))
         self._fade.fade_in(self._on_faded_in)
 
     def resume(self) -> None:
@@ -220,13 +222,13 @@ class Exploration(State):
             self.show_toast(f"Level {level_up.level}!")
             self.game.audio.play("victory")
 
-    def push_dialogue(self, lines: list[tuple[str, str]],
+    def push_dialogue(self, lines: Lines,
                       on_complete: Callable[[], None] | None = None) -> None:
         """Show dialogue; ``on_complete`` is called once the last line is dismissed."""
         self._push("dialogue", {"lines": lines, "on_complete": on_complete,
                                 "looks": self._speaker_looks()})
 
-    def push_choice(self, question: tuple[str, str], options: list[str],
+    def push_choice(self, question: Line, options: list[str],
                     on_choice: Callable[[int], None]) -> None:
         """Ask the player something; ``on_choice`` gets the index of their answer."""
         self._push("dialogue", {"lines": [question], "options": options, "on_choice": on_choice,

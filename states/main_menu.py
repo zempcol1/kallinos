@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 import settings as s
+from game.session import GameSession
 from game.state_machine import State
 from systems import controls, save
 from systems.sprites import laurel, title
@@ -88,12 +89,20 @@ class MainMenu(State):
         self.game.audio.play_music("title")
         self.game.audio.play_soundscape("sea")
         self._saved = save.newest()
+        self._prepare_maps()
         self._menu.reset()
         if self._saved:
             self._menu.selected = self.MENU_OPTIONS.index(self.CONTINUE)
         self._time = 0.0
         self._leaving_at = None
         self._notice_at = self.NEVER
+
+    def _prepare_maps(self) -> None:
+        """Have the maps behind "Continue" and "New Game" painted while the title shows."""
+        sessions = [GameSession(s.START_MAP)]
+        if self._saved:
+            sessions.insert(0, GameSession.from_dict(self._saved.session))
+        self.game.preloader.want((session.current_map, session.check) for session in sessions)
 
     # ── Input ────────────────────────────────────────────────────────────────
 

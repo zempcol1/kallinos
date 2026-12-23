@@ -11,7 +11,7 @@ import settings as s
 from entities.npc import NPC
 from systems import content
 from systems.sprites import (
-    DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
+    DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
     enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
@@ -21,14 +21,9 @@ from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_dress import OUTFITS
-from systems.sprites.portrait_faces import FACES
 from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
-from systems.sprites.vase_dress import OUTFITS as VASE_OUTFITS
-from systems.sprites.vase_hair import HAIR as VASE_HAIR
-from systems.sprites.vase_portraits import vase_portrait
-from systems.sprites.vase_profiles import MOODS
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
@@ -40,14 +35,15 @@ OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1
                 "firewood": (2, 1), "donkey": (2, 2), "house": (7, 4), "temple": (11, 10),
                 "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3),
                 "cypress": (2, 4), "plane_tree": (7, 8), "aleppo_pine": (4, 5),
-                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1),
-                "notice_board": (2, 2), "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2),
-                "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),
-                "loom": (2, 2), "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2),
-                "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
+                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "notice_board": (2, 2),
+                "rug": (3, 2), "bed": (1, 2), "table": (2, 1), "stool": (1, 1), "hearth": (2, 2),
+                "shelf": (2, 2), "loom": (2, 2), "chest": (1, 1), "altar": (2, 2),
+                "brazier": (1, 2), "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
                 "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
-                "olive_press": (2, 2), "beehives": (2, 2), "grape_arbor": (3, 3),
-                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1)}
+                "olive_press": (3, 3), "beehives": (2, 2), "grape_arbor": (3, 3),
+                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1), "cart": (3, 2),
+                "drying_rack": (2, 1), "trough": (2, 1), "baskets": (1, 1), "goat": (2, 2),
+                "hens": (1, 1), "dog": (1, 1), "cat": (1, 1)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -93,38 +89,12 @@ def test_outfits_on_the_map_and_in_battle(outfit):
     assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
 
 
-def test_portraits_know_every_style_of_the_map_sprites():
-    assert set(HAIR) == set(HAIR_STYLES)
-    assert set(OUTFITS) == set(GARMENTS)
-
-
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
     assert has_pixels(battle_pose(PLAYER_LOOK, "ready"))
     assert has_pixels(battle_pose(PLAYER_LOOK, "strike"))
     assert has_pixels(character_shadow())
     assert app_icon(s.ICON_SIZE).get_size() == (s.ICON_SIZE, s.ICON_SIZE)
-
-
-@pytest.mark.parametrize("face", sorted(FACES))
-@pytest.mark.parametrize("bearded", (False, True))
-def test_portraits_talk_and_blink(face, bearded):
-    look = Look(tunic=(80, 130, 200), face=face, bearded=bearded, freckles=True)
-    frames = set()
-    for mouth in range(MOUTHS):
-        for lids in range(LIDS):
-            bust = portrait(look, mouth, lids)
-            assert bust.get_size() == (PORTRAIT_SIZE,) * 2
-            frames.add(pygame.image.tobytes(bust, "RGBA"))
-    assert len(frames) == MOUTHS * LIDS     # every step looks different
-
-
-@pytest.mark.parametrize("hair_style", sorted(HAIR))
-@pytest.mark.parametrize("outfit", sorted(OUTFITS))
-def test_portraits_wear_everything(hair_style, outfit):
-    for extras in ({}, {"headband": (180, 60, 50), "charm": True}, {"wreath": True}):
-        look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, **extras)
-        assert has_pixels(portrait(look))
 
 
 def _speakers() -> dict[str, Look]:
@@ -142,8 +112,8 @@ def _fills_its_frame(bust: pygame.Surface) -> bool:
 
 
 @pytest.mark.parametrize("look", _speakers().values(), ids=_speakers())
-def test_vase_portraits_talk_and_blink(look):
-    busts = [vase_portrait(look, mouth, lids) for mouth in range(MOUTHS) for lids in range(LIDS)]
+def test_portraits_talk_and_blink(look):
+    busts = [portrait(look, mouth, lids) for mouth in range(MOUTHS) for lids in range(LIDS)]
     assert all(_fills_its_frame(bust) for bust in busts)
     assert len({pygame.image.tobytes(bust, "RGB") for bust in busts}) == len(busts)
 
@@ -151,17 +121,21 @@ def test_vase_portraits_talk_and_blink(look):
 @pytest.mark.parametrize("bearded", (False, True))
 @pytest.mark.parametrize("hair_style", sorted(HAIR))
 @pytest.mark.parametrize("outfit", sorted(OUTFITS))
-def test_vase_portraits_wear_everything(outfit, hair_style, bearded):
+def test_portraits_wear_everything(outfit, hair_style, bearded):
     look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, bearded=bearded,
                 headband=(180, 60, 50), charm=True, wreath=True)
-    assert hair_style in VASE_HAIR and outfit in VASE_OUTFITS
-    assert _fills_its_frame(vase_portrait(look))
+    assert _fills_its_frame(portrait(look))
+
+
+def test_portraits_know_every_style_of_the_map_sprites():
+    assert set(HAIR) == set(HAIR_STYLES)
+    assert set(OUTFITS) == set(GARMENTS)
 
 
 @pytest.mark.parametrize("mood", sorted(MOODS))
-def test_vase_portraits_show_moods(mood):
-    calm = pygame.image.tobytes(vase_portrait(PLAYER_LOOK), "RGB")
-    assert pygame.image.tobytes(vase_portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
+def test_portraits_show_moods(mood):
+    calm = pygame.image.tobytes(portrait(PLAYER_LOOK), "RGB")
+    assert pygame.image.tobytes(portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
 
 
 def test_enemies_and_items():
@@ -175,14 +149,6 @@ def test_enemies_and_items():
     for item_id in ITEM_GENERATORS:
         assert has_pixels(item(item_id))
     assert item("not_drawn_yet") is None                # callers fall back to a color
-
-
-@pytest.mark.parametrize("tile_id", sorted(i for i, kind in GROUND_TYPES.items() if kind.draw))
-def test_ground_types_draw(tile_id):
-    kind = GROUND_TYPES[tile_id]
-    for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
-        for roll in range(5):
-            assert kind.draw(surround, roll).get_size() == (s.TILE, s.TILE)
 
 
 @pytest.mark.parametrize("kind", sorted(SCATTER))

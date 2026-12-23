@@ -89,6 +89,14 @@ class Driver:
             self.step()
         raise AssertionError(f"never reached {state}; stuck in {self.state}")
 
+    def wait_for_script(self, limit: int = 1500) -> None:
+        """Step until the running script is over, or waits for a key."""
+        for _ in range(limit):
+            if self.state != "Exploration" or not self.scene.script_running:
+                return
+            self.step()
+        raise AssertionError("the script never ended")
+
     def advance_dialogue(self, limit: int = 60) -> None:
         """Press through the open dialogue until it closes."""
         for _ in range(limit):

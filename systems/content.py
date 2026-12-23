@@ -13,6 +13,9 @@ import os
 import settings as s
 
 
+SECTION_MARGIN = 3      # tiles beside a section from where things still reach into it
+
+
 class ContentError(Exception):
     """A data file is missing or is not valid JSON."""
 
@@ -66,8 +69,39 @@ def prologue() -> dict:
 
 
 def load_map(name: str) -> dict:
-    """The raw map JSON for ``assets/data/maps/<name>.json``."""
-    return load_json("maps", f"{name}.json")
+    """The map ``assets/data/maps/<name>.json``, complete if it is a section of another one.
+
+    ``"section": {"of": <map>, "area": [x, y, w, h], "without": [ids]?}`` takes over the
+    ground, paths, objects and collisions of that part of the other map (not its people,
+    doors or scripts). Everything the file adds is in its own coordinates, from the
+    section's top-left corner.
+    """
+    data = load_json("maps", f"{name}.json")
+    return _complete(data) if "section" in data else data
+
+
+def _complete(data: dict) -> dict:
+    """A section with everything it takes over from the map it is part of."""
+    section = data["section"]
+    whole = load_map(section["of"])
+    left, top, width, height = section["area"]
+    left_out = set(section.get("without", ()))
+
+    def inside(thing: dict) -> bool:
+        return (left - SECTION_MARGIN < thing["x"] + thing["w"] and thing["x"] < left + width
+                and top - SECTION_MARGIN < thing["y"] + thing["h"] and thing["y"] < top + height
+                and thing.get("id") not in left_out)
+
+    taken: dict = {"width": width, "height": height}
+    if "ground" in whole:
+        taken["ground"] = [row[left:left + width] for row in whole["ground"][top:top + height]]
+    for key in ("paths", "yards"):
+        taken[key] = [{**way, "points": [[x - left, y - top] for x, y in way["points"]]}
+                      for way in whole.get(key, [])] + data.get(key, [])
+    for key in ("objects", "collisions"):
+        taken[key] = [{**thing, "x": thing["x"] - left, "y": thing["y"] - top}
+                      for thing in whole.get(key, []) if inside(thing)] + data.get(key, [])
+    return {**data, **taken}
 
 
 def has_map(name: str) -> bool:

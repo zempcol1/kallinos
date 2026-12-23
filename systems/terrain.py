@@ -104,17 +104,34 @@ def wear_fields(data: dict) -> dict[str, Array | None]:
     fields = {"earth": _tiles_wear(ground, {PATH_ID, EARTH_ID}),
               "slabs": _tiles_wear(ground, {COBBLE_ID})}
 
-    def add(kind: str, field: Array) -> None:
-        fields[kind] = field if fields[kind] is None else np.maximum(fields[kind], field)
+    def add(way: dict, points: list[tuple[float, float]], half: float, closed: bool) -> None:
+        """Let a way wear down the part of the map it can reach."""
+        reach = half + WEAR_REACH
+        xs, ys = zip(*points)
+        left, top = max(0, int(min(xs) - reach)), max(0, int(min(ys) - reach))
+        right = min(shape[1], int(max(xs) + reach) + 1)
+        bottom = min(shape[0], int(max(ys) + reach) + 1)
+        if left >= right or top >= bottom:
+            return
+        points = [(x - left, y - top) for x, y in points]
+        here = (bottom - top, right - left)
+        if closed:
+            field = distance(here, [*points, points[0]], reach)
+            field = np.where(polygon(here, points), field, -field)
+        else:
+            field = half - distance(here, points, reach)
+        kind = way.get("kind", "earth")
+        if fields[kind] is None:
+            fields[kind] = np.full(shape, -float(WEAR_REACH))
+        part = fields[kind][top:bottom, left:right]
+        np.maximum(part, field, out=part)
 
     for path in data.get("paths", []):
         points = [(x * s.TILE, y * s.TILE) for x, y in path["points"]]
-        half = path["width"] * s.TILE / 2
-        add(path.get("kind", "earth"), half - distance(shape, _curve(points), half + WEAR_REACH))
+        add(path, _curve(points), path["width"] * s.TILE / 2, closed=False)
     for yard in data.get("yards", []):
         points = smooth([(x * s.TILE, y * s.TILE) for x, y in yard["points"]], 5)
-        away = distance(shape, [*points, points[0]], WEAR_REACH)
-        add(yard.get("kind", "earth"), np.where(polygon(shape, points), away, -away))
+        add(yard, points, 0, closed=True)
     return fields
 
 
@@ -157,12 +174,17 @@ class Terrain:
 
     @staticmethod
     def needed(data: dict) -> bool:
-        """Whether a map has any open ground (interiors are laid out in floor tiles)."""
-        return any(tile in GROUND_TYPES and GROUND_TYPES[tile].draw is None
-                   for row in ground_of(data) for tile in row)
+        """Whether a map lies under the open sky (rooms: ``systems/interior.py``)."""
+        return not any(tile in GROUND_TYPES and GROUND_TYPES[tile].indoors
+                       for row in ground_of(data) for tile in row)
+
+    @property
+    def bare(self) -> Array:
+        """Where the ground is trodden earth or stone rather than grass, per pixel."""
+        return self._ground.bare
 
     def is_bare(self, x: float, y: float) -> bool:
-        """Whether a world position is trodden earth or stone rather than grass."""
+        """Whether a world position is bare ground."""
         row, column = int(y), int(x)
         inside = 0 <= row < self.shape[0] and 0 <= column < self.shape[1]
         return inside and bool(self._ground.bare[row, column])

@@ -53,6 +53,8 @@ def run(play, *commands) -> list[bool]:
     ([{"move": "niko"}], r"\(move\): missing \['path'\]"),
     ([{"move": "nobody", "path": [[1, 1]]}], "unknown person 'nobody'"),
     ([{"say": ["Niko", "Hi"]}], "expected lines"),
+    ([{"say": [["Niko", "Hi"], ["Niko", "Hi", "hungry"]]}], "unknown mood 'hungry'"),
+    ([{"choice": [["Yes"], ["No"]], "ask": ["Niko", "Well?", "hungry"]}], "unknown mood 'hungry'"),
     ([{"goto": "nowhere"}], "there is no label 'nowhere'"),
     ([{"label": "a"}, {"label": "a"}], "used twice"),
     ([{"give_item": "excalibur"}], "unknown item 'excalibur'"),
@@ -82,6 +84,18 @@ def test_story_checks_everything_that_starts_a_script(world):
     world["story"] = {"on_enter": [broken]}
     with pytest.raises(ScriptError, match="there is no script 'missing'"):
         Story(room)
+
+
+def test_story_checks_what_people_and_things_say(world):
+    room, line = world["map"], ["Niko", "Hi", "hungry"]
+    for key, entry in (("npcs", {"id": "sage", "dialogue": ["Hello.", line]}),
+                       ("npcs", {"id": "sage", "dialogue": [{"lines": [line]}]}),
+                       ("objects", {"type": "well", "examine": [line]}),
+                       ("warps", {"to_map": "room", "locked": [line]})):
+        with pytest.raises(ScriptError, match="unknown mood 'hungry'"):
+            Story({**room, key: [entry]})
+    with pytest.raises(ScriptError, match="needs a script or a list of lines"):
+        Story({**room, "npcs": [{"id": "sage", "dialogue": [{"set_flag": "met"}]}]})
 
 
 # ── Flow ─────────────────────────────────────────────────────────────────────
@@ -141,12 +155,26 @@ def test_choice_takes_the_picked_branch(play, world):
     assert done and play.game.session.get_flag("helped") == "doros"
 
 
+def test_a_line_can_change_the_face_of_its_speaker(play, world, monkeypatch):
+    moods = []
+    monkeypatch.setattr("states.dialogue.draw_portrait",
+                        lambda surface, frame, look, mouth, lids, mood: moods.append(mood))
+    enter(play)
+    run(play, {"say": [["Niko", "Ha!", "laughing"], ["Niko", "Hm."]]})
+    play.step()
+    assert set(moods) == {"laughing"}
+    play.press(pygame.K_SPACE)      # shows the whole line
+    play.press(pygame.K_SPACE)
+    assert moods[-1] is None
+
+
 def test_long_lines_go_on_in_the_next_box(play, world):
     enter(play)
     story = " ".join(["A very long story about a frog."] * 20)
-    run(play, {"say": [["Niko", story]]})
+    run(play, {"say": [["Niko", story, "bold"]]})
     pages = play.game.state_machine.current._pages
     assert len(pages) > 1 and all(len(page.rows) <= 4 for page in pages)
+    assert {page.mood for page in pages} == {"bold"}
     assert " ".join(page.text for page in pages) == story
     play.advance_dialogue()
     assert not play.scene.script_running

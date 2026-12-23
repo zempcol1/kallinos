@@ -68,7 +68,7 @@ class ItemPickup:
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         if self.collected:
             return
-        bob = round(math.sin(self._bob_timer / 400.0)) * s.SCALE   # stay on the pixel grid
+        bob = round(1.5 * math.sin(self._bob_timer / 400.0))        # whole pixels only
         r = self.rect.move(-cam_x, -cam_y)
         spr = item(self.item_id)
         if spr is None:
@@ -78,5 +78,5 @@ class ItemPickup:
 
         # Shadow stays on the ground while the item bobs above it
         shadow = character_shadow(6)
-        surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom + s.SCALE)))
-        surface.blit(spr, spr.get_rect(center=(r.centerx, r.centery + bob)))
+        surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom + 5)))
+        surface.blit(spr, spr.get_rect(center=(r.centerx, r.centery - 3 + bob)))

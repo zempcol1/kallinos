@@ -429,8 +429,8 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
     crown = (np.abs(x - cx) < 5.6) & (y > head - 2.6 + 0.05 * (x - cx) ** 2) \
         & (y < head + 0.6 + 0.05 * (x - cx) ** 2)
     pic.paint(crown, tones(0.66 - 0.04 * (x - cx), OCHRE))
-    pic.paint(crown & (np.floor(x) % 3 == 0) & (np.abs(y - head + 0.8 - 0.05 * (x - cx) ** 2) < 0.8),
-              second.dark)
+    band = np.abs(y - head + 0.8 - 0.05 * (x - cx) ** 2) < 0.8
+    pic.paint(crown & band & (np.floor(x) % 3 == 0), second.dark)
     # Broken once and mended, stained by a hundred winters
     crack = [(cx - 7, neck + 24), (cx - 2, neck + 22.4), (cx + 2, neck + 24),
              (cx + 7, neck + 22.6)]

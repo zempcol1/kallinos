@@ -5,6 +5,7 @@ from __future__ import annotations
 import pygame
 
 import settings as s
+from systems import content
 from systems.camera import Camera
 from systems.map_system import TileMap
 from systems.sprites.tiles import CLAY_ID, GRASS_ID, PATH_ID, PLASTER_WALL_ID, WALL_TOP_ID
@@ -77,6 +78,14 @@ def test_sorted_objects_become_props_with_footprints():
     assert all(footprint not in tile_map.collisions for footprint in bush.footprints)
 
 
+def test_a_shut_gate_blocks_the_way_an_open_one_does_not():
+    for variant, free in ((0, True), (1, False)):
+        tile_map = make_map(objects=[{"type": "wattle_gate", "x": 2, "y": 2, "w": 2, "h": 1,
+                                      "variant": variant}])
+        way = pygame.Rect(3 * T, 2 * T, T // 2, T)
+        assert (way.collidelist(tile_map.collisions) == -1) == free
+
+
 def test_fence_runs_split_into_linked_tiles():
     tile_map = make_map(objects=[{"type": "fence", "x": 1, "y": 3, "w": 3, "h": 1},
                                  {"type": "fence", "x": 1, "y": 3, "w": 1, "h": 2}])
@@ -93,6 +102,40 @@ def test_fig_tree_is_harvested_once():
     assert tree.pick() == "figs"
     assert not tree.can_harvest and tree.pick() is None
     assert tree.sprite is not ripe
+
+
+def test_a_map_is_painted_once_per_look(monkeypatch):
+    painted = []
+    paint = TileMap._paint
+    monkeypatch.setattr(TileMap, "_paint",
+                        lambda self, placed: painted.append(self) or paint(self, placed))
+    rock = {"type": "boulder", "x": 1, "y": 2, "w": 2, "h": 2, "condition": {"flag": "quake"}}
+    data = {**make_map().data, "name": "painted_once", "objects": [rock]}
+    calm = [TileMap(data, lambda condition: condition is None) for _ in range(2)]
+    assert len(painted) == 1 and calm[0].props == []
+    shaken = TileMap(data, lambda condition: True)
+    assert len(painted) == 2 and shaken.props[0].foot
+
+
+def test_a_map_can_be_a_section_of_another(monkeypatch):
+    files = {
+        "land": {"name": "land", "width": 40, "height": 30, "paths": [
+                     {"width": 1, "points": [[0, 12], [40, 12]]}],
+                 "objects": [{"type": "bush", "x": 12, "y": 13, "w": 1, "h": 1},
+                             {"type": "bush", "x": 1, "y": 1, "w": 1, "h": 1},
+                             {"type": "well", "id": "well", "x": 15, "y": 14, "w": 2, "h": 2}],
+                 "npcs": [{"id": "someone"}]},
+        "yard": {"name": "yard", "section": {"of": "land", "area": [10, 10, 8, 6],
+                                             "without": ["well"]},
+                 "objects": [{"type": "boulder", "x": 5, "y": 4, "w": 2, "h": 2}]},
+    }
+    monkeypatch.setattr(content, "load_json", lambda *path: files[path[-1][:-len(".json")]])
+    yard = content.load_map("yard")
+    assert (yard["name"], yard["width"], yard["height"]) == ("yard", 8, 6)
+    assert [(o["type"], o["x"], o["y"]) for o in yard["objects"]] == \
+        [("bush", 2, 3), ("boulder", 5, 4)]
+    assert yard["paths"][0]["points"] == [[-10, 2], [30, 2]]
+    assert "npcs" not in yard
 
 
 def test_fires_flicker_with_the_clock(monkeypatch):

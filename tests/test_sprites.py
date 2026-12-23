@@ -19,7 +19,7 @@ from systems.sprites import (
     combat_backdrop, continue_arrow, enemy, fret_corner, interact_bubble, item, laurel, meander,
     medallion, portrait, title, wreath,
 )
-from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS
+from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS, reach
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
 from systems.sprites.coiffures import BEARDS as MAP_BEARDS
 from systems.sprites.creatures import CREATURES, enemy_frames, enemy_poses
@@ -123,7 +123,8 @@ def test_children_are_smaller_and_a_hero_grows():
     statures = [stage["stature"] for stage in progression.stages()]
     grown = [height(PLAYER_LOOK, tall) for tall in statures]
     assert all(b - a >= 5 for a, b in zip(grown, grown[1:]))            # each step is plain to see
-    assert grown[0] <= height(replace(adult, age=14)) and grown[-1] > height(adult)
+    assert height(replace(adult, age=13)) < grown[0] < 0.9 * height(adult)      # his friends' age
+    assert grown[-1] > height(adult)
 
 
 @pytest.mark.parametrize("hair_style", HAIR_STYLES)
@@ -231,6 +232,23 @@ def test_his_limbs_keep_their_length():
             assert limb[number] > 0.78 * longest, pose      # a little: it points towards us
 
 
+def test_the_fighter_grows_up_with_him():
+    """Boy, youth and man: taller and broader each time, his head and his weapon hardly change."""
+    ages = [stage["age"] for stage in progression.stages()]
+    looks = [replace(PLAYER_LOOK, age=age) for age in ages]
+    boxes = [battle_pose(look).get_bounding_rect() for look in looks]
+    for before, after in zip(boxes, boxes[1:]):
+        assert after.h > 1.08 * before.h and after.w > 1.05 * before.w
+    for pose in POSES:
+        for look in looks:
+            picture = battle_pose(look, pose, "olive_branch")
+            box = picture.get_bounding_rect()                   # the canvas is large enough
+            assert box.top > 0 and 0 < box.left and box.right < picture.get_width(), pose
+        x, up = reach(looks[0], pose, "olive_branch")
+        grown_x, grown_up = reach(looks[-1], pose, "olive_branch")
+        assert grown_up >= up and math.hypot(grown_x - x, grown_up - up) < 80
+
+
 def test_he_breathes():
     calm, full = battle_pose(PLAYER_LOOK), battle_pose(PLAYER_LOOK, breath=True)
     assert pygame.image.tobytes(calm, "RGBA") != pygame.image.tobytes(full, "RGBA")
@@ -253,7 +271,8 @@ def test_what_hangs_in_the_air_draws():
                          (battle_air.voice_arc, battle_air.ARC_STEPS)):
         assert all(has_pixels(paint(step)) for step in range(steps)), paint.__name__
     for step in range(len(battle_air.TRAIL_STEPS)):         # one half goes behind his body
-        assert any(has_pixels(battle_air.swing_trail(step, 84, beside)) for beside in (True, False))
+        assert any(has_pixels(battle_air.swing_trail(step, 84, 97, beside))
+                   for beside in (True, False))
 
 
 def test_enemies_and_items():

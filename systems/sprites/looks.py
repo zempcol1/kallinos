@@ -8,8 +8,9 @@ from systems.sprites.pixel_art import Color
 
 _WOMENS_HAIR = ("bun", "knot", "braid", "kerchief")
 _BOYS_AGE = {"curly": 12, "tousled": 15}
-_GROWN_UP = 18
-_GROWTH = 0.04          # how much of an adult's height is added in every year before that
+_GROWN_UP, _CHILD = 18, 13
+_GROWTH = 0.06          # how much of an adult's height every year up to then adds...
+_CHILDS_GROWTH = 0.025  # ...and every year of a child: the last ones do the most
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,8 @@ class Look:
     @property
     def stature(self) -> float:
         """How tall the body is, as a share of a grown-up's."""
-        return 1 - _GROWTH * max(0, _GROWN_UP - self.years)
+        return (1 - _GROWTH * max(0, _GROWN_UP - max(self.years, _CHILD))
+                - _CHILDS_GROWTH * max(0, _CHILD - self.years))
 
     @property
     def greying(self) -> float:

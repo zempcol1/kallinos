@@ -25,7 +25,7 @@ _TRAIL = ((255, 250, 226), (242, 222, 166), (206, 176, 118))
 # Where the trail begins and ends in each step, in degrees around him: 180 is behind him,
 # 270 in front (towards us), 360 on the side of the enemy
 TRAIL_STEPS = ((180, 296), (192, 352), (222, 360), (272, 361), (322, 362))
-_TRAIL_CENTER = (14, 97)            # (x, up) px from his feet
+_TRAIL_CENTER = 14                  # px ahead of his feet
 _TRAIL_SQUASH = 0.32                # the circle seen from a little above
 _TRAIL_WIDE = 58                    # px at its widest
 _TRAIL_BESIDE = 304                 # from here on it is beside him, before it is behind his body
@@ -90,23 +90,23 @@ def kicked_dust(step: int) -> pygame.Surface:
 
 
 @cached
-def swing_trail(step: int, reach: int, beside: bool) -> pygame.Surface:
+def swing_trail(step: int, reach: int, up: int, beside: bool) -> pygame.Surface:
     """A bright sickle that follows the end of a weapon around him, in three flat tones.
 
     The canvas has his feet in the middle of its lower edge, like his own. ``reach`` is how
-    far the end of the weapon is from him. The part ``beside`` him is a picture of its own:
-    the other one goes behind his body.
+    far the end of the weapon is from him, ``up`` how high he swings it. The part ``beside``
+    him is a picture of its own: the other one goes behind his body.
     """
     start, end = TRAIL_STEPS[step]
-    pic = Picture(2 * reach + 60, 180)
+    pic = Picture(2 * reach + 60, up + 83)
     y, x = grid(pic.shape)
-    cx, cy = pic.shape[1] / 2 + _TRAIL_CENTER[0], pic.shape[0] - _TRAIL_CENTER[1]
+    cx, cy = pic.shape[1] / 2 + _TRAIL_CENTER, pic.shape[0] - up
     dx, dy = x - cx, (y - cy) / _TRAIL_SQUASH
     turn = np.degrees(np.arctan2(-dy, dx)) % 360            # 0 to the right, 90 away from us
     turn = np.where(turn < 90, turn + 360, turn)
     along = (turn - start) / (end - start)                  # 0 at the tail, 1 at the edge
     flat = _TRAIL_SQUASH + (1 - _TRAIL_SQUASH) * np.abs(np.cos(np.radians(turn)))
-    inward = (reach - _TRAIL_CENTER[0] - np.hypot(dx, dy)) * flat    # px from the circle's rim
+    inward = (reach - _TRAIL_CENTER - np.hypot(dx, dy)) * flat    # px from the circle's rim
     inside = (along > 0) & (along < 1) & (inward > 0) & ((turn > _TRAIL_BESIDE) == beside)
     wide = _TRAIL_WIDE * np.clip(along, 0, 1) ** 1.1 * np.clip((1.03 - along) * 7, 0, 1) ** 0.6
     fade = 1 - 0.6 * step / len(TRAIL_STEPS)

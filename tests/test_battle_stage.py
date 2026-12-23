@@ -9,7 +9,7 @@ import pygame
 import pytest
 
 from entities.enemy import Enemy
-from systems import content
+from systems import content, progression
 from systems.actions import Action, Move
 from systems.battle import ENEMY, PLAYER, Battle
 from systems.sprites import battle_pose, battle_poses, cast_shadow, creatures, enemy
@@ -41,8 +41,10 @@ class Dice:
 @pytest.fixture
 def fight(play):
     """Start a fight against the frog with ``fight(moves, chance)``; returns the combat state."""
-    def start(moves=None, chance: float = 0.1, hp: int = 500, weapon: str | None = "olive_branch"):
+    def start(moves=None, chance: float = 0.1, hp: int = 500,
+              weapon: str | None = "olive_branch", level: int = 1):
         game, player = play.game, play.player
+        player.level = level
         if weapon:
             player.inventory.add_item(weapon)
             player.inventory.equip(weapon)
@@ -75,7 +77,7 @@ def body_on_screen(stage, side: str) -> pygame.Rect:
     """Where the painted part of a fighter is now, his weapon left out."""
     pose, turned = stage._pose(side)
     picture = (enemy(FROG, 0, pose) if side == ENEMY
-               else battle_pose(stage._player.look, pose))
+               else battle_pose(stage._look, pose))
     if turned:
         picture = pygame.transform.flip(picture, True, False)
     painted = picture.get_bounding_rect()
@@ -222,19 +224,20 @@ def test_a_blow_stops_both_for_a_moment_and_pushes_the_other_back(play, fight):
     assert is_home(stage, ENEMY)
 
 
+@pytest.mark.parametrize("level", [stage["level"] for stage in progression.stages()])
 @pytest.mark.parametrize("side, name, weapon", (
     (PLAYER, "strike", "olive_branch"), (PLAYER, "sweep", "olive_branch"),
     (PLAYER, "jabs", "olive_branch"), (PLAYER, "strike", None), (PLAYER, "sweep", None),
     (PLAYER, "jabs", None), (ENEMY, "lunge", None), (ENEMY, "lash", None)))
-def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon):
+def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon, level):
     """At the tip of his weapon, at his fist, at its hands or its tongue: on the other's body."""
-    combat = fight(weapon=weapon)
+    combat = fight(weapon=weapon, level=level)
     stage, other = combat._stage, combat._stage.other(side)
     motion = MOTIONS[name]
     stage.act(side, motion)
     stage.update(motion.lands[0] + 1)
     pose, _ = stage._pose(side)
-    ahead, up = (battle_poses.reach(pose, weapon) if side == PLAYER
+    ahead, up = (battle_poses.reach(stage._look, pose, weapon) if side == PLAYER
                  else creatures.enemy_reach(FROG, pose))
     x, y = stage.stands_at(side)
     stage.land(side)

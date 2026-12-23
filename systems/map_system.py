@@ -199,6 +199,7 @@ class TileMap:
         shadows = pygame.Surface((self.width * t, self.height * t), pygame.SRCALPHA)
         overhead: list[tuple[pygame.Surface, pygame.Rect]] = []
         standing: list[tuple[Prop, Standing]] = []      # objects that grow into the terrain
+        walls: list[Standing] = []                      # the same for ones baked into it
 
         for obj, links, kind in placements:
             dest = self._tile_rect(obj)
@@ -223,19 +224,26 @@ class TileMap:
                 prop = Prop(obj, kind, dest, footprints, geometry)
                 self.props.append(prop)
                 if self._terrain and px == 1:
-                    standing.append((prop, Standing(prop.sprite, prop.rect, footprints, kind.foot)))
+                    standing.append((prop, Standing(prop.sprite, prop.rect, footprints,
+                                                    kind.foot, kind.height)))
             elif kind.layer == OVERHEAD:
                 overhead.append((kind.draw(*geometry, variant, **kind.options_from(obj)), dest))
             else:
-                ground.blit(kind.draw(*geometry, variant, **kind.options_from(obj)), dest)
+                sprite = kind.draw(*geometry, variant, **kind.options_from(obj))
+                ground.blit(sprite, dest)
+                if self._terrain and px == 1:
+                    walls.append(Standing(sprite, dest, footprints, kind.foot, kind.height or 0))
 
         if self._terrain:
-            for _, thing in standing:
+            for thing in [*walls, *(thing for _, thing in standing)]:
                 self._terrain.stand(thing)
             for prop, thing in standing:
                 prop.foot = self._terrain.foot(thing)
             painted = self._terrain.finish()
             painted.blit(ground, (0, 0))
+            for thing in walls:
+                if growth := self._terrain.foot(thing):
+                    painted.blit(growth[0], growth[1] + pygame.Vector2(thing.rect.topleft))
             ground = self._ground_layer = painted
         ground.blit(scale(shadows), (0, 0))
         if overhead:

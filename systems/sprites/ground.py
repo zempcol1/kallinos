@@ -76,8 +76,8 @@ def _earth(wear: Array, seed: str) -> Array:
     return tones(brightness, EARTH, grain, 0.055, steps=13)
 
 
-def _slabs(wear: Array, base: Array, seed: str) -> tuple[Array, Array]:
-    """Lay irregular paving stones over ``base``; returns the picture and where stones lie."""
+def _slabs(wear: Array, base: Array, seed: str) -> Array:
+    """Irregular paving stones laid over ``base``."""
     shape = wear.shape
     tall, wide = SLAB_CELL
     y, x = grid(shape)
@@ -119,7 +119,16 @@ def _slabs(wear: Array, base: Array, seed: str) -> tuple[Array, Array]:
         fallen[step:, step:] = stones[:-step, :-step]
         shade = np.maximum(shade, depth * (fallen | grow(stones, step)))
     ground = mix(base, (70, 50, 48), np.where(stones, 0, shade))
-    return mix(ground, faces, stones.astype(float)), stones
+    return mix(ground, faces, stones.astype(float))
+
+
+def _around(mask: Array, margin: int = 24) -> tuple[slice, slice]:
+    """The window of the picture that holds everything set in ``mask``."""
+    rows, columns = np.flatnonzero(mask.any(axis=1)), np.flatnonzero(mask.any(axis=0))
+    if not len(rows):
+        return slice(0, 1), slice(0, 1)
+    return (slice(max(0, rows[0] - margin), rows[-1] + margin),
+            slice(max(0, columns[0] - margin), columns[-1] + margin))
 
 
 def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: str) -> Ground:
@@ -135,7 +144,8 @@ def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: s
     bare = wear + fray - np.clip(islands, 0, None) * np.clip(1.2 - wear / WORN_IN, 0, 1) > 0
     soil = _earth(wear, seed)
     if slabs is not None:
-        soil, _ = _slabs(paved, soil, seed)
+        area = _around(paved > -WORN_IN / 2)
+        soil[area] = _slabs(paved[area], soil[area], seed)
     # The sward is a little higher than the path: it shades the earth right below it
     above = np.zeros(shape, bool)
     above[2:] = ~bare[:-2]

@@ -1,0 +1,180 @@
+"""Things of wood for buildings and yards: hewn beams, planks, doors, shutters.
+
+Everything here is on the single pixel grid (see ``paint``). Parts are painted straight onto
+the :class:`~systems.sprites.paint.Picture` of the thing they belong to.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from systems.sprites.paint import (
+    Array, Picture, fractal, grid, limb, light, noise, rng, speckle, tones,
+)
+from systems.sprites.palette import Ramp
+
+# Oak and pine that stood in the sun for years: silvery brown, dark only in the cracks
+TIMBER = Ramp((58, 40, 38), (92, 66, 52), (134, 100, 72), (174, 138, 100), (208, 176, 134))
+OLD_TIMBER = Ramp((54, 42, 42), (86, 70, 62), (124, 106, 90), (162, 144, 120), (196, 180, 152))
+DOOR_WOOD = Ramp((44, 32, 34), (74, 56, 50), (106, 84, 72), (138, 116, 98), (172, 152, 130))
+DOOR_PAINT = Ramp((62, 34, 38), (92, 50, 48), (122, 72, 64), (148, 98, 86), (176, 130, 114))
+WICKER = Ramp((78, 52, 38), (120, 86, 54), (162, 122, 74), (198, 160, 102), (226, 196, 138))
+REED = Ramp((86, 66, 50), (126, 102, 70), (164, 138, 94), (196, 172, 122), (222, 204, 158))
+STUD = Ramp((50, 38, 34), (82, 62, 46), (124, 96, 62), (164, 134, 88), (204, 180, 132))
+
+
+def beam(pic: Picture, x: float, y: float, w: float, h: float, *seed: object,
+         colors: Ramp = TIMBER, bright: float = 0.0) -> None:
+    """A hewn timber filling a rectangle; the grain runs along its longer side."""
+    whole, (pic, left, top) = pic, pic.cut(x - 2, y - 2, w + 4, h + 4)
+    seed = (*seed, x, y)
+    x, y = x - left, y - top
+    lying = w >= h
+    py, px = grid(pic.shape)
+    drift = (noise(pic.shape, (99, 9) if lying else (9, 99), "beam", *seed) - 0.5) * 1.6
+    across, thick = (py - y - drift, h) if lying else (px - x - drift, w)
+    along, length = (px - x, w) if lying else (py - y, h)
+    where = (across > 0) & (across < thick) & (along > 0) & (along < length)
+    half = thick / 2
+    round_ = np.sqrt(np.clip(1 - ((across - half) / (half + 0.8)) ** 2, 0, 1)) * half * 0.8
+    cracks = fractal(pic.shape, (2.2, 16) if lying else (16, 2.2), "grain", *seed)
+    value = light(round_ + 1.1 * cracks) - 0.16 + bright
+    value -= 0.22 * (along > length - 1)
+    grain = speckle(pic.shape, "fibre", *seed, stretch=(1, 5) if lying else (5, 1))
+    pic.paint(where, tones(value, colors, grain, 0.09))
+    # The far edge lies in its own shade
+    pic.shade(where & (across > thick - 1), 0.42)
+    whole.put(pic, left, top)
+
+
+def pole(pic: Picture, points: list[tuple[float, float, float]], *seed: object,
+         colors: Ramp = TIMBER) -> None:
+    """A round branch used as a post or rail, through (x, y, radius) points."""
+    reach = max(r for *_, r in points) + 2
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    whole, (pic, left, top) = pic, pic.cut(min(xs) - reach, min(ys) - reach,
+                                           max(xs) - min(xs) + 2 * reach,
+                                           max(ys) - min(ys) + 2 * reach)
+    points = [(x - left, y - top, r) for x, y, r in points]
+    body = limb(pic.shape, points)
+    where = body > 0.4
+    bark = fractal(pic.shape, (9, 2.5), "bark", *seed) * where
+    grain = speckle(pic.shape, "bark", *seed, stretch=(4, 1))
+    pic.paint(where, tones(light(body + 1.2 * bark) - 0.08, colors, grain, 0.08))
+    whole.put(pic, left, top)
+
+
+def planks(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
+           width: float = 6, colors: Ramp = DOOR_WOOD, bright: float = 0.0) -> None:
+    """Upright boards side by side; each has its own tone, a lit left and a dark right edge."""
+    whole, (pic, cut_x, cut_y) = pic, pic.cut(x, y, w, h)
+    dice = rng("planks", x, y, *seed)
+    x, y = x - cut_x, y - cut_y
+    count = max(1, round(w / width))
+    edges = np.linspace(x, x + w, count + 1)
+    edges[1:-1] += (dice.random(count - 1) - 0.5) * 1.6
+    edges = np.round(edges).astype(int)
+    py, px = np.mgrid[0:pic.shape[0], 0:pic.shape[1]]
+    fibre = fractal(pic.shape, (15, 1.8), "fibre", x, y, *seed)
+    grain = speckle(pic.shape, "boards", x, y, *seed, stretch=(5, 1))
+    for left, right in zip(edges, edges[1:]):
+        where = (px >= left) & (px < right) & (py >= y) & (py < y + h)
+        value = 0.44 + bright + 0.14 * (dice.random() - 0.5) + 0.42 * (fibre - 0.5)
+        value = value + 0.16 * (px == left) - 0.30 * (px == right - 1)
+        pic.paint(where, tones(value, colors, grain, 0.08))
+    whole.put(pic, cut_x, cut_y)
+
+
+def studs(pic: Picture, xs: list[int], y: int, colors: Ramp = STUD) -> None:
+    """A row of round nail heads, 2 px each, with a shadow under them."""
+    for x in xs:
+        pic.color[y, x], pic.color[y, x + 1] = colors.glow, colors.light
+        pic.color[y + 1, x], pic.color[y + 1, x + 1] = colors.mid, colors.dark
+        pic.shade(_spot(pic, x, y + 2, 3, 1), 0.45)
+
+
+def _spot(pic: Picture, x: int, y: int, w: int, h: int) -> Array:
+    where = np.zeros(pic.shape, bool)
+    where[max(0, y):y + h, max(0, x):x + w] = True
+    return where
+
+
+def shutter(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
+            colors: Ramp = OLD_TIMBER) -> None:
+    """One wooden shutter folded back against the wall: boards on two battens."""
+    planks(pic, x, y, w, h, "shutter", *seed, width=4, colors=colors, bright=0.06)
+    for batten in (y + 3, y + h - 5):
+        beam(pic, x, batten, w, 3, *seed, colors=colors, bright=0.08)
+    pic.shade(_spot(pic, x + w, y + 1, 2, h), 0.36)
+    pic.shade(_spot(pic, x + 1, y + h, w + 1, 2), 0.42)
+
+
+def window(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
+           open_: tuple[bool, bool] = (True, True), colors: Ramp = OLD_TIMBER) -> None:
+    """A small high window: a dark hole under a lintel, with its shutters open or closed."""
+    hole = _spot(pic, x, y, w, h)
+    py, px = np.mgrid[0:pic.shape[0], 0:pic.shape[1]]
+    room = 0.12 + 0.30 * np.clip((py - y) / h, 0, 1) * np.clip((px - x) / w, 0, 1)
+    pic.paint(hole, tones(room, Ramp((26, 18, 26), (44, 30, 34), (70, 48, 44), (98, 70, 56),
+                                     (120, 90, 70))))
+    # The thick wall shows on the side turned to the sun
+    pic.paint(_spot(pic, x + w - 2, y + 1, 2, h - 1), (150, 124, 104))
+    pic.shade(_spot(pic, x + w - 2, y, 2, 3), 0.5)
+    for bar in range(x + 4, x + w - 3, 5):      # a wooden grating keeps the hens out
+        pic.paint(_spot(pic, bar, y, 1, h), (92, 68, 54))
+    leaf = w // 2 + 1
+    if open_[0]:
+        shutter(pic, x - leaf - 1, y - 1, leaf, h + 2, "left", *seed, colors=colors)
+    else:
+        planks(pic, x, y, w // 2, h, "shut", *seed, width=4, colors=colors, bright=-0.04)
+        beam(pic, x, y + 3, w // 2, 3, *seed, colors=colors)
+        beam(pic, x, y + h - 6, w // 2, 3, *seed, colors=colors)
+    if open_[1]:
+        shutter(pic, x + w + 1, y - 1, leaf, h + 2, "right", *seed, colors=colors)
+    beam(pic, x - 3, y - 4, w + 6, 4, "lintel", *seed, bright=0.04)
+    pic.shade(_spot(pic, x, y, w, 2), 0.5)
+    beam(pic, x - 2, y + h, w + 4, 3, "sill", *seed, bright=0.14)
+    pic.shade(_spot(pic, x - 1, y + h + 3, w + 5, 2), 0.36)
+
+
+def _old_paint(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
+    """Madder red that has worn down to the wood where hands, feet and rain reach."""
+    part, left, top = pic.cut(x, y, w - 1, h - 1)
+    grey = part.color.mean(axis=2) / 255
+    coat = tones(grey * 1.12, DOOR_PAINT, steps=12)
+    wear = fractal(part.shape, (9, 2.6), "paint", *seed)
+    down = np.linspace(0, 1, part.shape[0])[:, None]
+    part.paint(wear + 0.30 * down < 0.72, coat, 0.72)
+    pic.put(part, left, top)
+
+
+def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
+    """A heavy double door in a timber frame; ``x, y, w, h`` is the whole frame."""
+    post, lintel = 4, 6
+    inner_x, inner_y = x + post, y + lintel
+    inner_w, inner_h = w - 2 * post, h - lintel
+    planks(pic, inner_x, inner_y, inner_w, inner_h, "door", *seed, width=5)
+    _old_paint(pic, inner_x, inner_y, inner_w, inner_h, *seed)
+    middle = inner_x + inner_w // 2
+    pic.shade(_spot(pic, middle - 1, inner_y, 1, inner_h), 0.75)
+    for rail in (inner_y + 5, inner_y + inner_h // 2 - 1, inner_y + inner_h - 9):
+        beam(pic, inner_x, rail, inner_w, 5, "rail", *seed, colors=DOOR_WOOD, bright=0.10)
+        pic.shade(_spot(pic, middle - 1, rail, 1, 5), 0.6)
+        pic.shade(_spot(pic, inner_x, rail + 5, inner_w, 1), 0.4)
+        nails = [inner_x + 2, middle - 5, middle + 2, inner_x + inner_w - 4]
+        studs(pic, nails, rail + 1)
+    # A bronze ring to pull, worn bright
+    ring_y = inner_y + inner_h // 2 + 5
+    for dx, dy, color in ((0, 0, STUD.glow), (1, 0, STUD.light), (-1, 1, STUD.light),
+                          (2, 1, STUD.mid), (-1, 2, STUD.mid), (2, 2, STUD.dark),
+                          (0, 3, STUD.mid), (1, 3, STUD.dark)):
+        pic.color[ring_y + dy, middle + 3 + dx] = color
+    # Set back in the wall: the frame shades the top and the sunward side
+    pic.shade(_spot(pic, inner_x, inner_y, inner_w, 3), 0.55)
+    pic.shade(_spot(pic, inner_x, inner_y + 3, inner_w, 3), 0.28)
+    pic.shade(_spot(pic, inner_x, inner_y, 2, inner_h), 0.45)
+    pic.shade(_spot(pic, inner_x, inner_y + inner_h - 2, inner_w, 2), 0.35)
+    beam(pic, x, y + 2, post, h - 2, "jamb", *seed, colors=OLD_TIMBER, bright=0.04)
+    beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=OLD_TIMBER)
+    beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=OLD_TIMBER, bright=0.10)
+    pic.shade(_spot(pic, x - 3, y + lintel, w + 9, 2), 0.42)

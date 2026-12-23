@@ -3,7 +3,7 @@
 Map JSON gives NPCs a ``dialogue`` and objects an ``examine``. The short form
 is a list of lines that always applies::
 
-    ["The village feels different today."]
+    ["The village feels different today.", ["Kallinos", "It does."]]
 
 The long form is a list of reactions; the first whose ``condition`` holds wins::
 
@@ -37,7 +37,7 @@ class Reactions:
 
     def __init__(self, data: list | None, speaker: str = "") -> None:
         data = data or []
-        short_form = all(isinstance(entry, str) for entry in data)
+        short_form = not any(isinstance(entry, dict) for entry in data)
         self.entries: list[dict] = [{"lines": data}] if data and short_form else list(data)
         self._speaker = speaker
 

@@ -24,9 +24,13 @@ LIME = Ramp((132, 110, 104), (178, 158, 138), (212, 196, 166), (230, 217, 188), 
 MUDBRICK = Ramp((92, 62, 50), (128, 92, 66), (162, 124, 86), (190, 154, 112), (214, 182, 142))
 OCHRE_RED = Ramp((92, 42, 42), (126, 60, 52), (154, 82, 66), (178, 108, 86), (200, 140, 114))
 SHADE_WALL = Ramp((34, 24, 34), (54, 40, 44), (82, 62, 56), (114, 88, 70), (150, 120, 92))
+FLOOR = Ramp((52, 38, 40), (84, 62, 54), (122, 94, 72), (156, 126, 94), (184, 154, 118))
 GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), (250, 242, 224))
 DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 126))
 
+WALL_HIGH = 74                      # from the ground to the eave
+VENT = (52, 57)                     # the smoke hole in the roof
+SMOKE = (VENT[0], VENT[1] - 3)
 SOCLE = 15                          # height of the fieldstone foot
 BAND = 11                           # height of the painted band above it
 
@@ -173,9 +177,9 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
     base = height - 8                                   # where the walls meet the ground
     split = width - 70                                  # the house left of it, the shed right
     left, right = 10, split
-    edge = _bent(width, base - 66, 2.0, 1.6, "eave", *seed)
-    crest = _bent(width, 33, 4.5, 1.6, "crest", *seed)
-    back = _bent(width, 9, 3.5, 1.6, "back", *seed)
+    edge = _bent(width, base - WALL_HIGH, 2.0, 1.6, "eave", *seed)
+    crest = _bent(width, 29, 4.5, 1.6, "crest", *seed)
+    back = _bent(width, 5, 3.5, 1.6, "back", *seed)
     roof_left, roof_right = 3, split + 7
 
     _shed(pic, split - 2, width - 5, base - 3, *seed)
@@ -185,15 +189,15 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
     far = roofing.Slope(back, crest, roof_left, roof_right, 3.0, away=True)
     roofing.tile_slope(pic, far, "far", *seed, bright=-0.12, slipped=0.0)
     wall(pic, left, right, edge - 2, base - 6, *seed,
-         worn=((right - 8, base - 26, 10, 14), (left + 5, base - 50, 9, 12),
-               (window_x + 24, base - 29, 12, 8)))
+         worn=((right - 8, base - 26, 10, 14), (left + 5, base - 58, 9, 12),
+               (window_x + 24, base - 32, 12, 9)))
     socle(pic, left, right, base, *seed)
     _splashed(pic, left, right, base, *seed)
-    joinery.window(pic, window_x, base - 48, 15, 16, *seed, open_=(True, False))
-    joinery.door(pic, door_x - 16, base - 51, 32, 50, *seed)
+    joinery.window(pic, window_x, base - 53, 15, 17, *seed, open_=(True, False))
+    joinery.door(pic, door_x - 16, base - 59, 32, 58, *seed)
     niche_x = right - 11
     if right - door_x > 34:
-        _niche(pic, niche_x, base - 31, *seed)
+        _niche(pic, niche_x, base - 34, *seed)
 
     front = roofing.Slope(crest, edge, roof_left, roof_right, 7.0)
     eave_shade(pic, edge, left, right, 11, *seed)
@@ -205,7 +209,7 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
         if abs(x - door_x) > 19:
             thing(pic, x, int(edge[x]) + 5, *seed, index)
 
-    vent = (roof_left + 49, 62)
+    vent = VENT
     roofing.tile_slope(pic, front, "front", *seed, vent=vent)
     roofing.smoke_vent(pic, *vent, *seed)
     roofing.ridge(pic, crest, roof_left, roof_right, *seed)
@@ -376,36 +380,51 @@ def _vine(pic: Picture, x: int, base: int, edge: Array, reach: int, *seed: objec
 def _shed(pic: Picture, left: int, right: int, base: int, *seed: object) -> None:
     """An open shelter leaning on the house: reed roof on posts, firewood and jars inside."""
     width = pic.shape[1]
-    foot = _bent(width, base - 45, 0, 2.0, "shed", *seed)
-    top = _bent(width, base - 104, 1, 1.4, "shed top", *seed)
+    foot = _bent(width, base - 50, 0, 2.0, "shed", *seed)
+    top = _bent(width, base - 106, 1, 1.4, "shed top", *seed)
     y, x = grid(pic.shape)
-    inside = (x > left) & (x < right - 3) & (y > base - 48) & (y < base - 6)
-    gloom = 0.14 + 0.42 * np.clip((y - base + 44) / 40, 0, 1) ** 2 \
-        + 0.16 * (fractal(pic.shape, 5, "gloom", *seed) - 0.5)
-    pic.paint(inside, tones(gloom, SHADE_WALL))
-    ground = (x > left) & (x < right - 3) & (y >= base - 6) & (y < base)
-    pic.color[ground], pic.alpha[ground] = (44, 32, 40), 0.55   # the floor is what grows there
-    pottery.pithos(pic, right - 18, base - 2, 34, *seed, bright=-0.10)
+    within = (x > left) & (x < right - 2)
+    floor = base - 20                           # where the back wall meets the ground
+    # The back wall: fieldstone, a last bit of sun on its foot, night under the roof
+    blocks = lay_courses(left, right, base - 56, floor + 1, (8, 13), "back", *seed)
+    color, stones = stonework(fit(pic.shape, blocks, "back", *seed), "back", *seed)
+    rear = within & (y > base - 54) & (y <= floor)
+    pic.paint(rear, (58, 44, 46))
+    pic.paint(rear & stones, color)
+    dark = 0.76 - 0.44 * np.clip((y - base + 48) / 32, 0, 1) ** 1.5 \
+        - 0.10 * np.clip((x - left) / (right - left), 0, 1)
+    pic.shade(rear, dark, (30, 22, 34))
+    # The trodden floor is lit from the front
+    ground = within & (y > floor) & (y < base - 1)
+    into = (y - floor) / (base - floor)
+    earth = 0.20 + 0.42 * into + 0.3 * (fractal(pic.shape, (4, 9), "floor", *seed) - 0.5)
+    pic.paint(ground, tones(earth, FLOOR, speckle(pic.shape, "floor", stretch=(1, 2)), 0.06))
+    pic.shade(within & (y > floor) & (y < floor + 3), 0.45)
+    pic.shade(ground & (x < left + 7), 0.35)
+    fringe = within & (y >= base - 1) & (y < base + 1.5 * noise(pic.shape, (99, 4), "sill", *seed))
+    pic.color[fringe], pic.alpha[fringe] = FLOOR.dark, 0.6
+    pic.shade((dome(pic.shape, right - 15, base - 7, 15, 5) > 0) & ground, 0.4)
+    pottery.pithos(pic, right - 17, base - 7, 34, *seed, bright=-0.08)
     dice = rng("shed", *seed)
     logs = []
     for row in range(5):
         cx = left + 6 + (row % 2) * 3.0
-        while cx < left + 27 - row * 1.6:
+        while cx < left + 25 - row * 1.4:
             r = 3.0 + 1.1 * dice.random()
-            logs.append((cx, base - 3 - row * 5.6, r))
+            logs.append((cx, base - 9 - row * 5.6, r))
             cx += r * 1.86 + 0.3
-    pic.paint(box(pic.shape, left + 3, base - 26, 24, 26), (38, 28, 34))
+    pic.shade(box(pic.shape, left + 4, base - 7, 25, 3) & ground, 0.35)
+    pic.paint(box(pic.shape, left + 3, base - 31, 21, 25), (44, 32, 36))
     joinery.log_ends(pic, logs, "shed", *seed)
-    pic.shade((x > left) & (x < right - 3) & (y > base - 48) & (y < base) & (pic.alpha > 0.9),
-              0.62 * np.clip(1 - (y - base + 46) / 36, 0, 1))
-    joinery.pole(pic, [(right - 4, base + 3, 3.2), (right - 5, base - 24, 2.7),
-                       (right - 4, base - 47, 2.6)], "post", *seed)
-    pottery.amphora(pic, right - 31, base + 2, 21, *seed, colors=pottery.BUFF, lean=-2)
+    pic.shade(within & (y > base - 54) & (y < base) & (pic.alpha > 0.9),
+              0.60 * np.clip(1 - (y - base + 50) / 30, 0, 1))
+    joinery.pole(pic, [(right - 4, base + 3, 3.2), (right - 5, base - 26, 2.7),
+                       (right - 4, base - 52, 2.6)], "post", *seed)
     roof = roofing.Slope(top, foot, left - 4, right + 3, 3)
     roofing.thatch_slope(pic, roof, *seed)
     # Poles and stones hold the reed down in the winter storms
     for share, tilt in ((0.30, 2.0), (0.72, -1.5)):
-        height = base - 104 + 59 * share
+        height = base - 106 + 56 * share
         joinery.pole(pic, [(left + 4, height + tilt, 1.4), (right + 2, height - tilt, 1.3)],
                      "weight", share, *seed, colors=joinery.OLD_TIMBER)
         for px in (left + 16 + 20 * share, right - 8 - 10 * share):

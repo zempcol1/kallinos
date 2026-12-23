@@ -97,6 +97,21 @@ def test_people_answer_by_story_progress(play, rooms):
                     [("Sage", "You again."), ("Kallinos", "Me again.")]]
 
 
+def test_only_one_dialogue_opens_in_a_frame(play, rooms):
+    rooms["yard"]["warps"][0].update(condition={"flag": "has_key"}, locked=["It is locked."])
+    rooms["yard"]["npcs"] = [{**NPC, "x": 4, "y": 0, "dialogue": ["Hello."]}]
+    enter(play, "yard", "hall")
+    play.player.y = play.scene.tile_map.warps[0].zone.bottom + 6    # one step from the door
+    play.player.facing = "right"
+    play.held.add(pygame.K_UP)
+    keys = [pygame.event.Event(pygame.KEYDOWN, key=key)
+            for key in (pygame.K_e, pygame.K_RETURN, pygame.K_ESCAPE)]
+    play.game.step(keys, 60)
+    assert [type(state).__name__ for state in play.game.state_machine.stack] == [
+        "Exploration", "Dialogue"]
+    assert play.game.state_machine.current._pages[0].text == "Hello."
+
+
 def test_conditions_decide_who_and_what_is_on_a_map(play, rooms):
     gone = {"not": {"flag": "raid_over"}}
     rooms["hall"].update(npcs=[{**NPC, "condition": gone}],

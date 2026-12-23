@@ -86,6 +86,11 @@ class Exploration(State):
     def player(self) -> Player:
         return self.game.session.player
 
+    @property
+    def _on_top(self) -> bool:
+        """Whether nothing (a dialogue, a fight, the pause menu) is open over the map."""
+        return self.game.state_machine.current is self
+
     def enter(self, params: dict | None = None) -> None:
         params = params or {}
         session = self.game.session
@@ -300,10 +305,11 @@ class Exploration(State):
             return  # No input during fades
 
         for key in controls.pressed_keys(events):
+            if not self._on_top:
+                return      # an earlier key of this frame has opened something
             if key in controls.CANCEL:
                 self._push("pause_menu", {"scene": self})
-                return
-            if key in controls.INTERACT and not self.script_running:
+            elif key in controls.INTERACT and not self.script_running:
                 target = self._find_target()
                 if target is not None:
                     target.interact(self)
@@ -341,18 +347,13 @@ class Exploration(State):
             return
         self.game.session.play_time += dt
 
-        if not self.script_running:
-            # NPCs block, except one already overlapping the player (no getting stuck)
-            feet = self.player.rect
-            blockers = [npc.rect for npc in self._npcs
-                        if npc.visible and not npc.rect.colliderect(feet)]
-            self.player.handle_input(pygame.key.get_pressed(), dt,
-                                     self.tile_map.collisions + blockers)
-            self._target = self._find_target()
-            self._check_warps()
-        else:
+        if self.script_running:
             self.player.follow_path(dt)
             self._target = None
+        elif self._on_top:
+            self._walk(dt)
+            self._target = self._find_target()
+            self._check_warps()
         self._prompt_timer += dt
         self._update_hud(dt)
 
@@ -374,6 +375,14 @@ class Exploration(State):
         if not self._fade.active:       # not while leaving through a door
             self._script.update(dt)
         self._update_quests()
+
+    def _walk(self, dt: float) -> None:
+        """Let the player walk as the held keys say."""
+        # NPCs block, except one already overlapping the player (no getting stuck)
+        feet = self.player.rect
+        blockers = [npc.rect for npc in self._npcs
+                    if npc.visible and not npc.rect.colliderect(feet)]
+        self.player.handle_input(pygame.key.get_pressed(), dt, self.tile_map.collisions + blockers)
 
     def _update_hud(self, dt: float) -> None:
         """Leave the picture to itself while the player is on the move."""
@@ -437,10 +446,9 @@ class Exploration(State):
         self._script.render(surface, cam_x, cam_y)
         if self._finds:
             self._finds[0].render(surface, cam_x, cam_y)
-        on_top = self.game.state_machine.current is self
-        if self._target is not None and on_top:
-            self._render_prompt(surface, cam_x, cam_y)
-        if on_top:
+        if self._on_top:
+            if self._target is not None:
+                self._render_prompt(surface, cam_x, cam_y)
             self._render_hud(surface, show_controls=not self.script_running)
 
         self._toasts.render(surface)

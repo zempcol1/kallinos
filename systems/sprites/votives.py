@@ -18,7 +18,7 @@ from systems.sprites.paint import (
     tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.pediment import HAIR, owl, sphinx
+from systems.sprites.pediment import GLAZE, owl, sphinx
 from systems.sprites.pixel_art import cached
 from systems.sprites.shrines import ASH, EMBERS
 
@@ -31,6 +31,7 @@ VERDIGRIS = Ramp((38, 58, 56), (58, 88, 80), (88, 124, 108), (126, 160, 138), (1
 MARBLE = Ramp((104, 90, 88), (152, 136, 124), (198, 182, 158), (224, 211, 187), (244, 235, 214))
 WATER = Ramp((40, 58, 72), (62, 88, 102), (94, 124, 136), (142, 168, 174), (206, 220, 214))
 CHAR = Ramp((24, 18, 24), (40, 30, 34), (62, 48, 50), (92, 76, 74), (130, 114, 106))
+FADED_HAIR = Ramp((84, 66, 62), (122, 96, 84), (160, 130, 110), (192, 164, 140), (220, 198, 172))
 BONE = Ramp((104, 86, 74), (156, 136, 114), (204, 186, 156), (230, 217, 190), (248, 240, 220))
 
 
@@ -110,7 +111,8 @@ def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
     edge = box(shape, cx - half - 4, table, 2 * half + 8, 5.4)
     value = light(1.4 * fractal(shape, 5, "edge", *seed)) - 0.04 - 0.05 * (x - cx) / half
     pic.paint(edge, tones(value - 0.16 * (y > crown - 1), STUCCO, grain, 0.04, steps=12))
-    pic.paint(edge & (np.abs(y - table - 3.6) < 0.7) & (noise(shape, 5, "red") > 0.25), RED.mid, 0.8)
+    pic.paint(edge & (np.abs(y - table - 3.6) < 0.7) & (noise(shape, 5, "red") > 0.25), RED.mid,
+              0.8)
     deep = 14
     plate = box(shape, cx - half - 4, table - deep, 2 * half + 8, deep)
     soot = np.clip(1.1 - np.hypot((x - cx) / 30, (y - table + 6) / 10), 0, 1)
@@ -140,8 +142,8 @@ def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
     hill = np.maximum(hill, dome(shape, cx, table - 2, 27, 6, 3))
     hill = hill * (0.75 + 0.5 * ragged) * (y < table + 2.4 * ragged - 0.6)
     pic.shade((np.roll(hill, (1, 3), (0, 1)) > 1.4) & plate, 0.3)
-    pic.mould(hill, ASH, 0.10 + 0.5 * (fractal(shape, 4, "ash", *seed) - 0.5),
-              speckle(shape, "ash", *seed), 0.08, above=1.3)
+    pic.mould(0.6 * hill, ASH, -0.04 + 0.5 * (fractal(shape, 4, "ash", *seed) - 0.5),
+              speckle(shape, "ash", *seed), 0.12, above=0.8)
     for sx, long in ((cx - 13, 7), (cx - 11, 4), (cx + 17, 5)):      # some has run over the edge
         run = distance(shape, [(sx, table - 1), (sx + 0.6, table + long)])
         pic.paint(run < 1.0, tones(0.62 - 0.03 * (y - table), ASH, shape=shape), 0.8)
@@ -152,7 +154,7 @@ def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
         lean, long = 6 * (dice.random() - 0.5), 2.5 + 2.5 * dice.random()
         stick = distance(shape, [(px - long, py + lean * 0.5), (px + long, py - lean * 0.5)])
         pic.paint(stick < 0.95, tones(0.18 + 0.4 * (y < py) + 0.05 * index % 2, CHAR, shape=shape))
-    for index in range(24):
+    for index in range(34):
         reach, turn = dice.random() ** 0.6, 6.28 * dice.random()
         greenery.dot(pic, int(cx - 1 + 11 * reach * np.cos(turn)),
                      int(table - 7.5 + 3.4 * reach * np.sin(turn)), EMBERS[index % 3])
@@ -266,15 +268,16 @@ def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> object:
     grain = speckle(shape, "votive", *seed)
     ground = _plinth(pic, cx, foot, ((12.5, 5, 4), (9.5, 5, 5)), *seed)
     pic.shade((dome(shape, cx + 2, ground, 8, 3) > 0) & pic.mask, 0.4)
-    top = 30.0
     doric = variant % 2
+    top = 25.0 if doric else 30.0
     column(pic, cx, ground - 1, ground - 1 - top, 5.2, 4.3, *seed, flutes=14,
            capital=11 if doric else 6, spread=2.0 if doric else 1.4)
     if doric:
-        owl(pic, cx, top + 1, *seed)
+        owl(pic, cx, top, *seed, small=True)
     else:                                               # an Ionic capital: two scrolls
         cushion = box(shape, cx - 8, top - 0.5, 16, 5)
-        pic.paint(cushion, tones(0.60 - 0.02 * (x - cx) - 0.12 * (y > top + 3), STUCCO, grain, 0.05))
+        pic.paint(cushion, tones(0.60 - 0.02 * (x - cx) - 0.12 * (y > top + 3), STUCCO, grain,
+                                 0.05))
         for side in (-1, 1):
             sx, sy = cx + side * 7.6, top + 4
             scroll = dome(shape, sx, sy, 4.2, 4.2, 2.2)
@@ -282,7 +285,8 @@ def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> object:
             away = np.hypot(x - sx, y - sy)
             pic.shade((np.abs(away - 2.2) < 0.55) & (scroll > 0), 0.45, (110, 40, 40))
             greenery.dot(pic, int(sx), int(sy), OCHRE.light)
-        pic.paint(box(shape, cx - 9.5, top - 2, 19, 2), tones(0.80, STUCCO, grain, 0.05, shape=shape))
+        pic.paint(box(shape, cx - 9.5, top - 2, 19, 2),
+                  tones(0.80, STUCCO, grain, 0.05, shape=shape))
         pic.paint(box(shape, cx - 5, top + 2, 10, 1), RED.mid, 0.8)
         sphinx(pic, cx + 0.5, top - 1, flip=bool(variant % 4))
     fillet(pic, cx - 3.5, top + 12, 14, *seed)
@@ -324,7 +328,8 @@ def water_basin(w: int = 1, h: int = 2, variant: int = 0) -> object:
         + 0.4 * (noise(shape, (1.6, 6), "ripple", *seed) - 0.5)
     pic.paint(pool, tones(sky, WATER, steps=7))
     pic.shade(pool & (y < rim_y - 2.4 + 0.02 * (x - cx) ** 2), 0.42)
-    spots = [(cx - 6 + 1.7 * step, rim_y + 1.2 - 0.3 * step, 0.55 + 0.05 * step) for step in range(6)]
+    spots = [(cx - 6 + 1.7 * step, rim_y + 1.2 - 0.3 * step, 0.55 + 0.05 * step)
+             for step in range(6)]
     greenery.leaves(pic, spots, (greenery.TINY_LEAF, greenery.SMALL_LEAF), LAUREL, *seed, shade=0.2)
     wet = fractal(shape, (12, 3), "wet", *seed)
     pic.shade(pic.mask & (y > rim_y + 6) & (wet > 0.62), 0.22, (56, 62, 78))
@@ -344,7 +349,7 @@ _MAIDEN = (
     ".67b77b7665.",
     ".6777677654.",
     ".5777667654.",
-    ".577rrr6654.",
+    ".5777rr6654.",
     "..57666654..",
     "...566654...",
 )
@@ -368,7 +373,8 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
     # The long dress: folds that fan out from the hand that gathers it
     up = ground - y
-    half = np.interp(up, [0, 3, 13, 20, 24, 28.5, 31.5, 33.5], [6.6, 6.2, 5.6, 5.2, 5.9, 6.9, 6.0, 2.6])
+    half = np.interp(up, [0, 3, 13, 20, 24, 28.5, 31.5, 33.5],
+                     [6.6, 6.2, 5.6, 5.2, 5.9, 6.9, 6.0, 2.6])
     dress = (np.abs(x - cx) < half) & (up > 0) & (up < 33.5)
     round_ = 4.6 * np.sqrt(np.clip(1 - ((x - cx) / (half + 0.6)) ** 2, 0, 1))
     fan = np.sin((x - cx + 0.10 * (up - 18)) * 1.75 + 0.3)
@@ -377,14 +383,15 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.paint(dress, tones(light(round_) - 0.06, MARBLE, grain, 0.04, steps=12))
     feet = (np.abs(np.abs(x - cx + 0.4) - 2.3) < 1.7) & (up > -1.6) & (up <= 0.4)
     pic.paint(feet, tones(0.62 - 0.03 * (x - cx), MARBLE))
-    worn = fractal(shape, 4, "worn", *seed) > 0.36
+    worn = fractal(shape, 4, "worn", *seed) > 0.44
     mantle = dress & (up > 14) & (up < 31) & (x - cx > -6 + (31 - up) * 0.52) \
         if variant % 2 == 0 else dress & (up > 19) & (up < 34)
     pic.paint(mantle & worn, tones(light(round_) - 0.14, first, grain, 0.05), 0.72)
     hem = dress & (up < 3.4) & (up > 0.8) & worn
     pic.paint(hem, tones(light(round_) - 0.10, second, grain, 0.05), 0.85)
     pic.paint(dress & (np.abs(up - 4.6) < 0.5) & worn, first.mid, 0.7)
-    pic.paint(dress & (np.abs(x - cx) < 0.9) & (up < 19) & (up > 5) & (np.floor(y) % 3 > 0) & worn,
+    seam = dress & (np.abs(x - cx) < 0.9) & (up < 19) & (up > 5) & worn
+    pic.paint(seam & (np.floor(y) % 3 > 0),
               second.mid, 0.8)
     pic.paint(dress & (np.abs(up - 20.2) < 0.9), tones(0.6 - 0.04 * (x - cx), second), 0.85)
 
@@ -402,29 +409,31 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
     # Hair in long locks over the shoulders, a painted crown
     head = neck - 11
-    pic.mould(limb(shape, [(cx, head + 4, 6.6), (cx, head + 8, 6.4)]), HAIR, -0.06, grain)
+    pic.mould(limb(shape, [(cx, head + 4, 6.6), (cx, head + 8, 6.4)]), FADED_HAIR, -0.06, grain)
     pic.mould(limb(shape, [(cx, head + 9, 2.8), (cx, neck + 2, 2.6)]), MARBLE, -0.10, grain)
     for dx in (-5.4, -3.6, 3.8, 5.6):
         lock = limb(shape, [(cx + dx * 0.95, head + 7, 1.3), (cx + dx * 0.9, neck + 8, 1.0)])
         waves = 0.18 * (np.floor(y) % 3 == 0)
-        pic.mould(lock, HAIR, -0.02 - waves, above=0.3)
-    skin = [greenery.ramp_color(MARBLE, tone / 8) for tone in range(9)]
+        pic.mould(lock, FADED_HAIR, -0.02 - waves, above=0.3)
+    skin = [greenery.ramp_color(MARBLE, tone / 8 - 0.06) for tone in range(9)]
     for row, marks in enumerate(_MAIDEN):
         for column_, mark in enumerate(marks):
             if mark == ".":
                 continue
             color = skin[int(mark)] if mark.isdigit() else \
-                {"k": HAIR.deep, "b": (96, 70, 62), "r": RED.mid}[mark]
+                {"k": GLAZE.light, "b": (96, 70, 62), "r": RED.mid}[mark]
             greenery.dot(pic, int(cx) - 6 + column_, int(head) + 1 + row, color)
-    fringe = limb(shape, [(cx - 5, head + 2.4, 1.2), (cx, head + 0.8, 1.5), (cx + 5, head + 2.4, 1.2)])
-    pic.mould(fringe, HAIR, 0.02 - 0.14 * (np.floor(x) % 2 == 0), above=0.3)
+    fringe = limb(shape, [(cx - 5, head + 2.4, 1.2), (cx, head + 0.8, 1.5),
+                          (cx + 5, head + 2.4, 1.2)])
+    pic.mould(fringe, FADED_HAIR, 0.02 - 0.14 * (np.floor(x) % 2 == 0), above=0.3)
     crown = (np.abs(x - cx) < 5.6) & (y > head - 2.6 + 0.05 * (x - cx) ** 2) \
         & (y < head + 0.6 + 0.05 * (x - cx) ** 2)
     pic.paint(crown, tones(0.66 - 0.04 * (x - cx), OCHRE))
     pic.paint(crown & (np.floor(x) % 3 == 0) & (np.abs(y - head + 0.8 - 0.05 * (x - cx) ** 2) < 0.8),
               second.dark)
     # Broken once and mended, stained by a hundred winters
-    crack = [(cx - 7, neck + 24), (cx - 2, neck + 22.4), (cx + 2, neck + 24), (cx + 7, neck + 22.6)]
+    crack = [(cx - 7, neck + 24), (cx - 2, neck + 22.4), (cx + 2, neck + 24),
+             (cx + 7, neck + 22.6)]
     pic.shade((distance(shape, crack) < 0.6) & dress, 0.38)
     weathered(pic, pic.mask & (y > neck), *seed, amount=0.9)
     pic.outline(0.5, 0.2)

@@ -19,7 +19,7 @@ from systems.sprites.paint import (
 from systems.sprites.palette import Ramp
 
 STUCCO = Ramp((122, 98, 90), (174, 148, 120), (213, 192, 156), (235, 218, 182), (249, 237, 207))
-LIMESTONE = Ramp((84, 70, 64), (128, 111, 94), (174, 155, 128), (206, 190, 160), (232, 219, 191))
+LIMESTONE = Ramp((84, 68, 60), (130, 110, 88), (177, 155, 123), (209, 189, 153), (234, 218, 185))
 HONEY = Ramp((88, 66, 54), (136, 108, 80), (180, 148, 108), (208, 180, 138), (230, 208, 170))
 
 # The colors of the painter: madder and ochre red, Egyptian blue, yellow ochre, all sun-worn

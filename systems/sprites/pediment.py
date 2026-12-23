@@ -233,37 +233,52 @@ _OWL_FACE = (
 )
 
 
-def owl(pic: Picture, cx: float, base: float, *seed: object) -> None:
-    """The little owl of Athena, facing us, painted relief of ochre and brown."""
+# The same face for the small gift on a column
+_OWLET_FACE = (
+    "..bcddddcb..",
+    ".cdeeddeedc.",
+    "ceyyeeeeyyec",
+    "cykkyeeykkyb",
+    "cykwyooykwyb",
+    "ceyyeooeyyeb",
+    ".cdeeooeedb.",
+    "..bcddddcb..",
+)
+
+
+def owl(pic: Picture, cx: float, base: float, *seed: object, small: bool = False) -> None:
+    """The little owl of Athena, facing us, in painted relief of ochre and brown."""
     shape = pic.shape
     y, x = grid(shape)
+    k = 0.72 if small else 1.0
+    face = _OWLET_FACE if small else _OWL_FACE
     grain = speckle(shape, "owl", *seed)
-    tail = limb(shape, [(cx, base - 8, 4.5), (cx, base - 1, 3.2)])
+    tail = limb(shape, [(cx, base - 8 * k, 4.5 * k), (cx, base - 1, 3.2 * k)])
     pic.mould(tail, PLUMAGE, -0.24, grain)
-    body = dome(shape, cx, base - 14, 10.5, 12.5, 7.5)
-    where = body > 0.6
+    body = dome(shape, cx, base - 14 * k, 10.5 * k, 12.5 * k, 7.5 * k)
     pic.mould(body, PLUMAGE, 0.02, grain, above=0.6)
-    flecks = where & ((np.floor(x) - cx + 2 * (np.floor(y / 3) % 2)) % 4 < 1.6) \
-        & (np.floor(y) % 3 == 0) & (np.abs(x - cx) < 6.5)
+    flecks = (body > 0.6) & ((np.floor(x) - int(cx) + 2 * (np.floor(y / 3) % 2)) % 4 < 1.6) \
+        & (np.floor(y) % 3 == 0) & (np.abs(x - cx) < 6.5 * k)
     pic.shade(flecks, 0.55, (84, 50, 44))
     for side in (-1, 1):
-        wing = limb(shape, [(cx + side * 8.2, base - 20, 3.4), (cx + side * 9.2, base - 12, 3.8),
-                            (cx + side * 6.0, base - 3.5, 1.6)])
+        wing = limb(shape, [(cx + side * 8.2 * k, base - 20 * k, 3.4 * k),
+                            (cx + side * 9.2 * k, base - 12 * k, 3.8 * k),
+                            (cx + side * 6.0 * k, base - 3.5 * k, 1.6 * k)])
         feathers = 0.16 * ((np.floor(y - 0.6 * np.abs(x - cx)) % 4) < 1)
         pic.mould(wing, PLUMAGE, -0.20 - feathers, grain)
-        leg = box(shape, cx + side * 3.4 - 1.5, base - 3.5, 3, 3.5)
+        leg = box(shape, cx + side * 3.4 * k - 1.5, base - 3.5 * k, 3, 3.5 * k)
         pic.paint(leg, tones(0.62 - 0.1 * side, OCHRE, shape=shape))
         for toe in (-2, 0, 2):
-            greenery.dot(pic, int(cx + side * 3.4 + toe), int(base), OCHRE.dark)
+            greenery.dot(pic, int(cx + side * 3.4 * k + toe), int(base), OCHRE.dark)
     palette = {"b": PLUMAGE.dark, "c": PLUMAGE.mid, "d": PLUMAGE.light, "e": PLUMAGE.glow,
                "y": (214, 162, 78), "k": GLAZE.deep, "w": (246, 238, 214), "o": (120, 76, 52)}
-    top = int(base - 33)
-    for row, marks in enumerate(_OWL_FACE):
+    wide = len(face[0])
+    left, top = int(cx) - wide // 2, int(base - 20 * k) - len(face)
+    for row, marks in enumerate(face):
         for column, mark in enumerate(marks):
             if mark != ".":
-                shade = 1 - 0.012 * max(0, column - 8)
-                greenery.dot(pic, int(cx) - 9 + column, top + row,
-                             tuple(c * shade for c in palette[mark]))
+                shade = 1 - 0.012 * max(0, column - wide / 2)
+                greenery.dot(pic, left + column, top + row, tuple(c * shade for c in palette[mark]))
 
 
 def _raking(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
@@ -337,40 +352,40 @@ def palmette(pic: Picture, cx: float, base: float, tall: float, *seed: object) -
 
 
 def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ramp = STUCCO,
-           size: float = 1.0) -> None:
+           hair: Ramp = HAIR) -> None:
     """A painted sphinx sitting upright, about 27 px tall, looking right (``flip``: left)."""
-    box_w, box_h = round(26 * size) + 4, round(30 * size) + 3
+    box_w, box_h = 30, 33
     whole = Picture(box_w, box_h)
     shape = whole.shape
     grain = speckle(shape, "sphinx")
 
     def place(*points: tuple[float, float, float]) -> list[tuple[float, float, float]]:
-        return [(2 + x * size, box_h - 2 - (27 - y) * size, r * size) for x, y, r in points]
+        return [(2 + x, box_h - 29 + y, r) for x, y, r in points]
 
     def part(*points: tuple[float, float, float], paint: Ramp = colors, bright: float = 0.0,
              opacity: float = 1.0) -> None:
         whole.mould(limb(shape, place(*points)), paint, bright, grain, opacity=opacity)
 
-    part((4, 24, 1.2), (0.8, 21, 1.1), (1.0, 16.5, 1.0), (3.4, 14.4, 0.9), bright=-0.08)     # tail
+    part((4, 24, 1.2), (0.8, 21, 1.1), (1.0, 16.5, 1.0), (3.4, 14.4, 0.9), bright=-0.08)
     part((14.2, 15, 1.8), (14.0, 21, 1.5), (14.4, 26, 1.4), (17, 26.3, 1.1), bright=-0.26)
-    part((9, 19, 4.6), (12.5, 15, 4.2), (15, 11.5, 3.2))                                     # body
-    part((7.2, 21.6, 4.9), (8.4, 20.6, 4.4))                                                 # haunch
+    part((9, 19, 4.6), (12.5, 15, 4.2), (15, 11.5, 3.2))
+    part((7.2, 21.6, 4.9), (8.4, 20.6, 4.4))
     part((6.4, 26, 1.5), (12.4, 26.3, 1.2), bright=-0.04)
     part((16.4, 13, 2.3), (17.2, 20, 1.7), (17.0, 25.8, 1.5), (20, 26.3, 1.2), bright=0.04)
-    # The wing: three rows of feathers that curl forward at the top
+    # The wing: four rows of feathers that curl forward at the top
     for step, paint in ((3, BLUE), (2, STUCCO), (1, RED), (0, OCHRE)):
         out = step * 1.9
         part((14.2 - out * 0.35, 13.8 + out * 0.5, 1.5), (9.4 - out, 10.2 + out * 0.4, 1.7),
              (6.6 - out, 5.0 + out * 0.5, 1.5), (7.8 - out, 0.6 + out * 0.9, 1.0), paint=paint,
              bright=0.05 - 0.05 * step)
     # Long hair in locks, a round face, a low crown
-    part((14.2, 3.6, 2.6), (13.0, 8.0, 2.4), (13.2, 12.0, 1.6), paint=HAIR, bright=0.02)
+    part((14.2, 3.6, 2.6), (13.0, 8.0, 2.4), (13.2, 12.0, 1.6), paint=hair, bright=0.02)
     part((16.0, 11, 2.2), (16.8, 7.4, 2.0))
     part((17.6, 4.6, 3.5), (18.0, 5.8, 3.1), bright=0.10)
-    part((14.0, 2.2, 1.9), (17.8, 0.9, 1.5), paint=HAIR, bright=0.05)
+    part((14.0, 2.2, 1.9), (17.8, 0.9, 1.5), paint=hair, bright=0.05)
     part((14.6, -0.4, 1.1), (18.0, -0.9, 1.1), paint=RED)
     for x, y, color in ((18.6, 4.4, GLAZE.deep), (19.2, 6.8, RED.dark), (18.4, 6.8, RED.mid),
-                        (20.4, 5.4, colors.mid), (14.2, 9.4, HAIR.deep), (13.4, 7.0, HAIR.deep)):
+                        (20.4, 5.4, colors.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
         (px, py, _), = place((x, y, 0))
         greenery.dot(whole, int(px), int(py), color)
     whole.outline(0.6, 0.3)

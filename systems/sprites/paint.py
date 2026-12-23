@@ -134,8 +134,10 @@ def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
 def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float = 1.0) -> Array:
     """A height field bulging like half a ball (0 outside its ellipse)."""
     field = np.zeros(shape)
-    here = _between(cy - ry, cy + ry, shape[0]), _between(cx - rx, cx + rx, shape[1])
-    y, x = _part(here)
+    here, (y, x) = np.s_[:, :], grid(shape)
+    if not any(np.ndim(size) for size in (cx, cy, rx, ry)):     # they may differ per column
+        here = _between(cy - ry, cy + ry, shape[0]), _between(cx - rx, cx + rx, shape[1])
+        y, x = y[here], x[here]
     field[here] = height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
     return field
 

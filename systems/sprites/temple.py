@@ -15,12 +15,13 @@ from systems.sprites.doric import (
     BLUE, HONEY, LIMESTONE, OCHRE, RED, STUCCO, bare, column, cuts, dressed, fillet,
     hanging, swag, weathered,
 )
+from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng,
     speckle, tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.pediment import Gable, entablature, palmette, pediment, roof, sphinx
+from systems.sprites.pediment import GLAZE, Gable, entablature, palmette, pediment, roof, sphinx
 from systems.sprites.pixel_art import cached
 
 T = s.TILE
@@ -86,7 +87,7 @@ def temple(w: int = 11, h: int = 10, variant: int = 0) -> object:
     pic.put(steps, 0, top)
     above, *place = pic.cut(0, 0, w * T, crest + 12)
     for side in (-1, 1):
-        sphinx(above, cx + side * (gable.half - 13), gable.eave + 1, flip=side < 0)
+        sphinx(above, cx + side * (gable.half - 13), gable.eave + 1, flip=side < 0, hair=GLAZE)
     palmette(above, cx, gable.ridge + 1, 36, *seed)
     pic.put(above, *place)
     pic.outline(0.5, 0.2)
@@ -175,12 +176,12 @@ _GODDESS = (
     "....rrGgGRr....s.",
     "....rGlggmR....s.",
     "....GlgggmdR...s.",
-    "....GgfffmdR...s.",
-    "....GfRfRedR...s.",
+    "....GgffeedR...s.",
+    "....GEfEfeRR...s.",
     ".....fffee.R...s.",
-    ".....ffrfe.....s.",
-    "......fee......s.",
-    "....GgfeemG....s.",
+    ".....fEEe......s.",
+    "......feE......s.",
+    "....GgfeEmG....s.",
     "...GlgmgmgmG..eg.",
     "..flGmgGmgmdeee..",
     "..ffGgmgmgmd.....",
@@ -227,7 +228,7 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
     pic.paint(block, tones(0.46 - 0.02 * (x - cx) - 0.10 * (y > stand + 2), HONEY, grain, 0.05))
     pic.shade(block & (y > stand + 1.4) & (y < stand + 2.6), 0.4)
     palette = {"G": GILT.glow, "g": GILT.light, "m": GILT.mid, "d": GILT.dark, "l": GILT.light,
-               "r": RED.light, "R": RED.dark, "f": IVORY.glow, "e": IVORY.mid, "k": DIM.deep,
+               "r": RED.light, "R": RED.dark, "f": IVORY.light, "e": IVORY.mid, "E": IVORY.dark,
                "s": GILT.mid}
     left, head = int(cx) - 8, int(stand) - len(_GODDESS)
     for row, marks in enumerate(_GODDESS):
@@ -345,10 +346,13 @@ def _crepidoma(pic: Picture, cx: float, base: int, *seed: object) -> None:
         lip = box(shape, left + 1, nose - 1, 2 * half - 2, 1.4) \
             & (noise(shape, (9, 5), "lip", level, *seed) > 0.18)
         pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.5), pic.color)
-        for _ in range(3):                              # corners knocked off long ago
-            px = left + dice.random() * 2 * half
-            hole = dome(shape, px, nose, 3.5 + 2 * dice.random(), 2.4, 1)
-            pic.paint(hole > 0.25, tones(0.36 - 0.2 * (y - nose) / 3, HONEY, grain, 0.08))
+        for _ in range(4):                              # edges knocked off long ago
+            px, wide = left + dice.random() * 2 * half, 2 + 3.5 * dice.random()
+            hole = dome(shape, px, nose, wide, 2.6, 1) \
+                > 0.3 + 0.5 * noise(shape, 2.5, "chip", level, *seed)
+            pic.paint(hole, tones(0.40 - 0.07 * (y - nose) - 0.05 * (x - px) / wide, LIMESTONE,
+                                  grain, 0.08))
+            pic.shade(hole & (y > nose + 1), 0.22)
     for level in (2, 1, 0):
         foot = base - GROUND - level * (RISE + TREAD) + 3
         half = 31 + 1.5 * (2 - level)
@@ -470,7 +474,7 @@ PIER = 15                           # px each pier beside the stairs is wide
 
 @cached
 def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> object:
-    """Broad stairs of dressed stone through a terrace wall of the same height, between piers."""
+    """Broad stairs of long slabs through a terrace wall of the same height, between piers."""
     pic = Picture(w * T, h * T)
     seed = ("temple steps", w, h, variant)
     shape = pic.shape
@@ -481,53 +485,63 @@ def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> object:
     count = 3 * h
     pitch = (foot - brink) / count
     left, right = PIER - 1, width - PIER + 1
-    dressed(pic, left, right, 2, brink + 1, 27, "landing", *seed, bright=0.14, bevel=0.3, rough=1.0)
+    grain = speckle(shape, "steps", *seed, stretch=(1, 2))
+    rough = fractal(shape, 6, "steps", *seed, octaves=2)
+    inside = (x > left) & (x < right)
+    middle = np.clip(1 - ((x - width * 0.52) / (width * 0.27)) ** 2, 0, 1)     # where feet fall
     for step in range(count):
-        top = brink + step * pitch
-        nose = top + pitch * 0.55
-        shift = 0.8 * (dice.random() - 0.5)
-        dressed(pic, left, right, top, nose + shift + 0.5, 31, "tread", step, *seed, bright=0.15,
-                bevel=0.3, rough=1.0)
-        # Hollowed where everybody walks
-        hollow = np.clip(1 - ((x - width * 0.52) / (width * 0.24)) ** 2, 0, 1)
-        worn = box(shape, left, top, right - left, nose - top)
-        pic.color = mix(pic.color, LIMESTONE.glow, 0.24 * hollow * worn)
-        dressed(pic, left, right, nose + shift, top + pitch + 0.4, 31, "tread", step, *seed,
-                bright=-0.25, bevel=1.2)
-        edge = nose + shift + 1.2 * hollow * noise(shape, (9, 6), "nose", step, *seed)
-        lip = box(shape, left, nose - 2, right - left, 4) & (np.abs(y - edge) < 0.6)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.45), pic.color)
-        pic.shade(box(shape, left, top, right - left, 1.4), 0.34)
-        pic.shade(box(shape, left, nose + shift, 6.5 + 1.5 * (step % 2) + step * 0.7, pitch), 0.34)
-        pic.shade(box(shape, left, top, 4.5 + step * 0.7, nose - top), 0.30)
-    for side in (0, 1):                                 # piers of big blocks, each with its cap
-        start = 0 if side == 0 else width - PIER
-        dressed(pic, start, start + PIER, brink + 3, foot + 1.5, 26 if side else 19, "pier", side,
-                *seed, rows=round(4.5 * h / 2), bright=-0.06, bevel=2.2, rough=2.0)
-        body = box(shape, start, brink + 3, PIER, foot)
-        pic.shade(body & (x > start + PIER - 1.6), 0.30)
-        cap_left = start - (1 if side else 0)
-        pic.shade(box(shape, start, brink + 3, PIER, 3.4), 0.36)
-        dressed(pic, cap_left, cap_left + PIER + 1, brink - 6, brink, 40, "cap", side, *seed,
-                bright=0.16, bevel=0.5, rough=1.2)
-        dressed(pic, cap_left, cap_left + PIER + 1, brink, brink + 4, 40, "cap", side, *seed,
-                bright=-0.10, bevel=1.0)
-        lip = box(shape, cap_left, brink - 0.6, PIER + 1, 1.2)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.4), pic.color)
-    weathered(pic, pic.mask, *seed, amount=0.9)
+        front = brink + pitch * (step + 1)
+        bend = 1.4 * (noise(shape, (99, 17), "nose", step, *seed) - 0.5)
+        nose = front - pitch * 0.52 + bend + 1.1 * middle
+        lines = cuts(left, right, 24 + 14 * dice.random(), "slabs", step, *seed)
+        slab = np.clip(np.searchsorted(lines, x[0]) - 1, 0, len(lines) - 2)
+        own = dice.random((2, len(lines)))[:, slab]
+        joint = np.min([np.abs(x - line - 0.15 * (y - front)) for line in lines[1:-1]], axis=0)
+        tread = inside & (y > (front - pitch if step else 0)) & (y <= nose)
+        riser = inside & (y > nose) & (y < front + 1)
+        lit = light(1.5 * rough - 1.6 * middle) + 0.01 + 0.09 * (own[0] - 0.5) \
+            + 0.12 * (y > nose - 1.1) + 0.06 * middle
+        shaded = 0.25 + 0.3 * (rough - 0.5) + 0.06 * (own[0] - 0.5) - 0.12 * (y > front - 0.6)
+        for where, value in ((tread, lit), (riser, shaded)):
+            for kind, batch in ((LIMESTONE, own[1] < 0.72), (FIELDSTONES[1], own[1] >= 0.72)):
+                pic.paint(where & batch, tones(value, kind, grain, 0.05))
+        pic.shade(tread & (joint < 0.6), 0.34)
+        pic.shade(riser & (joint < 0.6), 0.5)
+        pic.shade(tread & (y < front - pitch + 1.3) & (step > 0), 0.36)
+        pic.shade(tread & (x < left + 7 + 0.8 * step), 0.32)    # shade of the pier
+    piers = np.zeros(shape, bool)
+    for side in (0, 1):                                 # piers of the same stone as the wall
+        start = -1 if side == 0 else width - PIER
+        blocks = lay_courses(start, start + PIER + 1, brink - 2, foot + 1, (12.5, 13), "pier",
+                             side, *seed, variety=0.35, cap=8.5)
+        pier = fit(shape, blocks, "pier", side, *seed, warp=0.35)
+        color, body = stonework(pier, "pier", side, *seed, bright=0.02)
+        within = (x > start) & (x < start + PIER + 1) & (y > brink - 6) & (y < foot + 1)
+        course = pier.of(4)
+        cap = within & (course == course.max())
+        cap &= y > brink - 5 + 2 * noise(shape, (99, 7), "cap", side, *seed)
+        within &= ((course < course.max()) | cap) & (body | (y > brink))
+        piers |= within
+        beside = (x > start + PIER) & (x < start + PIER + 4) & (y > brink + 2)
+        pic.shade(beside & pic.mask, 0.34)
+        pic.paint(within, joints(shape, "pier", *seed))
+        pic.paint(within & body, mix(color, (230, 214, 178), 0.22 * (cap & (y < brink + 1))))
+        pic.shade(within & ~cap & (y < brink + 9) & np.roll(cap, 2, 0), 0.34)
+        pic.shade(within & (x > start + PIER - 1.4), 0.26)
+    weathered(pic, pic.mask, *seed, amount=0.7)
     sunk = foot + 2.6 * noise(shape, (99, 11), "sunk", *seed) - 0.4
-    pic.alpha[y > sunk] = 0
+    trodden = 0.5 + 4.5 * noise(shape, (99, 8), "trodden", *seed)
+    pic.alpha[(y > sunk) | (~piers & ((y < trodden) | ((y < brink) & ~inside)))] = 0
     pic.shade((y > foot - 3) & pic.mask, 0.2, (92, 70, 52))
     pic.outline(0.42, 0.12)
     for _ in range(9 * h):                              # grass where nobody walks
         side = dice.random() < 0.5
-        px = left + 2 + 13 * dice.random() ** 2 if side else right - 2 - 13 * dice.random() ** 2
+        px = left + 4 + 13 * dice.random() ** 2 if side else right - 4 - 13 * dice.random() ** 2
         step = int(dice.integers(1, count + 1))
         greenery.grass_tuft(pic, px, brink + step * pitch, 3 + 3 * dice.random(), *seed, blades=4,
                             colors=greenery.STRAW if dice.random() < 0.35 else greenery.GRASS)
     for px in (3.0, 9.0, width - 11.0, width - 4.0):
-        greenery.grass_tuft(pic, px, foot + 1, 5, *seed, blades=6)
-        greenery.grass_tuft(pic, px + 2, brink - 3, 5, *seed, blades=5, droop=0.4)
+        greenery.grass_tuft(pic, px, brink + 1, 6, *seed, blades=6, droop=0.4)
     return pic.surface()
 
 

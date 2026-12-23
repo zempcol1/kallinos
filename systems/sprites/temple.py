@@ -508,7 +508,7 @@ def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> object:
         pic.shade(tread & (joint < 0.6), 0.34)
         pic.shade(riser & (joint < 0.6), 0.5)
         pic.shade(tread & (y < front - pitch + 1.3) & (step > 0), 0.36)
-        pic.shade(tread & (x < left + 7 + 0.8 * step), 0.32)    # shade of the pier
+        pic.shade((tread | riser) & (x < left + 7 + 0.8 * step) & (y > brink), 0.30)    # the pier's
     piers = np.zeros(shape, bool)
     for side in (0, 1):                                 # piers of the same stone as the wall
         start = -1 if side == 0 else width - PIER

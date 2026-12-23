@@ -201,16 +201,13 @@ def terrace_wall(w: int = 8, h: int = 2, variant: int = 0) -> object:
     course = stones.of(4)
     cap = course == course.max()
     # Slabs on top show their upper side: paler, with a worn front edge
-    _, x = grid(pic.shape)
-    y = grid(pic.shape)[0]
+    y, _ = grid(pic.shape)
     upper = cap & (y < stones.of(1) - 0.05 * stones.of(3))
     color = mix(color, (226, 210, 174), np.where(upper, 0.20, 0.0))
     # Some stones are missing: a dark hole where a caper or a lizard lives
-    for index in range(len(blocks)):
-        cx, cy, hw, hh, row = blocks[index]
-        if 0 < row < course.max() and hw < 9 and dice.random() < 0.07:
-            hole = stones.owner == index
-            body = body & ~hole
+    for index, (_, _, half, _, row) in enumerate(blocks):
+        if 0 < row < course.max() and half < 9 and dice.random() < 0.07:
+            body = body & (stones.owner != index)
     hull = _hull(body)
     pic.paint(hull, joints(pic.shape, *seed))
     pic.paint(body, color)

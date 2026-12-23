@@ -33,6 +33,9 @@ CHEESE = Ramp((128, 86, 50), (172, 126, 70), (206, 166, 100), (230, 200, 140), (
 CRUST = Ramp((92, 54, 38), (136, 86, 52), (178, 124, 74), (208, 162, 106), (232, 200, 150))
 LAVA = Ramp((54, 48, 54), (84, 76, 78), (118, 108, 104), (150, 138, 130), (186, 174, 160))
 PAINTED = Ramp((58, 34, 38), (92, 50, 46), (128, 74, 58), (158, 104, 80), (190, 142, 112))
+SACKING = Ramp((82, 66, 54), (120, 98, 74), (158, 132, 98), (188, 162, 124), (214, 192, 154))
+GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), (250, 242, 226))
+DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 124))
 
 
 def _gap(pic: Picture, x: float, y: float, w: float, h: float, dark: float = 0.5) -> None:
@@ -116,7 +119,7 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
         _overhang(pic, cx, half, end, *seed)
     for px in (left, right):
         _pole(pic, [(px, foot, 2.0), (px, foot - 5, 2.7), (px, rail - 2, 2.6)], "leg", px,
-                     *seed)
+              *seed)
         cap = dome(shape, px, rail - 2.6, 2.7, 2.0, 2)
         pic.paint(cap > 0, tones(light(cap) + 0.04, SMOKED))
     for _ in range(4):                          # straw that has worked its way out
@@ -241,7 +244,7 @@ def shelf(w: int = 3, h: int = 3, variant: int = 0) -> object:
     _beam(pic, left - 3, top - 1, right - left + 6, 5, "cornice", *seed, bright=0.08)
     for px in (left, right):
         _pole(pic, [(px, foot + 1, 2.3), (px + 0.4 * (dice.random() - 0.5), top - 3, 2.1)],
-                     "post", px, *seed)
+              "post", px, *seed)
     _garlic(pic, int(left + 12), int(top + 4), *seed)
     _herbs(pic, int(right - 11), int(top + 3), *seed)
     pic.outline(0.48, 0.14)
@@ -329,9 +332,6 @@ def _lid(pic: Picture, cx: float, y0: float, r: float) -> None:
     pic.paint(knob > 0, tones(light(knob), LOG_OLD))
 
 
-SACKING = Ramp((82, 66, 54), (120, 98, 74), (158, 132, 98), (188, 162, 124), (214, 192, 154))
-
-
 def _sack(pic: Picture, cx: float, base: float, half: float, tall: float, *seed: object) -> None:
     """A full sack tied at the neck."""
     shape = pic.shape
@@ -359,10 +359,6 @@ def _egg_basket(pic: Picture, cx: float, base: float) -> None:
     phase = np.cos(np.pi * (np.floor((x - cx) / 2.0) + np.floor(up / 2.2)))
     pic.paint(side, tones(0.52 - 0.03 * (x - cx) + 0.14 * phase - 0.16 * (up % 2.2 < 0.8), WICKER))
     pic.paint(side & (up > 5.4), tones(0.76 - 0.03 * (x - cx), WICKER))
-
-
-GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), (250, 242, 226))
-DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 124))
 
 
 def _garlic(pic: Picture, x: int, y: int, *seed: object) -> None:
@@ -412,7 +408,7 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
                  *seed, colors=DOOR_WOOD)
     for px, out in ((left + 6, -2), (right - 6, 2)):        # legs that end in lion's feet
         _pole(pic, [(px, front, 2.6), (px + out * 0.3, foot - 4, 2.0),
-                           (px + out, foot - 0.8, 2.3)], "leg", px, *seed)
+                    (px + out, foot - 0.8, 2.3)], "leg", px, *seed)
     fibre = fractal(shape, (1.8, 17), "top", *seed)
     slant = 2.0 * (y - front) / (front - top)
     board = (x > left - slant) & (x < right + slant) & (y > top) & (y < front)
@@ -473,7 +469,7 @@ def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
     if variant % 2:
         for dx, dy in ((2, -4), (-7, 0), (7.5, -0.5)):
             _pole(pic, [(cx + dx * 0.7, foot - 11, 1.8), (cx + dx, foot + dy, 1.5)], "leg",
-                         dx, *seed)
+                  dx, *seed)
         seat = ((x - cx) / 10.4) ** 2 + ((y - foot + 13) / 5) ** 2 < 1
         side = np.roll(seat, 3, 0) & ~seat
         pic.paint(side, tones(0.36, SMOKED, speckle(shape, "side"), 0.06, shape=shape))

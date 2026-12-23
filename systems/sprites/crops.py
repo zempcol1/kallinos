@@ -219,7 +219,7 @@ def _cabbage(pic: Picture, x: float, foot: float, size: float,
         angle = angle[np.argsort(np.sin(angle))]
         bright = base - 0.13 * np.cos(angle) - 0.12 * np.sin(angle) + random.normal(0, 0.04, n)
         layer.put("round", length * size, x + np.cos(angle) * reach,
-                  y - (0.68 - base) * -6 + np.sin(angle) * reach * 0.6 - 2,
+                  y + (0.68 - base) * 6 + np.sin(angle) * reach * 0.6 - 2,
                   np.arctan2(np.sin(angle) * 0.62 - 0.1, np.cos(angle)), bright, relief=0.1)
     layer.onto(pic, colors, shade=0.35)
 

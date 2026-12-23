@@ -53,7 +53,7 @@ def boulder(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
 
 
 def block(shape: Shape, cx: float, cy: float, rx: float, ry: float,
-           random: np.random.Generator) -> Array:
+          random: np.random.Generator) -> Array:
     """A broken stone as a height field: the space under a few slanted planes."""
     y, x = grid(shape)
     dx, dy = (x - cx) / rx, (y - cy) / ry

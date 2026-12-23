@@ -86,7 +86,7 @@ def _straw(pic: Picture, ground: Array, *seed: object) -> None:
 
 
 def hay_heap(pic: Picture, cx: float, base: float, wide: float, high: float,
-              *seed: object) -> None:
+             *seed: object) -> None:
     """A heap of hay, thrown down here with the fork."""
     shape = pic.shape
     y, x = grid(shape)

@@ -621,7 +621,7 @@ def threshing_floor(w: int = 5, h: int = 4, variant: int = 0) -> pygame.Surface:
     thick = heap & (drift + 0.16 * np.sin(angle * 2 * np.pi + 2.4) > 0.56)
     pic.paint(thick, tones(0.52 + 0.9 * (drift - 0.56), stable.HAY,
                            speckle(shape, "straw", *seed, stretch=(1, 4)), 0.26))
-    lit = 0.62 + 0 * y
+    lit = np.full(shape, 0.62)
     stable.strokes(pic, 220, heap & (drift > 0.50), lit, "edge", *seed)
     stable.strokes(pic, 90, where, lit, "floor", *seed)
     return pic.surface()

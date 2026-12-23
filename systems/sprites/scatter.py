@@ -66,8 +66,8 @@ def _blade(pic: Picture, base: tuple[float, float], tip: tuple[float, float], be
 
 
 def blades(name: str, variant: int, colors: Ramp, tall: tuple[float, float],
-            wide: tuple[float, float], count: tuple[float, float],
-            ears: Ramp | None = None) -> Picture:
+           wide: tuple[float, float], count: tuple[float, float],
+           ears: Ramp | None = None) -> Picture:
     """A tuft fanning out from one spot; the back blades are darker, the front ones shorter."""
     random = rng(name, variant)
     height, width = random.uniform(*tall), random.uniform(*wide)
@@ -97,7 +97,7 @@ def _tuft(variant: int) -> Picture:
     tall = ((5, 7), (8, 11), (11, 14))[small]
     wide = ((7, 10), (11, 15), (13, 18))[small]
     return blades("tuft", variant, FRESH if variant % 4 == 1 else GRASS, tall, wide,
-                   ((7, 10), (13, 18), (18, 24))[small])
+                  ((7, 10), (13, 18), (18, 24))[small])
 
 
 def _dry_tuft(variant: int) -> Picture:

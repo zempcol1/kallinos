@@ -405,6 +405,5 @@ def shut_gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 
 def gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
-
     """The posts and the open leaf; the way between them stays free."""
     return [(2, h * T - 9, 7, 7), (8, h * T - 14, 21, 8), (w * T - 9, h * T - 9, 7, 7)]

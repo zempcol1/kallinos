@@ -421,7 +421,7 @@ def cypress(w: int = 2, h: int = 5, variant: int = 0) -> pygame.Surface:
     foot, top = height - 10, 9
     wood = limbs(pic.shape, [((middle, height - 4, 5), (middle, height - 30, 3.5)),
                              _root(middle, height - 13, 4.5, middle - 9, height - 3),
-                              _root(middle, height - 13, 4.5, middle + 9, height - 3)])
+                             _root(middle, height - 13, 4.5, middle + 9, height - 3)])
     grain = speckle(pic.shape, "cypress bark", variant, stretch=(4, 1))
     pic.paint(wood > 0.6, tones(light(wood) * 0.8, CYPRESS_BARK, grain, 0.14))
 

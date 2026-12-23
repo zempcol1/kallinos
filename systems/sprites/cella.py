@@ -264,7 +264,7 @@ def _stand(w: int, h: int, variant: int) -> Picture:
         pic.mould(mask, GOLD, 0.02 - 0.10 * (side > 0), grain, above=0.3)
     pottery.vessel(pic, cx, rim + 9, ((0, 4), (1.6, 8.4), (4.4, 12.2), (7.4, 13.4), (9, 14.4)),
                    BRONZE, *seed, tilt=0.30, bright=0.04, fill=CHAR.deep)
-    band = (np.abs(y - rim - 4.6 - 0.020 * (13 ** 2 - (x - cx) ** 2) ** 1) < 1.0) \
+    band = (np.abs(y - rim - 4.6 - 0.020 * (13 ** 2 - (x - cx) ** 2)) < 1.0) \
         & (np.abs(x - cx) < 12)
     pic.paint(band & (np.floor(x) % 3 > 0) & pic.mask, GOLD.light, 0.8)
     bed = ((x - cx) / 12.4) ** 2 + ((y - rim) / 4.8) ** 2 < 1

@@ -29,24 +29,39 @@ LEEK = Ramp((42, 62, 56), (66, 92, 74), (98, 124, 92), (138, 158, 118), (182, 19
 ONION_WHITE = (212, 202, 170)
 CABBAGE = Ramp((44, 66, 62), (70, 98, 82), (106, 134, 106), (150, 172, 134), (196, 208, 170))
 LETTUCE = Ramp((56, 74, 40), (88, 110, 48), (128, 146, 62), (168, 180, 86), (206, 208, 128))
-_GRAPES = [
-    "..s..",
-    ".lplp",
-    "lpdpd",
-    ".plpd",
-    ".dpd.",
-    "..d..",
+_LONG_BUNCH = [
+    "...s..",
+    ".lpp..",
+    "lpdlp.",
+    "plppdd",
+    "dpdlpd",
+    ".plpd.",
+    ".dppd.",
+    "..lp..",
+    "..pd..",
+    "...d..",
+]
+_SMALL_BUNCH = [
+    ".s.",
+    "lpp",
+    "pdp",
+    ".pd",
+    ".d.",
 ]
 
 
 # ── Vine ─────────────────────────────────────────────────────────────────────
 
 class VineForm(NamedTuple):
-    """One pruned head: its wood, the sprays (x, y, rx, ry) and the grapes, for 32 x 32 px."""
+    """One pruned head: its wood, the sprays (x, y, rx, ry) and the grapes, for 32 x 32 px.
+
+    The top of one long bunch and maybe of a small one, never level: two alike look like eyes.
+    """
 
     wood: tuple[Path, ...]
     sprays: tuple[tuple[float, float, float, float], ...]
-    grapes: tuple[tuple[int, int], ...]
+    bunch: tuple[int, int]
+    small: tuple[int, int] | None
     red: float                                  # how far autumn has come, 0 to 1
 
 
@@ -54,27 +69,27 @@ _VINES = (
     VineForm((((15, 30, 3), (13, 25, 2.6), (16, 20, 2.4), (15, 15, 2)),
               ((16, 20, 2), (23, 15, 1.4)), ((15, 18, 1.8), (8, 14, 1.3))),
              ((15, 9, 8, 5), (7, 13, 6, 5), (24, 12, 6, 5), (16, 14, 7, 4), (5, 20, 4, 4),
-              (27, 19, 4, 4)), ((9, 18), (20, 17)), 0.25),
+              (27, 19, 4, 4)), (20, 15), None, 0.25),
     VineForm((((18, 30, 2.8), (20, 25, 2.6), (15, 21, 2.4), (18, 16, 2)),
               ((15, 21, 1.8), (8, 18, 1.3)), ((18, 17, 1.8), (25, 13, 1.2))),
              ((19, 9, 7, 5), (11, 12, 7, 5), (25, 14, 5, 5), (6, 18, 5, 4), (17, 15, 6, 4),
-              (5, 24, 4, 3)), ((11, 18), (22, 19)), 0.6),
+              (5, 24, 4, 3)), (10, 16), (25, 14), 0.6),
     VineForm((((14, 30, 3.2), (15, 26, 3), (11, 22, 2), (8, 17, 1.4)),
               ((15, 26, 2.2), (20, 21, 1.8), (24, 16, 1.3))),
              ((8, 12, 7, 5), (24, 11, 6, 5), (16, 14, 6, 4), (4, 19, 4, 4), (28, 18, 3.5, 4)),
-             ((13, 17), (24, 18), (5, 20)), 0.1),
+             (24, 15), (7, 22), 0.1),
     VineForm((((22, 30, 2.8), (19, 26, 2.6), (14, 23, 2.4), (10, 18, 2)),
               ((14, 23, 1.8), (17, 16, 1.3)), ((10, 18, 1.5), (5, 15, 1.1))),
              ((9, 11, 7, 5), (18, 12, 7, 5), (5, 17, 5, 4), (25, 18, 5, 4), (14, 17, 5, 3.5)),
-             ((8, 20), (19, 18)), 0.45),
+             (8, 17), None, 0.45),
     VineForm((((16, 30, 3), (16, 25, 2.6), (17, 21, 2.2)), ((16, 23, 2), (9, 19, 1.4)),
               ((17, 22, 2), (24, 18, 1.4)), ((17, 21, 1.6), (17, 12, 1.2))),
              ((17, 7, 6, 4.5), (9, 14, 6, 5), (25, 14, 6, 5), (17, 13, 6, 4), (6, 21, 4, 3.5),
-              (28, 22, 3, 3.5)), ((12, 19), (21, 20), (16, 16)), 0.85),
+              (28, 22, 3, 3.5)), (21, 18), None, 0.85),
     VineForm((((13, 30, 3), (17, 26, 2.8), (17, 21, 2.2), (12, 17, 1.6)),
               ((17, 22, 2), (24, 20, 1.4), (28, 16, 1))),
              ((13, 10, 7, 5), (23, 13, 7, 4.5), (6, 16, 5, 4), (28, 19, 3.5, 4), (15, 16, 6, 3.5)),
-             ((9, 19), (22, 18)), 0.35),
+             (11, 17), (25, 20), 0.35),
 )
 
 
@@ -105,13 +120,20 @@ def vine(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
                     density=0.8, fill=0.5, droop=0.7, shade=0.4,
                     hue=random.uniform(0.55, 1.0) if turned else random.uniform(-0.2, 0.25))
     layer.onto(pic, VINE_LEAF, VINE_RED, shade=0.5)
-    grapes = picture_of(from_grid(_GRAPES, {"s": VINE_WOOD.light, "l": (128, 104, 146),
-                                            "p": (82, 56, 98), "d": (46, 32, 62)}))
-    for x, y in form.grapes:
-        px, py = (int(part) for part in at(x, y))
+    colors = {"s": VINE_WOOD.light, "l": (120, 96, 138), "p": (80, 56, 96), "d": (46, 32, 62)}
+    cover = Leaves(pic.shape, "vine cover", variant)
+    for place, rows in ((form.bunch, _LONG_BUNCH), (form.small, _SMALL_BUNCH)):
+        if place is None:
+            continue
+        x, y = (int(part) for part in at(*place))
         gy, gx = grid(pic.shape)
-        pic.shade(pic.mask & (np.hypot(gx - px - 0.5, gy - py - 0.5) < 4.6), 0.4)
-        pic.stamp(grapes, px - 2, py - 3)
+        hanging = np.hypot((gx - x - 1) / (len(rows[0]) / 2), (gy - y - len(rows) / 2)
+                           / (len(rows) / 2))
+        pic.shade(pic.mask & (hanging < 1.3), 0.35)
+        pic.stamp(picture_of(from_grid(rows, colors)), x - len(rows[0]) // 2, y)
+        cover.spray("vine", x - 1, y, 2.5, 1.5, 6, low=0.4, high=0.7, density=0.8, fill=0,
+                    droop=0.7, shade=0.3, hue=form.red * 0.8)
+    cover.onto(pic, VINE_LEAF, VINE_RED, shade=0.4)
     return pic.surface()
 
 

@@ -156,8 +156,17 @@ def corner_temple(hour: Hour, scale: float = 1.0) -> Picture:
     pic.paint(line(((0.5, 0, _PEAK + 1), (0.5, 1.03, _PEAK + 1)), 1.1 * scale), tiles.glow)
     for place, tall in (((0.5, 0, _PEAK + 1), 9), ((1.05, 0, _EAVES), 7), ((-0.05, 0, _EAVES), 7),
                         ((0.5, 1.03, _PEAK), 7)):
-        px, py = at(*place)
-        tall *= scale
-        crest = np.hypot((x - px) / (0.46 * tall), (y - py + 0.4 * tall) / (0.62 * tall)) < 1
-        pic.paint(crest, tones(0.85 - 0.12 * (x - px) / scale, stone, steps=7))
+        _palmette(pic, *at(*place), tall * scale, stone)
     return pic
+
+
+def _palmette(pic: Picture, x: float, foot: float, tall: float, stone: Ramp) -> None:
+    """The ornament on a corner of the roof: leaves that fan out from a narrow foot."""
+    row, column = grid(pic.shape)
+    x = np.floor(x) + 0.5                               # the same on both sides
+    aside, up = np.abs(column - x) / tall, (foot - row) / tall
+    angle = np.arctan2(aside, up - 0.3)                 # from the root of the leaves
+    leaf = np.cos(angle * 3.4) ** 2
+    fan = (np.hypot(1.15 * aside, up - 0.3) < 0.52 + 0.14 * leaf) & (up > 0.2)
+    foot = (aside < 0.2 + 0.2 * (up < 0.06)) & (up > -0.1) & (up < 0.5)
+    pic.paint(fan | foot, tones(0.52 + 0.42 * leaf - 0.1 * np.sign(column - x), stone, steps=7))

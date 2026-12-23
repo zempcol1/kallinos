@@ -249,8 +249,12 @@ def gull(beat: int) -> pygame.Surface:
 _CAPE = 596                                     # left edge of the cape's picture
 _SHORE_X = (0, 14, 60, 130, 230, 364)           # where the rock meets the water
 _SHORE_Y = (384, 388, 404, 426, 452, 486)
-_EDGE_X = (6, 12, 22, 34, 48, 66, 84, 110, 180, 364)      # the outline of the cape above
-_EDGE_Y = (386, 366, 330, 312, 276, 252, 236, 231, 226, 217)
+# The outline of the cape above. From 126 on it is the ground under the temple, which is seen
+# from below: its near corner stands at 206, both sides run down from there
+_EDGE_X = (6, 12, 22, 34, 48, 66, 84, 110, 126, 206, 322, 364)
+_EDGE_Y = (386, 366, 330, 312, 276, 252, 236, 232, 231, 227, 233, 231)
+_TEMPLE = (112, 108)                            # where its picture goes: on the cape, on the canvas
+_TEMPLE_ENDS, _WAY_IN = (126, 322), (150, 182)
 
 
 @cached
@@ -282,9 +286,9 @@ def headland() -> tuple[pygame.Surface, tuple[int, int]]:
     _growth(pic, land, under, x)
     _surf(pic, shore - top)
 
-    small = corner_temple(DUSK)
-    pic.stamp(small, 112, round(edge[210]) - top - small.shape[0] + 12)
-    for cx, tall in ((88, 40), (98, 30), (322, 47), (336, 37), (352, 52)):
+    pic.shade(land & (x > 206) & (x < _TEMPLE_ENDS[1]) & (under < 7), 0.3)      # its own shade
+    pic.stamp(corner_temple(DUSK), _TEMPLE[0], _TEMPLE[1] - top)
+    for cx, tall in ((88, 40), (98, 30), (329, 47), (341, 37), (355, 52)):
         _cypress(pic, cx, edge[cx] - top + 4, tall)
     _brush_on_edge(pic, edge - top)
     return pic.surface(), (_CAPE, top)
@@ -336,11 +340,14 @@ def _growth(pic: Picture, land: Array, under: Array, x: Array) -> None:
 
 
 def _brush_on_edge(pic: Picture, edge: Array) -> None:
-    """Low bushes along the top, their left side in the sun."""
+    """Low bushes along the top, their left side in the sun; small ones before the temple."""
     dice = rng("cape bushes")
-    for _ in range(22):
+    for _ in range(30):
         cx = dice.uniform(66, pic.shape[1])
-        size = dice.uniform(3.5, 8)
+        if _WAY_IN[0] < cx < _WAY_IN[1]:
+            continue
+        by_the_steps = _TEMPLE_ENDS[0] - 6 < cx < _TEMPLE_ENDS[1] + 2
+        size = dice.uniform(2.6, 4.6) if by_the_steps else dice.uniform(3.5, 8)
         foot = edge[min(int(cx), len(edge) - 1)] + dice.uniform(1, 5)
         part, left, top = pic.cut(cx - 1.6 * size, foot - 1.4 * size, 3.2 * size, 1.6 * size)
         bush = dome(part.shape, cx - left, foot - top, 1.4 * size, size, size) \

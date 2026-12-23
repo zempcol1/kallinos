@@ -299,13 +299,19 @@ def jars_footprint(w: int, h: int) -> Rects:
 
 @cached
 def pithoi(w: int = 2, h: int = 2, variant: int = 0) -> object:
-    """Man-high storage jars; one is dug into the ground up to its shoulders and covered."""
+    """Man-high storage jars; one is dug into the ground up to its shoulders and covered.
+
+    On a single tile there is only the big one.
+    """
     pic = Picture(w * T, h * T)
     seed = ("pithoi", variant)
     foot = h * T - 3
-    pottery.pithos(pic, 19, foot - 10, 44, *seed)
-    pottery.pithos(pic, 46, foot - 7, 36, *seed, colors=pottery.BUFF, lean=-2)
-    _sunken_jar(pic, 29, foot, *seed)
+    if w == 1:
+        pottery.pithos(pic, 16, foot - 4, 42, *seed)
+    else:
+        pottery.pithos(pic, 19, foot - 10, 44, *seed)
+        pottery.pithos(pic, 46, foot - 7, 36, *seed, colors=pottery.BUFF, lean=-2)
+        _sunken_jar(pic, 29, foot, *seed)
     pic.outline(0.5, 0.14)
     return pic.surface()
 

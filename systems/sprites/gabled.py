@@ -1,4 +1,4 @@
-"""The best kept house in Kyrillos: its painted gable to the street, a wreath on a blue door.
+"""The best kept house in Kyrillos: its painted gable to the street, a harvest bough on a blue door.
 
 Everything here is on the single pixel grid (see ``paint``) and built from the same shell as
 the farmhouse (see ``walls`` and ``roofing``).
@@ -23,6 +23,7 @@ Rects = list[tuple[int, int, int, int]]
 
 BLUE_PAINT = Ramp((32, 42, 66), (48, 68, 100), (70, 100, 136), (106, 138, 166), (156, 182, 196))
 MARBLE = Ramp((112, 100, 100), (158, 146, 138), (202, 190, 174), (226, 216, 200), (244, 238, 224))
+WOOL_RED, WOOL_WHITE, FIG, CAKE = (178, 66, 58), (238, 226, 204), (92, 56, 82), (222, 172, 104)
 LAUREL = Ramp((36, 50, 38), (56, 76, 48), (84, 106, 62), (118, 138, 86), (160, 174, 124))
 
 GABLE_HIGH = 72                     # from the ground to the eaves at both sides
@@ -63,24 +64,20 @@ def gabled_house(w: int = 6, h: int = 7, variant: int = 0, door: int = 2) -> obj
     for window_x, small in (((30, True), (132, False)) if door_x < 96 else
                             ((45, False), (148, True))):
         size = (12, 15) if small else (16, 18)
-        joinery.window(pic, window_x, base - 57, *size, *seed, colors=BLUE_PAINT)
+        joinery.window(pic, window_x, base - 57, *size, *seed)
     joinery.door(pic, door_x - 18, base - 61, 36, 60, *seed, paint=BLUE_PAINT, care=0.24,
                  frame=MARBLE)
     walls.threshold(pic, door_x, base, *seed)
-    _wreath(pic, door_x, base - 38, *seed)
+    _harvest_bough(pic, door_x, base - 37, *seed)
     walls.eave_shade(pic, rake + 5, left, right, 8, *seed)
 
     for side in (-1, 1):
         _raking_edge(pic, (middle + side * out, point + rise), (middle, point), side, *seed)
     roofing.capping(pic, (middle, point - 1), (middle, point - GABLE_DEPTH), "ridge", *seed)
-    for x, y in ((middle, point - 14), (middle - out + 6, eave - 10),
-                 (middle + out - 6, eave - 10)):
-        roofing.palmette(pic, int(x), int(y), *seed)
 
     far_side = 1 if door_x < 96 else -1
     _street_pillar(pic, door_x - far_side * 32, base + 3, *seed)
     household.stone_seat(pic, door_x + (34 if far_side > 0 else -72), base + 3, 38, *seed)
-    _potted_laurel(pic, door_x + far_side * 82, base + 2, *seed)
     pic.outline()
     return pic.surface()
 
@@ -151,20 +148,30 @@ def _raking_edge(pic: Picture, low: tuple[float, float], high: tuple[float, floa
     pic.shade(inside & (under > 5.8) & (under < 7), 0.42)
 
 
-def _wreath(pic: Picture, cx: float, cy: float, *seed: object) -> None:
-    """Olive twigs wound with wool, hung on the door for a good year."""
-    dice = rng("wreath", *seed)
+def _harvest_bough(pic: Picture, cx: float, cy: float, *seed: object) -> None:
+    """The eiresione: an olive bough wound with wool, hung with figs and little cakes.
+
+    Children carry it from house to house in autumn; it stays on the door until the next one.
+    """
+    dice = rng("bough", *seed)
+    bough = [(cx - 5, cy + 13, 0.9), (cx - 1, cy + 2, 1.2), (cx + 4, cy - 12, 0.7)]
+    joinery.pole(pic, bough, "bough", *seed, colors=greenery.STEM)
     spots = []
-    for step in range(26):
-        angle = step / 26 * 2 * np.pi
-        spots.append((cx + 6.4 * np.cos(angle) + dice.random() - 0.5,
-                      cy + 6.4 * np.sin(angle) + dice.random() - 0.5,
-                      0.52 - 0.16 * np.cos(angle) - 0.20 * np.sin(angle)))
+    for step in range(15):
+        up = step / 14
+        x, y = cx - 5 + 9 * up, cy + 11 - 25 * up
+        for side in (-1, 1):
+            reach = (5.5 - 2.5 * up) * (0.6 + 0.6 * dice.random())
+            spots.append((x + side * reach, y + 1.5 * side + 2 * dice.random(),
+                          0.60 - 0.12 * side + 0.1 * dice.random()))
     greenery.leaves(pic, spots, (greenery.SMALL_LEAF, greenery.TINY_LEAF), LAUREL, *seed)
-    for angle in (0.6, 2.4, 4.0, 5.4):
-        for reach in (5, 6, 7):
-            greenery.dot(pic, round(cx + reach * np.cos(angle)), round(cy + reach * np.sin(angle)),
-                         (238, 222, 196) if angle != 2.4 else (186, 76, 66))
+    for step, color in enumerate((WOOL_RED, WOOL_WHITE) * 3):            # the wool round it
+        for along in range(4):
+            greenery.dot(pic, round(cx - 5 + 1.4 * step + along * 0.8),
+                         round(cy + 9 - 4 * step - along * 0.5), color)
+    for dx, dy, color in ((-7, 3, FIG), (-6, 4, FIG), (5, -1, CAKE), (6, -1, CAKE), (5, 0, CAKE),
+                          (1, 9, FIG), (1, 10, FIG), (-3, -7, CAKE), (-4, -7, CAKE)):
+        greenery.dot(pic, round(cx + dx), round(cy + dy), color)
 
 
 def _street_pillar(pic: Picture, cx: int, base: int, *seed: object) -> None:
@@ -190,21 +197,6 @@ def _street_pillar(pic: Picture, cx: int, base: int, *seed: object) -> None:
     for dx, dy, color in ((-4, -25, (232, 214, 184)), (0, -22, (182, 76, 64)),
                           (5, -13, (182, 76, 64)), (6, -12, (150, 58, 52))):
         greenery.dot(pic, cx + dx, base + dy, color)
-
-
-def _potted_laurel(pic: Picture, cx: int, base: int, *seed: object) -> None:
-    """Apollo's tree in a jar that lost its neck."""
-    dice = rng("laurel", *seed)
-    pottery.vessel(pic, cx, base, ((0, 5), (3, 6.6), (9, 8.4), (13, 8), (15, 9)),
-                   pottery.TERRACOTTA, "tub", *seed, fill=(70, 50, 42),
-                   bands=((9, 11.5, "wave", pottery.SLIP),))
-    joinery.pole(pic, [(cx, base - 15, 1.4), (cx + 1, base - 26, 1.1)], "stem", *seed,
-                 colors=greenery.STEM)
-    spots = []
-    for dx, dy, rx, ry in ((0, -40, 5, 7), (-5, -30, 6.5, 6), (5, -29, 6.5, 6), (0, -25, 7, 5)):
-        spots += greenery.clump(cx + dx, base + dy, rx, ry, 24, *seed)
-    greenery.leaves(pic, sorted(spots, key=lambda spot: spot[1] + 4 * spot[2] + dice.random()),
-                    (greenery.SMALL_LEAF, greenery.ROUND_LEAF, greenery.TINY_LEAF), LAUREL, *seed)
 
 
 def gabled_footprint(w: int, h: int) -> Rects:

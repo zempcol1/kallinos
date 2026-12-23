@@ -1,5 +1,5 @@
-"""What stands about in a Greek village: signs, herms, shrines, storage jars, an olive
-press, beehives, a vine arbor and market stalls.
+"""What stands about in a Greek village: signs, a tripod, an olive press, beehives,
+a vine arbor and market stalls.
 """
 
 from __future__ import annotations
@@ -12,16 +12,13 @@ import settings as s
 from systems.sprites import details
 from systems.sprites.furniture import BREAD, CLOTHS, FIGS, Rects, Shapes, beam
 from systems.sprites.palette import (
-    BRONZE, CLAY, INK, LINEN, MARBLE, OCHRE, RED_PAINT, ROOF, STONE, WOOD, ball_light, cast_shade,
+    BRONZE, CLAY, INK, LINEN, OCHRE, RED_PAINT, ROOF, STONE, WOOD, ball_light, cast_shade,
     fill_lit, ramp, shape_mask, smooth,
 )
 from systems.sprites.pixel_art import cached, canvas, outline, scale, seeded, stamp
-from systems.sprites.temple import GOLD, WICKER
+from systems.sprites.temple import WICKER
 
 T = s.TILE_SIZE
-CURLS = ramp((186, 156, 122), 0.8)      # the faded paint on a statue's hair
-GARLAND = {"g": details.IVY.light, "G": details.IVY.mid, "d": details.IVY.dark,
-           "r": RED_PAINT.mid}
 
 
 # ── Signs ────────────────────────────────────────────────────────────────────
@@ -81,83 +78,6 @@ def notice_board(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
 
 # ── Gods at the roadside ─────────────────────────────────────────────────────
 
-_HERM_HEAD = [          # bearded Hermes with a fillet around curled hair
-    "..hHhhe..",
-    ".hHhhhhe.",
-    ".rrrrrrR.",
-    "hHglllmhe",
-    "hhkglkmee",
-    "hhlgllmhe",
-    ".hhhlmhe.",
-    ".hHhnhhe.",
-    ".hhHhhee.",
-    "..hhhee..",
-    "...hee...",
-]
-
-
-@cached
-def herm(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """A herm: the square marble pillar with Hermes' head that guards roads and doors."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    cx, shoulder = pw // 2, 13
-    shaft = pygame.Rect(cx - 4, shoulder, 8, ph - shoulder - 4)
-    pygame.draw.rect(surf, MARBLE.light, shaft)
-    pygame.draw.line(surf, MARBLE.glow, shaft.topleft, (shaft.left, shaft.bottom - 1))
-    pygame.draw.rect(surf, MARBLE.mid, (shaft.right - 3, shaft.top, 1, shaft.h))
-    pygame.draw.rect(surf, MARBLE.dark, (shaft.right - 2, shaft.top, 2, shaft.h))
-    pygame.draw.rect(surf, MARBLE.light, (cx - 6, shoulder + 1, 12, 3))       # arm stubs
-    pygame.draw.line(surf, MARBLE.dark, (cx - 6, shoulder + 3), (cx + 5, shoulder + 3))
-    for y in (shoulder + 10, shoulder + 12):                                 # an inscription
-        for x in range(cx - 2, cx + 1 + (y % 2)):
-            surf.set_at((x, y), MARBLE.deep)
-    stamp(surf, _HERM_HEAD, {"g": MARBLE.glow, "l": MARBLE.light, "m": MARBLE.mid,
-                             "k": INK,
-                             "r": RED_PAINT.mid, "R": RED_PAINT.dark, "n": RED_PAINT.light,
-                             "h": CURLS.mid, "H": CURLS.light, "e": CURLS.dark}, (cx - 5, 2))
-    stamp(surf, ["Gg....gG", ".GgdgGg.", "...gG..."], GARLAND, (cx - 4, shoulder + 3))
-    pygame.draw.rect(surf, STONE.light, (cx - 6, ph - 5, 12, 4))
-    pygame.draw.line(surf, STONE.glow, (cx - 6, ph - 5), (cx + 3, ph - 5))
-    pygame.draw.line(surf, STONE.dark, (cx - 6, ph - 2), (cx + 5, ph - 2))
-    return scale(outline(surf, INK))
-
-
-@cached
-def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """A little painted shrine on a pillar: a goddess in her niche, ribbons, an offering."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    cx = pw // 2
-    pygame.draw.rect(surf, STONE.mid, (cx - 3, 17, 6, ph - 21))
-    pygame.draw.line(surf, STONE.light, (cx - 3, 17), (cx - 3, ph - 5))
-    pygame.draw.line(surf, STONE.dark, (cx + 2, 17), (cx + 2, ph - 5))
-    pygame.draw.rect(surf, MARBLE.light, (1, 14, 14, 3))                      # shelf
-    pygame.draw.line(surf, MARBLE.glow, (1, 14), (12, 14))
-    pygame.draw.line(surf, MARBLE.dark, (1, 16), (14, 16))
-    pygame.draw.rect(surf, MARBLE.light, (2, 5, 12, 9))
-    pygame.draw.rect(surf, (52, 60, 100), (4, 6, 8, 8))
-    pygame.draw.line(surf, MARBLE.dark, (13, 5), (13, 13))
-    for y in range(5):                                                       # gable
-        pygame.draw.line(surf, MARBLE.light if y else GOLD.light, (cx - 2 - y * 3 // 2, y + 1),
-                         (cx + 1 + y * 3 // 2, y + 1))
-    pygame.draw.line(surf, RED_PAINT.mid, (3, 5), (12, 5))
-    surf.set_at((cx - 1, 3), RED_PAINT.mid)
-    surf.set_at((cx, 3), RED_PAINT.mid)
-    stamp(surf, [".gg.", ".gl.", "glly", ".ll.", ".lm.", ".lm.", "llmm"],     # clay figurine
-          {"g": GOLD.light, "l": CLAY.glow, "m": CLAY.mid, "y": GOLD.mid}, (cx - 2, 7))
-    for x, color, length in ((2, RED_PAINT.mid, 8), (4, LINEN.light, 6), (11, OCHRE.mid, 7),
-                             (13, RED_PAINT.light, 9)):                      # ribbons
-        for i in range(length):
-            surf.set_at((x + (i // 3) % 2, 17 + i), color)
-    pygame.draw.rect(surf, STONE.light, (cx - 6, ph - 5, 12, 4))
-    pygame.draw.line(surf, STONE.dark, (cx - 6, ph - 2), (cx + 5, ph - 2))
-    stamp(surf, [".oxo.", "kllmk", ".kkk."],                                 # a bowl at its foot
-          {"o": FIGS.light, "x": FIGS.mid, "k": details.GLAZE, "l": CLAY.light, "m": CLAY.mid},
-          (cx - 2, ph - 7))
-    return scale(outline(surf, INK))
-
-
 @cached
 def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A victor's bronze tripod cauldron, dedicated on a stone base."""
@@ -190,40 +110,6 @@ def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
 
 
 # ── Work and storage ─────────────────────────────────────────────────────────
-
-_PITHOS_SHAPE = [(4, 3), (4, 3), (5, 6), (1.5, 11), (3, 18), (5.5, 22.5), (5.5, 22.5),
-                 (10.5, 22.5), (10.5, 22.5), (13, 18), (14.5, 11), (11, 6), (12, 3), (12, 3)]
-
-
-@cached
-def pithoi(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """Man-high storage jars for oil and grain, one per tile; one has a wooden lid."""
-    surf = canvas(w, h)
-    ph = surf.get_height()
-    for i in range(w):
-        lift = (i + variant) % 2 * 2
-        x, y = i * T, ph - 24 - lift
-        jar = shape_mask((T, 24), smooth(_PITHOS_SHAPE))
-        fill_lit(surf, jar, CLAY, ball_light((8, 11), (8, 14), 0.5, 0.52), (x, y))
-        for band, height in ((9, 1), (14, 1)):                               # raised rope bands
-            for bx in range(T):
-                if jar.get_at((bx, band)):
-                    surf.set_at((x + bx, y + band), CLAY.glow if bx < 6 else CLAY.light
-                                if bx % 2 else CLAY.dark)
-                    surf.set_at((x + bx, y + band + height), CLAY.dark)
-        for bx in range(2, 14, 2):                                           # a painted wave
-            if jar.get_at((bx, 11)):
-                surf.set_at((x + bx, y + 11 + bx // 2 % 2), details.GLAZE)
-                surf.set_at((x + bx + 1, y + 12 - bx // 2 % 2), details.GLAZE)
-        if (i + variant) % 2:
-            beam(surf, (x + 3, y + 1, 10, 2))
-            beam(surf, (x + 6, y - 1, 4, 2))
-        else:
-            pygame.draw.rect(surf, CLAY.light, (x + 3, y + 2, 10, 2))
-            pygame.draw.line(surf, CLAY.glow, (x + 3, y + 2), (x + 9, y + 2))
-            pygame.draw.line(surf, INK, (x + 5, y + 2), (x + 11, y + 2))
-    return scale(outline(surf, INK))
-
 
 @cached
 def olive_press(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:

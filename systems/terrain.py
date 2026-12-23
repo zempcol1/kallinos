@@ -23,7 +23,7 @@ import pygame
 import settings as s
 from systems.sprites.ground import Ground, paint_ground
 from systems.sprites.paint import (
-    Array, Shape, blur, distance, fractal, mix, picture_of, polygon, rng,
+    SHADOW_TINT, Array, Shape, blur, distance, fractal, in_shade, noise, polygon, rng,
 )
 from systems.sprites.palette import smooth
 from systems.sprites.scatter import SCATTER, scatter
@@ -31,14 +31,20 @@ from systems.sprites.tiles import COBBLE_ID, EARTH_ID, GRASS_ID, GROUND_TYPES, P
 
 KINDS = ("earth", "slabs")              # what ``paths`` and ``yards`` can be made of
 
-SHADOW_TINT = (0.55, 0.59, 0.74)        # what is left of the light in the shade (r, g, b)
-SHADOW_REACH = (0.55, -0.24)            # where a px of height throws its shadow: right, behind
-SHADOW_MAX = 230                        # px of height that still count: long shadows get odd
+SHADOW_REACH = (0.68, -0.36)            # where a px of height throws its shadow: right, behind
+SHADOW_MAX = 300                        # px of height that still count
+LEAF_GAPS = 0.36                        # share of light that falls through a crown
+BUILDING = 48                           # px: what is taller than this has a roof on top,
+ROOF_RISE = 38                          # with a ridge this much higher than its walls
+UNDER_CROWN = 0.95                      # shade right below a tree, sun or not
 CONTACT = 0.55                          # darkness right where a thing touches the ground
 FOOT_MARGIN = 14                        # px a foot may reach beyond its object's sprite
 FOOT_LIFT = 12                          # outline higher than this above the base isn't a foot
 WEAR_REACH = 60                         # px beside a path that still know it is there
 GROWTH_STEP = 13                        # px between spots where something may grow
+LOW = 30                                # px: things up to this height lie in leaf shade...
+LEAF_SHADE = 0.7                        # ...this deep
+LITTER = {"litter": "leaf_litter", "needles": "needles"}   # a tree's foot: what it drops
 LITTER_REACH = 2.6                      # tiles around a trunk where leaves lie
 
 
@@ -46,6 +52,7 @@ LITTER_REACH = 2.6                      # tiles around a trunk where leaves lie
 class Standing:
     """An object as the ground sees it: its sprite's place, where it touches, what falls off.
 
+    ``foot`` is what gathers at its base (see ``ObjectType``); trees drop leaves or needles.
     ``height`` is how tall a boxy thing (house, wall) stands, in px. Without one the object
     counts as upright and flat, like a tree, and throws the shadow of its own outline; 0 is
     a terrace wall, with higher ground behind it.
@@ -60,6 +67,11 @@ class Standing:
     @property
     def base(self) -> int:
         return max((f.bottom for f in self.footprints), default=self.rect.bottom)
+
+    @property
+    def litter(self) -> str | None:
+        """What falls from it, if it is a tree."""
+        return LITTER.get(self.foot)
 
 
 def ground_of(data: dict) -> list[list[int]]:
@@ -137,7 +149,8 @@ class Terrain:
             {key: data[key] for key in ("name", "width", "height", "ground", "paths", "yards")
              if key in data}))
         self._shade = np.zeros(self.shape)
-        self._litter = np.zeros(self.shape, bool)
+        self._crowns = np.zeros(self.shape)                 # the part of it from above
+        self._litter = np.zeros(self.shape, np.uint8)       # 0, or 1 + index into LITTER
 
     @staticmethod
     def needed(data: dict) -> bool:
@@ -168,44 +181,83 @@ class Terrain:
             spot = np.clip(blur(spot, 4) * 1.5, 0, 1) * CONTACT / 0.4
             for i, line in enumerate(spot):
                 self._darken(around.y + i, around.x, line > 0.05, line)
-        if thing.foot == "litter":
-            center = pygame.Vector2(thing.footprints[0].center if thing.footprints
-                                    else thing.rect.midbottom)
-            y, x = np.ogrid[:self.shape[0], :self.shape[1]]
-            reach = LITTER_REACH * s.TILE
-            self._litter |= ((x - center.x) / 1.25) ** 2 + (y - center.y) ** 2 < reach ** 2
+        if thing.litter:
+            self._stand_under_crown(thing)
+
+    def _stand_under_crown(self, thing: Standing) -> None:
+        """Around a trunk leaves lie, and little sky gets through the crown."""
+        center = pygame.Vector2(thing.footprints[0].center if thing.footprints
+                                else thing.rect.midbottom)
+        y, x = np.ogrid[:self.shape[0], :self.shape[1]]
+        away = np.hypot((x - center.x) / 1.25, y - center.y)
+        self._litter[away < LITTER_REACH * s.TILE] = 1 + list(LITTER).index(thing.foot)
+        reach = thing.rect.w * 0.5
+        pool = np.clip(1.4 - np.hypot(x - center.x, (y - center.y - 10) * 1.9) / reach, 0, 1)
+        pool = UNDER_CROWN * np.minimum(pool, 1) * self._leaves_let_through
+        self._shade = np.maximum(self._shade, pool)
+        self._crowns = np.maximum(self._crowns, pool)
+
+    @functools.cached_property
+    def _leaves_let_through(self) -> Array:
+        """Spots of light under trees: 1 in full shade, down to 0.3 where the sun gets in."""
+        gaps = noise(self.shape, 7, "gaps", self._seed) * 0.6 \
+            + noise(self.shape, 15, "holes", self._seed) * 0.4
+        return np.where(gaps < np.quantile(gaps, LEAF_GAPS), 0.3, 1.0)
 
     def _cast_outline(self, thing: Standing) -> None:
         """The outline of an upright thing, laid down on the ground row by row."""
         solid = pygame.surfarray.array_alpha(thing.sprite).T > 128
+        through = self._leaves_let_through if thing.litter else None
         base = thing.base - thing.rect.y
         for row in range(max(0, base - SHADOW_MAX), min(base, solid.shape[0])):
             x, y = _thrown(base - row)
-            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0)
+            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0, through)
 
     def _cast_box(self, footprints: list[pygame.Rect], height: int) -> None:
-        """The shadow of something as deep as its footprint and ``height`` px tall."""
-        for f in footprints:
-            for rise in range(0, height, 2):
-                x, y = _thrown(rise)
-                left, top = max(0, f.x + x), max(0, f.y + y)
-                if f.right + x > left and f.bottom + y > top:
-                    self._shade[top:f.bottom + y, left:f.right + x] = 1.0
+        """The shadow of something as deep as its footprint and ``height`` px tall.
 
-    def _darken(self, y: int, x: int, where: Array, amount: Array | float) -> None:
-        """Deepen the shade on one line of the ground, clipped at the map's edges."""
+        Above the walls of a building the shadow narrows towards the ridge of the roof.
+        """
+        ridge = ROOF_RISE if height > BUILDING else 0
+        for f in footprints:
+            for rise in range(0, height + ridge, 2):
+                x, y = _thrown(rise)
+                eave = round(f.h / 2 * max(0, rise - height) / ridge) if ridge else 0
+                left, top = max(0, f.x + x), max(0, f.y + y + eave)
+                if f.right + x > left and f.bottom + y - eave > top:
+                    self._shade[top:f.bottom + y - eave, left:f.right + x] = 1.0
+
+    def _darken(self, y: int, x: int, where: Array, amount: Array | float,
+                through: Array | None = None) -> None:
+        """Deepen the shade on one line of the ground, clipped at the map's edges.
+
+        ``through`` is a picture of how much of it the leaves above let fall.
+        """
         left, right = max(0, x), min(self.shape[1], x + len(where))
         if not 0 <= y < self.shape[0] or left >= right:
             return
         part = np.s_[left - x:right - x]
         value = np.where(where[part], amount[part] if np.ndim(amount) else amount, 0)
+        if through is not None:
+            value = value * through[y, left:right]
         self._shade[y, left:right] = np.maximum(self._shade[y, left:right], value)
+
+    def leaf_shade(self, thing: Standing) -> Array | None:
+        """How deep a low thing (bench, wall) lies in the shade of trees, per sprite pixel."""
+        spot = thing.rect.clip(pygame.Rect((0, 0), self.shape[::-1]))
+        if thing.height is None or thing.height > LOW or not spot:
+            return None
+        shade = np.zeros((thing.rect.h, thing.rect.w))
+        inside = spot.move(-thing.rect.x, -thing.rect.y)
+        shade[inside.top:inside.bottom, inside.left:inside.right] = \
+            self._crowns[spot.top:spot.bottom, spot.left:spot.right]
+        return np.round(blur(shade, 1) * LEAF_SHADE * 6) / 6 if shade.any() else None
 
     # ── Growth ───────────────────────────────────────────────────────────────
 
     def finish(self) -> pygame.Surface:
         """Lay the shadows, let things grow, and return the finished ground."""
-        shade = np.round(np.clip(blur(self._shade, 1), 0, 1.4) * 5) / 5      # soft in steps
+        shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
         color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
@@ -238,18 +290,19 @@ class Terrain:
         wear = self._ground.edge[y, x]
         stony = max(0.0, rocky[y, x] - 0.52)
         if self._litter[y, x] and roll < 0.16:
-            return "leaf_litter"
+            return list(LITTER.values())[self._litter[y, x] - 1]
         if self._ground.bare[y, x]:
-            chances = (("pebble", 0.01 + 0.25 * stony),) if wear > 14 else \
-                (("tuft", 0.16), ("pebble", 0.03 + 0.5 * stony), ("weed", 0.03),
-                 ("stone", 0.2 * stony))
+            chances = (("pebble", 0.01 + 0.25 * stony),) if wear > 7 else \
+                (("tuft", 0.14), ("pebble", 0.03 + 0.5 * stony), ("stone", 0.2 * stony))
         elif wear > -12:                                # the verge: nobody treads here
-            chances = (("tuft", 0.34), ("dry_tuft", 0.10), ("weed", 0.05), ("flower", 0.04),
+            chances = (("tuft", 0.26), ("dry_tuft", 0.10), ("weed", 0.03), ("flower", 0.03),
                        ("pebble", 0.02 + 0.3 * stony), ("stone", 0.3 * stony))
         else:
             rich = lush[y, x]
             chances = (("tuft", 0.02 + 0.8 * max(0.0, rich - 0.52)),
                        ("dry_tuft", 0.004 + 0.7 * max(0.0, 0.4 - rich)),
+                       ("tall_grass", 0.5 * max(0.0, 0.36 - rich)),
+                       ("thyme", 0.4 * max(0.0, 0.42 - bloom[y, x])),
                        ("flower", 1.1 * max(0.0, bloom[y, x] - 0.62)),
                        ("weed", 0.002 + 0.12 * max(0.0, rich - 0.56)),
                        ("pebble", 0.12 * stony), ("stone", 0.08 * stony))
@@ -279,8 +332,8 @@ class Terrain:
                 if not bare:
                     kind = "tuft" if roll < 0.55 else "dry_tuft" if roll < 0.66 else \
                         "weed" if roll < 0.73 else None
-                elif roll < 0.4:
-                    kind = "pebble" if roll < 0.17 else "tuft" if roll < 0.34 else "weed"
+                elif roll < 0.2:                        # people walk here
+                    kind = "pebble" if roll < 0.12 else "tuft"
                 if kind:
                     sprite = scatter(kind, int(dice.integers(SCATTER[kind])))
                     overlay.blit(sprite, sprite.get_rect(
@@ -298,9 +351,7 @@ def _shaded(kind: str, variant: int) -> pygame.Surface:
     """A scattered thing standing in the shade."""
     key = (kind, variant)
     if key not in _SHADED:
-        picture = picture_of(scatter(kind, variant))
-        picture.color = mix(picture.color, picture.color * SHADOW_TINT, 1.0)
-        _SHADED[key] = picture.surface()
+        _SHADED[key] = in_shade(scatter(kind, variant))
     return _SHADED[key]
 
 

@@ -18,17 +18,19 @@ from systems.sprites.paint import (
 from systems.sprites.palette import Ramp
 
 # Late summer in the hills: olive grass, straw, a little deeper green where it is damp
-MEADOW = Ramp((54, 72, 44), (82, 98, 52), (108, 122, 62), (134, 146, 76), (166, 172, 100))
+MEADOW = Ramp((58, 72, 44), (88, 99, 53), (115, 123, 64), (141, 147, 78), (171, 174, 103))
 DAMP = Ramp((52, 72, 48), (74, 96, 56), (96, 118, 64), (120, 140, 76), (150, 164, 96))
 STRAW = Ramp((92, 82, 50), (126, 114, 64), (156, 144, 82), (182, 168, 102), (208, 196, 134))
 EARTH = Ramp((98, 68, 54), (134, 100, 72), (166, 132, 92), (190, 158, 114), (214, 186, 142))
-SLAB = Ramp((104, 88, 80), (136, 120, 102), (166, 150, 126), (188, 174, 146), (210, 198, 170))
+SLAB = Ramp((82, 74, 76), (112, 102, 98), (142, 131, 119), (168, 157, 139), (194, 184, 162))
 
 BORDER_DRIFT = 20               # px: hills of the noise that bends a border,
 BORDER_SWING = 11               # how far it pushes the border in and out,
 BORDER_FRAY = 5.0               # and how ragged single blades make it
+BALDING = 20                    # px beside a path where the grass is getting thin
 WORN_IN = 22                    # px from the border until the ground is fully trodden
-SLAB_CELL = (15, 21)            # paving stones: average height and width
+SLAB_CELL = (14, 20)            # paving stones: average height and width,
+SLAB_SPREAD = 7.0               # and how much bigger one is than its neighbour, px
 SLAB_GAP = 1.5                  # half the joint between two stones, px
 NOWHERE = -999.0
 
@@ -61,19 +63,21 @@ def _grass(shape: Shape, seed: str) -> Array:
     damp = fractal(shape, 90, "damp", seed) + 0.10 * fine + 0.16 * (clumps - 0.5)
     straw = tones(brightness + 0.03, STRAW, grain, 0.17, steps=11)
     green = tones(brightness, DAMP, grain, 0.17, steps=11)
-    color = mix(color, green, np.clip((damp - 0.55) * 8, 0, 0.75))
-    return mix(color, straw, np.clip((dry - 0.57) * 8, 0, 0.62))
+    color = mix(color, green, np.clip((damp - 0.6) * 8, 0, 0.6))
+    return mix(color, straw, np.clip((dry - 0.44) * 6, 0, 0.78))
 
 
 def _earth(wear: Array, seed: str) -> Array:
-    """Trodden earth: palest where most feet pass, dusted with grit and shallow dips."""
+    """Trodden earth: pale and even where feet pass, darker and rougher at the sides."""
     shape = wear.shape
-    dips = 5 * fractal(shape, (16, 26), "dips", seed) + 1.2 * noise(shape, 4, "grit", seed)
     worn = np.clip(wear / WORN_IN, 0, 1)
-    patches = fractal(shape, 46, "patches", seed) - 0.5
-    brightness = light(dips) - 0.27 + 0.13 * worn + 0.34 * patches
+    rough = 1.25 - 0.85 * worn
+    dips = rough * (3.2 * fractal(shape, (11, 17), "dips", seed)
+                    + 1.3 * noise(shape, 3, "grit", seed))
+    patches = fractal(shape, 38, "patches", seed) - 0.5
+    brightness = light(dips) - 0.34 + 0.25 * worn + 0.3 * patches
     grain = speckle(shape, "dust", seed, stretch=(1, 2))
-    return tones(brightness, EARTH, grain, 0.055, steps=13)
+    return tones(brightness, EARTH, grain, 0.05 + 0.03 * (1 - worn), steps=13)
 
 
 def _slabs(wear: Array, base: Array, seed: str) -> Array:
@@ -94,7 +98,8 @@ def _slabs(wear: Array, base: Array, seed: str) -> Array:
     for dy in (0, 1, 2):
         for dx in (0, 1, 2):
             r, c = row + dy, column + dx
-            away = np.hypot((y - center_y[r, c]) * wide / tall, x - center_x[r, c])
+            away = np.hypot((y - center_y[r, c]) * wide / tall, x - center_x[r, c]) \
+                + SLAB_SPREAD * (0.5 - character[r, c, 2])
             closer = away < nearest
             second = np.where(closer, nearest, np.minimum(second, away))
             nearest = np.where(closer, away, nearest)
@@ -105,7 +110,7 @@ def _slabs(wear: Array, base: Array, seed: str) -> Array:
     cx = np.clip(center_x.astype(int), 0, shape[1] - 1)
     laid = np.clip(wear[cy, cx] / WORN_IN + 0.25, 0, 0.97) > character[..., 0]
     # Corners are worn round: a stone also ends at its own radius
-    reach = np.minimum((second - nearest) / 2, wide * (0.53 + 0.1 * character[r, c, 2]) - nearest)
+    reach = np.minimum((second - nearest) / 2, wide * 0.6 - nearest)
     rim = reach - SLAB_GAP + 1.6 * (noise(shape, 5, "rim", seed) - 0.5)
     stones = (rim > 0) & laid[r, c]
     height = 0.55 * np.sqrt(np.clip(rim, 0, 4) * 4) + 1.8 * fractal(shape, 10, "face", seed)
@@ -119,6 +124,8 @@ def _slabs(wear: Array, base: Array, seed: str) -> Array:
         fallen[step:, step:] = stones[:-step, :-step]
         shade = np.maximum(shade, depth * (fallen | grow(stones, step)))
     ground = mix(base, (70, 50, 48), np.where(stones, 0, shade))
+    sunken = np.clip(1 - rim, 0, 1) * 0.45                  # the edge goes down into the earth
+    faces = mix(faces, SLAB.deep, np.where(stones, sunken, 0))
     return mix(ground, faces, stones.astype(float))
 
 
@@ -140,6 +147,9 @@ def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: s
     paved = np.full(shape, NOWHERE) if slabs is None else bend(slabs, "slabs", seed)
     wear = np.maximum(earth, paved + 4)         # paving lies on trodden earth
     fray = speckle(shape, "fray", seed, stretch=(4, 1)) * BORDER_FRAY
+    thin = noise(shape, 5, "bald", seed) * 0.6 + noise(shape, 11, "balding", seed) * 0.4
+    fray = np.maximum(fray, np.where(thin > 0.92 - 0.42 * np.clip(1 + wear / BALDING, 0, 1),
+                                     1 - wear, -99))                    # bald spots
     islands = (fractal(shape, 11, "islands", seed) - 0.62) * 60     # grass left standing inside
     bare = wear + fray - np.clip(islands, 0, None) * np.clip(1.2 - wear / WORN_IN, 0, 1) > 0
     soil = _earth(wear, seed)

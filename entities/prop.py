@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pygame
 
 import settings as s
 from entities.reactions import Reactions
 from systems.sprites import ObjectType, light_pool, silhouette
+from systems.sprites.paint import in_shade
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -54,7 +56,7 @@ class Prop:
         # Grass and stones in front of the base (set by TileMap): (surface, offset)
         self.foot: tuple[pygame.Surface, tuple[int, int]] | None = None
 
-        self._kind = kind
+        self.kind = kind
         self._draw_args = (*geometry, data.get("variant", 0))
         self._options = kind.options_from(data)
         self._sprite = kind.draw(*self._draw_args, **self._options)
@@ -63,15 +65,19 @@ class Prop:
 
     @property
     def sprite(self) -> pygame.Surface:
-        if self._kind.frames == 1:
+        if self.kind.frames == 1:
             return self._sprite
-        return self._kind.draw(*self._draw_args, frame=self._frame, **self._options)
+        return self.kind.draw(*self._draw_args, frame=self._frame, **self._options)
+
+    def set_in_shade(self, depth: np.ndarray) -> None:
+        """Lie in the shade of a tree from now on, ``depth`` (0 to 1) deep at each pixel."""
+        self._sprite = in_shade(self._sprite, depth)
 
     @property
     def _frame(self) -> int:
         """Current animation frame; props out of step with each other by position."""
         ticks = pygame.time.get_ticks() + self.rect.x * self.FRAME_OFFSET_MS
-        return ticks // self._kind.frame_ms % self._kind.frames
+        return ticks // self.kind.frame_ms % self.kind.frames
 
     @property
     def can_harvest(self) -> bool:
@@ -82,7 +88,7 @@ class Prop:
         if not self.can_harvest:
             return None
         self.harvested = True
-        self._sprite = self._kind.draw(*self._draw_args, ripe=False, **self._options)
+        self._sprite = self.kind.draw(*self._draw_args, ripe=False, **self._options)
         self._faded_sprite = self._mask = None
         return self.harvest
 
@@ -112,7 +118,7 @@ class Prop:
 
     def update_fade(self, sprite_rect: pygame.Rect, feet_y: int) -> None:
         """Fade if the given character stands behind this prop and is hidden by it."""
-        self.faded = (self._kind.see_through and feet_y < self.depth
+        self.faded = (self.kind.see_through and feet_y < self.depth
                       and self.rect.colliderect(sprite_rect) and self._hides(sprite_rect))
 
     def _hides(self, area: pygame.Rect) -> bool:
@@ -125,13 +131,13 @@ class Prop:
 
     def _render_light(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         """The flickering pool of firelight on the ground around the prop."""
-        radius, color = self._kind.light
+        radius, color = self.kind.light
         pool = light_pool(radius, color, self.FLICKER[self._frame % len(self.FLICKER)])
         center = (self.rect.centerx - cam_x, self.depth - cam_y)
         surface.blit(pool, pool.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD)
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
-        if self._kind.light:
+        if self.kind.light:
             self._render_light(surface, cam_x, cam_y)
         sprite = self.sprite
         if self.faded:

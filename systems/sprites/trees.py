@@ -286,7 +286,8 @@ _OLIVES = (
         hollow=(49, 105, 4, 9),
         back=((52, 38, 30, 14), (88, 48, 28, 12)),
         front=((44, 20, 23, 9), (74, 24, 22, 9), (28, 38, 17, 8), (56, 40, 21, 8), (96, 36, 20, 9),
-               (78, 50, 18, 8), (112, 52, 14, 8), (40, 56, 15, 7), (100, 62, 17, 7), (24, 54, 10, 6)),
+               (78, 50, 18, 8), (112, 52, 14, 8), (40, 56, 15, 7), (100, 62, 17, 7),
+               (24, 54, 10, 6)),
     ),
 )
 
@@ -481,21 +482,26 @@ def aleppo_pine_footprint(w: int, h: int) -> list[Rect]:
 # ── Fig ──────────────────────────────────────────────────────────────────────
 
 _FIG_SIZE = (96, 96)
-_FIG_HABIT = Habit("fig", 9.5, (14, 9), density=1.0, fill=0.6, droop=0.7, hue=(-0.2, 0.8),
+_FIG_HABIT = Habit("fig", 9.0, (13, 8), density=0.9, fill=0.62, droop=0.7, hue=(-0.2, 0.8),
                    crown=0.86)
 _FIG_WOOD: tuple[Path, ...] = (
-    ((46, 90, 7), (43, 76, 5), (32, 60, 4), (20, 48, 3), (14, 38, 2)),
-    ((50, 90, 7), (52, 74, 5), (50, 54, 4), (46, 34, 2.5)),
-    ((53, 90, 6), (62, 74, 5), (74, 60, 3.5), (82, 46, 2)),
-    ((51, 70, 4), (62, 52, 3), (66, 34, 2)), ((37, 66, 3.5), (32, 48, 2.5), (32, 34, 1.5)),
-    _root(46, 84, 6, 30, 93), _root(54, 84, 6, 70, 92), _root(50, 86, 6, 54, 95),
+    ((46, 89, 5), (42, 76, 4), (31, 60, 3), (19, 48, 2.5), (14, 38, 1.5)),
+    ((50, 89, 5), (52, 74, 4), (49, 54, 3), (46, 34, 2)),
+    ((54, 89, 5), (63, 74, 4), (75, 60, 3), (83, 46, 1.5)),
+    ((52, 70, 3), (62, 52, 2.5), (66, 34, 1.5)), ((37, 66, 3), (32, 48, 2), (32, 34, 1.5)),
+    _root(46, 80, 5, 33, 93), _root(54, 80, 5, 67, 92), _root(50, 82, 5, 54, 95),
 )
-_FIG_BACK: tuple[Tier, ...] = ((48, 36, 36, 18), (26, 54, 20, 11), (70, 54, 22, 11))
+_FIG_BACK: tuple[Tier, ...] = ((48, 38, 34, 17), (24, 54, 18, 9), (72, 54, 19, 9))
 _FIG_FRONT: tuple[Tier, ...] = (
-    (48, 14, 24, 11), (24, 26, 19, 11), (74, 26, 19, 11), (48, 34, 24, 11), (14, 44, 13, 10),
-    (82, 44, 13, 10), (32, 50, 17, 10), (66, 50, 17, 10), (20, 62, 15, 8), (78, 62, 14, 8),
+    (52, 13, 24, 10), (26, 24, 20, 10), (76, 26, 18, 10), (50, 32, 23, 10), (13, 43, 14, 9),
+    (84, 46, 13, 8), (32, 48, 19, 9), (66, 50, 18, 8), (18, 62, 15, 7), (78, 64, 13, 7),
+    (48, 58, 11, 6),
 )
-_FIG_LOW: tuple[Tier, ...] = ((44, 66, 22, 11), (22, 76, 17, 10), (72, 76, 18, 10), (48, 80, 18, 9))
+_FIG_BUSH: tuple[Tier, ...] = (             # the same tree cut back: leaves down to the ground
+    (48, 22, 24, 12), (28, 38, 20, 12), (68, 40, 20, 12), (48, 48, 24, 12), (16, 62, 15, 12),
+    (80, 64, 14, 12), (36, 66, 22, 12), (62, 70, 22, 12), (26, 82, 18, 10), (68, 84, 17, 9),
+    (48, 86, 18, 9),
+)
 _FIG_FRUIT = [          # a ripe fig on its stalk
     ".s..",
     ".lp.",
@@ -514,7 +520,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
     pic = Picture(w * T, h * T)
     design = Design(pic.shape, _FIG_SIZE, variant % 2 == 1)
     bushy = w < 3
-    habit = _FIG_HABIT._replace(spray=(11, 8), length=8.5) if bushy else _FIG_HABIT
+    habit = _FIG_HABIT._replace(spray=(10, 7), length=8.0, crown=1.1) if bushy else _FIG_HABIT
     back = Leaves(pic.shape, "fig back", w, h, variant)
     for tier in design.tiers(_FIG_BACK):
         _tier(back, habit, tier, 0.03, 0.4)
@@ -527,7 +533,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
     pic.shade((wood > 0.6) & (wood < 1.8), 0.22)
 
     front = Leaves(pic.shape, "fig front", w, h, variant)
-    tiers = design.tiers((*_FIG_FRONT, *(_FIG_LOW if bushy else ())))
+    tiers = design.tiers(_FIG_BUSH if bushy else _FIG_FRONT)
     for tier in tiers:
         _tier(front, habit, tier, 0.12, 0.88)
     front.onto(pic, FIG_LEAF, FIG_SUN, shade=0.45)

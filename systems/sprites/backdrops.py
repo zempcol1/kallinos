@@ -14,9 +14,9 @@ import random
 import pygame
 
 import settings as s
-from systems.sprites.nature import cypress_logical, olive_tree_logical
 from systems.sprites.palette import FOLIAGE, INK, MARBLE, ROOF, SHADOW, STONE, tone
 from systems.sprites.pixel_art import Color, cached, lerp, scale, seeded, stamp
+from systems.sprites.trees import cypress, olive_tree
 
 BACKDROP_SCALE = 4
 
@@ -361,8 +361,8 @@ def combat_backdrop(player_pos: tuple[int, int], enemy_pos: tuple[int, int]) -> 
     _paint_tree_shade(surf, noise, 4, _GROUND_Y + 5, 52, 5)
     _paint_flora(surf, rng)
     # Trees frame the view on both sides
-    for sprite, (x, base), haze in ((cypress_logical(2, 4, 1), (-7, 66), 0.08),
-                                    (cypress_logical(1, 3, 2), (9, 63), 0.16),
-                                    (olive_tree_logical(4, 4, 2), (156, 69), 0.08)):
+    for sprite, (x, base), haze in ((cypress(1, 2, 1), (-7, 66), 0.08),
+                                    (cypress(1, 2, 2), (3, 63), 0.16),
+                                    (olive_tree(2, 2, 2), (156, 69), 0.08)):
         surf.blit(_hazed(sprite, haze), (x, base - sprite.get_height()))
     return scale(surf, BACKDROP_SCALE)

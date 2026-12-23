@@ -29,6 +29,7 @@ Array = np.ndarray
 
 SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little in front
 AMBIENT = 0.34                  # brightness of a face turned away from the sun
+SHADOW_TINT = (0.56, 0.57, 0.68) # what is left of the light in a cast shadow (r, g, b)
 TONE_STEPS = 9                  # brightness levels a ramp is painted in
 
 
@@ -316,3 +317,10 @@ def picture_of(surf: pygame.Surface) -> Picture:
     result = Picture(width, height)
     result.color, result.alpha = pixels[..., :3].copy(), pixels[..., 3] / 255
     return result
+
+
+def in_shade(sprite: pygame.Surface, depth: Array | float = 1.0) -> pygame.Surface:
+    """A sprite as it looks out of the sun, everywhere or ``depth`` deep at each pixel."""
+    picture = picture_of(sprite)
+    picture.color = mix(picture.color, picture.color * SHADOW_TINT, depth)
+    return picture.surface()

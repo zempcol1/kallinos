@@ -201,10 +201,12 @@ def tones(brightness: Array | float, colors: Ramp, grain: Array | None = None,
         np.asarray(brightness, float)
     if grain is not None:
         value = value + grain * texture
-    value = np.round(np.clip(value, 0, 1) * (steps - 1)) / (steps - 1)
+    level = np.round(np.clip(value, 0, 1) * (steps - 1)).astype(np.intp)
     stops = np.linspace(0, 1, len(colors))
-    channels = [np.interp(value, stops, [color[i] for color in colors]) for i in range(3)]
-    return np.stack(channels, axis=-1)
+    levels = np.linspace(0, 1, steps)
+    table = np.stack([np.interp(levels, stops, [color[i] for color in colors])
+                      for i in range(3)], axis=-1)
+    return table[level]
 
 
 def mix(a: Array | Sequence[float], b: Array | Sequence[float], share: Array | float) -> Array:

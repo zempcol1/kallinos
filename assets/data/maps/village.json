@@ -135,6 +135,11 @@
     {"type": "amphorae", "x": 4.2, "y": 32.2, "w": 1, "h": 1},
     {"type": "pithoi", "x": 11, "y": 31.5, "w": 1, "h": 2, "variant": 1, "examine": ["The oil jar. You are not allowed to climb on it. Again."]},
     {"type": "grape_arbor", "x": 12.4, "y": 31.6, "w": 3, "h": 3},
+    {"type": "puddle", "x": 20.3, "y": 37.8, "w": 2, "h": 1, "variant": 1, "examine": [
+      {"condition": {"flag": "frog_beaten"}, "lines": ["The puddle is still here. The frog isn't. A fair trade."]},
+      {"lines": ["A puddle. It hasn't rained since the harvest."]}
+    ]},
+    {"type": "puddle", "x": 24.1, "y": 38.3, "w": 2, "h": 1},
     {"type": "vegetables", "x": 2.4, "y": 37.4, "w": 4, "h": 2, "examine": [
        {"condition": {"flag": "frog_beaten"}, "lines": ["Leeks and onions, watered already. The bucket is still dripping."]},
        {"lines": ["Leeks and onions. Mother counts them. Yes, every evening."]}]},

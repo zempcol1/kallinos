@@ -256,6 +256,23 @@ class Picture:
         self.color[here] = mix(self.color[here], color[there], cover)
         self.alpha[here] = np.maximum(self.alpha[here], cover)
 
+    def cut(self, x: float, y: float, w: float, h: float) -> tuple[Picture, int, int]:
+        """A copy of a part, to work on a detail without touching the whole picture.
+
+        Returns the part and its (left, top); :meth:`put` lays it back. Clipped at the edges.
+        """
+        left, top = max(0, int(x)), max(0, int(y))
+        right, bottom = min(self.shape[1], int(x + w) + 1), min(self.shape[0], int(y + h) + 1)
+        part = Picture(max(0, right - left), max(0, bottom - top))
+        part.color = self.color[top:bottom, left:right].copy()
+        part.alpha = self.alpha[top:bottom, left:right].copy()
+        return part, left, top
+
+    def put(self, part: Picture, left: int, top: int) -> None:
+        """Put a part from :meth:`cut` back in its place."""
+        here = np.s_[top:top + part.shape[0], left:left + part.shape[1]]
+        self.color[here], self.alpha[here] = part.color, part.alpha
+
     def surface(self) -> pygame.Surface:
         """The finished sprite."""
         height, width = self.shape

@@ -185,7 +185,7 @@ def _first(mask: Array) -> Array:
 # ── Terraces ─────────────────────────────────────────────────────────────────
 
 @cached
-def terrace_wall(w: int, h: int, variant: int = 0) -> object:
+def terrace_wall(w: int = 8, h: int = 2, variant: int = 0) -> object:
     """A dry-stone wall that holds up a field: the grass of the field hangs over its top.
 
     1 or 2 tiles high. The strip above the capstones is left open for the ground up there.

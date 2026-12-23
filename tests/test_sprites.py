@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from inspect import Parameter, signature
 from pathlib import Path
 
 import pygame
@@ -36,31 +37,10 @@ from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
-# One sensible size per object type, as used in the maps
-OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1, 3),
-                "water_basin": (1, 2), "kore": (1, 2), "household_altar": (1, 1),
-                "wattle_gate": (2, 1), "farmhouse": (7, 6), "terrace_wall": (8, 2),
-                "stone_steps": (2, 2), "stone_bench": (2, 1), "firewood": (2, 1), "donkey": (2, 2),
-                "temple": (11, 10), "well": (2, 2), "amphorae": (1, 1),
-                "olive_tree": (3, 3), "cypress": (2, 4), "plane_tree": (7, 8),
-                "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2),
-                "notice_board": (2, 2), "rug": (3, 2), "bed": (2, 3), "table": (2, 1),
-                "stool": (1, 1), "hearth": (3, 3), "shelf": (3, 3), "loom": (3, 4),
-                "chest": (2, 2), "brazier": (1, 3), "column": (1, 4),
-                "athena_statue": (4, 6), "herm": (1, 2), "votive_shrine": (1, 2),
-                "bronze_tripod": (1, 2), "pithoi": (2, 2), "olive_press": (3, 3),
-                "beehives": (2, 2), "grape_arbor": (3, 3), "market_stall": (3, 3), "vine": (1, 1),
-                "vegetables": (4, 1), "puddle": (2, 1), "cart": (3, 2),
-                "drying_rack": (2, 1), "trough": (2, 1),
-                "baskets": (1, 1), "goat": (2, 2), "hens": (1, 1), "dog": (1, 1), "cat": (1, 1),
-                "potters_house": (8, 6), "weavers_house": (6, 6), "tower_house": (6, 8),
-                "fishers_house": (7, 6), "gabled_house": (6, 7), "stable": (5, 4),
-                "wool_basket": (1, 1), "toys": (1, 1), "lampstand": (1, 2), "grain_jars": (2, 2),
-                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2),
-                "temple_curtain": (5, 5), "offering_table": (3, 2), "wall_gifts": (2, 4),
-                "peplos_stand": (1, 2), "small_bronzes": (2, 2), "offering_chest": (1, 1),
-                "fishing_boat": (5, 2), "jetty": (5, 2), "drying_net": (3, 3),
-                "anchor_stones": (1, 1), "threshing_floor": (5, 4), "straw_heap": (2, 2)}
+# The size every painter was made for: the defaults of its ``w`` and ``h``. Some trees also smaller.
+OBJECT_SIZES = {name: tuple(signature(kind.draw).parameters[side].default for side in "wh")
+                for name, kind in OBJECT_TYPES.items() if not kind.tiled}
+OBJECT_SIZES |= {"olive_tree": (3, 3), "cypress": (2, 4)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -83,8 +63,8 @@ def test_object_types_draw(type_name):
         assert len({surface.get_size() for surface in frames}) == 1
 
 
-def test_every_object_type_has_a_test_size():
-    assert {name for name, kind in OBJECT_TYPES.items() if not kind.tiled} == set(OBJECT_SIZES)
+def test_every_painter_names_the_size_it_was_made_for():
+    assert [name for name, size in OBJECT_SIZES.items() if Parameter.empty in size] == []
 
 
 @pytest.mark.parametrize("hair_style", HAIR_STYLES)

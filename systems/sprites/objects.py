@@ -1,4 +1,8 @@
-"""Registry of map object types: how each is drawn, layered and collided with."""
+"""Registry of map object types: how each is drawn, layered and collided with.
+
+A new object is a painter ``(w, h, variant)`` in the module of its kind, with the size it is
+made for as defaults, and an entry here.
+"""
 
 from __future__ import annotations
 
@@ -39,8 +43,8 @@ from systems.sprites import (
 )
 
 # Layers, bottom to top
-GROUND = "ground"      # baked under characters (walls, houses, doors)
-SORTED = "sorted"      # depth-sorted with characters (trees, bushes, fences)
+GROUND = "ground"      # baked under characters (steps, rugs, what hangs on a wall)
+SORTED = "sorted"      # depth-sorted with characters (trees, houses, furniture)
 
 Rect = tuple[int, int, int, int]
 
@@ -107,17 +111,7 @@ class ObjectType:
 
 
 OBJECT_TYPES: dict[str, ObjectType] = {
-    # Buildings
-    "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint, see_through=True,
-                         height=160, sill=temple.SILL),
-    "temple_steps": ObjectType(temple.temple_steps, GROUND, temple.temple_steps_footprint),
-    "ash_altar": ObjectType(votives.ash_altar, SORTED, votives.ash_altar_footprint, height=30,
-                            smoke=votives.ASH_ALTAR_SMOKE),
-    "bronze_tripod": ObjectType(votives.bronze_tripod, SORTED, votives.votive_footprint),
-    "votive_column": ObjectType(votives.votive_column, SORTED, votives.votive_footprint),
-    "water_basin": ObjectType(votives.water_basin, SORTED, votives.votive_footprint),
-    "kore": ObjectType(votives.kore, SORTED, votives.votive_footprint),
-    "fence": ObjectType(joinery.fence, SORTED, joinery.fence_footprint, tiled=True),
+    # Houses
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
                             see_through=True, options=("door",), height=66, smoke=dwellings.SMOKE),
     "potters_house": ObjectType(potter.potters_house, SORTED, potter.potters_footprint,
@@ -133,36 +127,56 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                                 see_through=True, options=("door",), height=(56, 46, 46)),
     "stable": ObjectType(stable.stable, SORTED, stable.stable_footprint, see_through=True,
                          height=50),
+
+    # The temple, and what stands around it
+    "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint, see_through=True,
+                         height=160, sill=temple.SILL),
+    "temple_steps": ObjectType(temple.temple_steps, GROUND, temple.temple_steps_footprint),
+    "ash_altar": ObjectType(votives.ash_altar, SORTED, votives.ash_altar_footprint, height=30,
+                            smoke=votives.ASH_ALTAR_SMOKE),
+    "bronze_tripod": ObjectType(votives.bronze_tripod, SORTED, votives.votive_footprint),
+    "votive_column": ObjectType(votives.votive_column, SORTED, votives.votive_footprint),
+    "water_basin": ObjectType(votives.water_basin, SORTED, votives.votive_footprint),
+    "kore": ObjectType(votives.kore, SORTED, votives.votive_footprint),
+
+    # Walls, steps and gates
     "terrace_wall": ObjectType(masonry.terrace_wall, GROUND, masonry.terrace_footprint),
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint, tiled=True,
                              height=16),
+    "fence": ObjectType(joinery.fence, SORTED, joinery.fence_footprint, tiled=True),
     "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint,
                               footprints={1: joinery.shut_gate_footprint}),
 
-    # Village
+    # Yards and the square
     "well": ObjectType(yard.well, SORTED, yard.well_footprint, height=24),
     "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, foot=None, height=16),
     "firewood": ObjectType(yard.firewood, SORTED, yard.low_footprint, height=20),
     "amphorae": ObjectType(yard.amphorae, SORTED, yard.jars_footprint),
+    "pithoi": ObjectType(yard.pithoi, SORTED, yard.pithoi_footprint),
+    "drying_rack": ObjectType(yard.drying_rack, SORTED, yard.low_footprint, foot=None),
+    "baskets": ObjectType(yard.baskets, SORTED, yard.low_footprint, foot=None),
     "notice_board": ObjectType(yard.notice_board, SORTED, yard.board_footprint),
+    "market_stall": ObjectType(market.market_stall, SORTED, market.stall_footprint,
+                               see_through=True, foot=None),
     "herm": ObjectType(shrines.herm, SORTED, shrines.shrine_footprint),
     "household_altar": ObjectType(shrines.household_altar, SORTED,
                                   shrines.household_altar_footprint, height=20,
                                   smoke=shrines.ALTAR_SMOKE),
     "votive_shrine": ObjectType(shrines.votive_shrine, SORTED, shrines.shrine_footprint),
-    "pithoi": ObjectType(yard.pithoi, SORTED, yard.pithoi_footprint),
+
+    # Farm work
     "olive_press": ObjectType(farm.olive_press, SORTED, farm.press_footprint),
     "beehives": ObjectType(farm.beehives, SORTED, yard.low_footprint,
                            frames=farm.HIVE_FRAMES, frame_ms=farm.HIVE_FRAME_MS),
     "grape_arbor": ObjectType(farm.grape_arbor, SORTED, farm.arbor_footprint,
                               see_through=True),
     "cart": ObjectType(farm.cart, SORTED, farm.cart_footprint),
-    "drying_rack": ObjectType(yard.drying_rack, SORTED, yard.low_footprint, foot=None),
     "trough": ObjectType(farm.trough, SORTED, yard.low_footprint, height=12),
-    "baskets": ObjectType(yard.baskets, SORTED, yard.low_footprint, foot=None),
-    "market_stall": ObjectType(market.market_stall, SORTED, market.stall_footprint,
-                               see_through=True, foot=None),
+    "threshing_floor": ObjectType(farm.threshing_floor, foot=None),
+    "straw_heap": ObjectType(farm.straw_heap, SORTED, farm.heap_footprint, height=20),
+
+    # Animals
     "donkey": ObjectType(animals.donkey, SORTED, animals.donkey_footprint, foot=None,
                          frames=animals.DONKEY_FRAMES, frame_ms=animals.DONKEY_FRAME_MS),
     "goat": ObjectType(animals.goat, SORTED, animals.goat_footprint, frames=animals.GOAT_FRAMES,
@@ -173,15 +187,15 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                       frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
     "cat": ObjectType(animals.cat, SORTED, animals.small_animal_footprint,
                       frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
-    # The shore, and the floor where the grain is threshed
+
+    # The shore
     "fishing_boat": ObjectType(shore.fishing_boat, SORTED, shore.boat_footprint, foot=None,
                                height=26),
     "jetty": ObjectType(shore.jetty, foot=None, walkway=shore.jetty_walkway),
     "drying_net": ObjectType(shore.drying_net, SORTED, shore.net_footprint, foot=None),
     "anchor_stones": ObjectType(shore.anchor_stones, SORTED, shore.anchors_footprint),
-    "threshing_floor": ObjectType(farm.threshing_floor, foot=None),
-    "straw_heap": ObjectType(farm.straw_heap, SORTED, farm.heap_footprint, height=20),
-    # Interiors: home
+
+    # Indoors: home
     "rug": ObjectType(weaving.rug, foot=None),
     "bed": ObjectType(home.bed, SORTED, home.bed_footprint, foot=None, height=16),
     "table": ObjectType(home.table, SORTED, home.table_footprint, foot=None, height=14),
@@ -205,7 +219,8 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "wall_window": ObjectType(wall_things.wall_window, foot=None),
     "wall_niche": ObjectType(wall_things.wall_niche, foot=None),
     "wall_pegs": ObjectType(wall_things.wall_pegs, foot=None),
-    # Interiors: temple
+
+    # Indoors: temple
     "athena_statue": ObjectType(cult_statue.athena_statue, SORTED, cult_statue.statue_footprint,
                                 foot=None, height=44),
     "temple_curtain": ObjectType(cella.temple_curtain, foot=None),
@@ -223,7 +238,8 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                                 height=14),
     "offering_chest": ObjectType(cella.offering_chest, SORTED, cella.chest_footprint, foot=None,
                                  height=16),
-    # Nature
+
+    # Trees and plants
     "olive_tree": ObjectType(trees.olive_tree, SORTED, trees.olive_tree_footprint, see_through=True,
                              foot="litter"),
     "cypress": ObjectType(trees.cypress, SORTED, trees.cypress_footprint, see_through=True),
@@ -233,9 +249,11 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                               see_through=True, foot="needles"),
     "fig_tree": ObjectType(trees.fig_tree, SORTED, trees.fig_tree_footprint, see_through=True,
                            harvestable=True),
-    "vine": ObjectType(crops.vine, SORTED, crops.vine_footprint, foot=None),
-    "puddle": ObjectType(puddles.puddle, foot=None),
-    "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, foot=None),
     "bush": ObjectType(plants.bush, SORTED, plants.bush_footprint),
+    "vine": ObjectType(crops.vine, SORTED, crops.vine_footprint, foot=None),
+    "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, foot=None),
+
+    # Stone and water
     "boulder": ObjectType(rocks.boulder, SORTED, rocks.boulder_footprint),
+    "puddle": ObjectType(puddles.puddle, foot=None),
 }

@@ -16,11 +16,6 @@ FIELDSTONES = (STONE, ramp((164, 142, 114)), ramp((148, 144, 134)), ramp((170, 1
 Shapes = list[tuple[str, tuple[int, int, int, int]]]
 
 
-def building_shadow(w: int, h: int, variant: int = 0) -> Shapes:
-    pw, ph = w * T, h * T
-    return [("rect", (5, ph, pw - 5, 3)), ("rect", (pw - 4, ph // 2, 6, ph // 2 + 3))]
-
-
 # ── Terrace stone wall ───────────────────────────────────────────────────────
 
 def _fieldstone(surf: pygame.Surface, rect: pygame.Rect, colors: Ramp, level: int) -> None:

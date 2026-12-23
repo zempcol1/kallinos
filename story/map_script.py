@@ -41,6 +41,11 @@ class MapScript:
         """The maps this map's scripts can lead to."""
         return self._story.destinations
 
+    @property
+    def fights(self) -> set[str]:
+        """The enemies this map's scripts let the player fight."""
+        return self._story.fights
+
     # ── Running scripts ──────────────────────────────────────────────────────
 
     @property

@@ -12,19 +12,24 @@ from systems.sprites import (
     animals,
     crops,
     dwellings,
+    fisher,
     furniture,
-    house,
+    gabled,
     joinery,
     market,
     masonry,
     plants,
+    potter,
     sanctuary,
     shrines,
+    stable,
     structures,
     temple,
+    tower,
     trees,
     village,
     votives,
+    weaver,
     yard,
 )
 
@@ -68,7 +73,8 @@ class ObjectType:
             (whatever grows there), ``"litter"`` (fallen leaves), ``"needles"`` (of a pine)
             or None (stands on legs).
         height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
-            px, for its shadow. None = upright and flat, casts its own outline (trees).
+            px, for its shadow; several values are one per footprint (a tower and its wing).
+            None = upright and flat, casts its own outline (trees).
         smoke: where smoke rises from it, in px from the sprite's top-left corner.
         sill: for buildings with steps to walk up: how far above the sprite's bottom edge the
             door is, in canvas px. People below it are drawn in front.
@@ -87,7 +93,7 @@ class ObjectType:
     light: tuple[int, tuple[int, int, int]] | None = None
     pixel: int = s.SCALE
     foot: str | None = "grass"
-    height: int | None = None
+    height: int | tuple[int, ...] | None = None
     smoke: tuple[int, int] | None = None
     sill: int | None = None
     footprints: Mapping[int, Callable[..., list[Rect]]] = field(default_factory=dict)
@@ -104,8 +110,6 @@ class ObjectType:
 
 OBJECT_TYPES: dict[str, ObjectType] = {
     # Buildings
-    "house": ObjectType(house.house, SORTED, house.house_footprint,
-                        structures.building_shadow, see_through=True, options=("door",)),
     "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint, see_through=True,
                          pixel=1, height=160, sill=temple.SILL),
     "temple_steps": ObjectType(temple.temple_steps, GROUND, temple.temple_steps_footprint,
@@ -121,6 +125,19 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
                             see_through=True, options=("door",), pixel=1, height=66,
                             smoke=dwellings.SMOKE),
+    "potters_house": ObjectType(potter.potters_house, SORTED, potter.potters_footprint,
+                                see_through=True, options=("door",), pixel=1, height=(70, 50, 44),
+                                smoke=potter.KILN_SMOKE),
+    "weavers_house": ObjectType(weaver.weavers_house, SORTED, weaver.weavers_footprint,
+                                see_through=True, options=("door",), pixel=1, height=74),
+    "tower_house": ObjectType(tower.tower_house, SORTED, tower.tower_footprint,
+                              see_through=True, options=("door",), pixel=1, height=(132, 64)),
+    "gabled_house": ObjectType(gabled.gabled_house, SORTED, gabled.gabled_footprint,
+                               see_through=True, options=("door",), pixel=1, height=70),
+    "fishers_house": ObjectType(fisher.fishers_house, SORTED, fisher.fishers_footprint,
+                                see_through=True, options=("door",), pixel=1, height=(56, 46, 46)),
+    "stable": ObjectType(stable.stable, SORTED, stable.stable_footprint, see_through=True,
+                         pixel=1, height=50),
     "terrace_wall": ObjectType(masonry.terrace_wall, GROUND, masonry.terrace_footprint, pixel=1),
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,

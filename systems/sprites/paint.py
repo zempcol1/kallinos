@@ -154,8 +154,13 @@ def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float
 
 def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
     """A tapering round branch or arm through (x, y, radius) points, as a height field."""
+    return limbs(shape, [points])
+
+
+def limbs(shape: Shape, paths: Sequence[Sequence[tuple[float, float, float]]]) -> Array:
+    """Several limbs grown together, as one height field."""
     field = np.zeros(shape)
-    for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
+    for (x0, y0, r0), (x1, y1, r1) in (part for path in paths for part in zip(path, path[1:])):
         dx, dy, reach = x1 - x0, y1 - y0, max(r0, r1) + 1
         here = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
         y, x = _part(here)

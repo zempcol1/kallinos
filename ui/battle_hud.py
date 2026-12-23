@@ -39,7 +39,7 @@ BAR_HEIGHT = 10
 PLAYER_BAR_WIDTH = 118
 FACE_SIZE = 80                  # of the player's portrait
 CURSOR_SWAY_MS = 300
-LEVEL_WREATH = 20                # logical radius of the wreath on the level-up card
+LEVEL_WREATH = 40                # radius of the wreath on the level-up card
 STATUS_CHIP = (48, 28)            # a status icon with its turns, on a scrap of glaze
 
 HP_HIGH = (128, 176, 76)
@@ -192,7 +192,7 @@ def draw_level_up(surface: pygame.Surface, level_up: LevelUp) -> None:
     panel = LEVEL_PANEL.copy()
     panel.h = 212 + len(level_up.stats) * 28 + len(skills) * 78
     draw_panel(surface, panel, ornate=True)
-    prize = medallion(LEVEL_WREATH, 2)
+    prize = medallion(LEVEL_WREATH, 1)
     crown = prize.get_rect(midtop=(panel.centerx, panel.y + 12))
     surface.blit(prize, crown)
     draw_shadowed_text(surface, str(level_up.level), font(56), crown.center, s.COLOR_TITLE_GOLD,

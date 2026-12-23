@@ -12,10 +12,11 @@ from entities.npc import NPC
 from systems import content
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
-    app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
+    app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
+    continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
+from systems.sprites.battle_poses import READY, STRIKE, STRUCK, WEAPONS
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
@@ -32,18 +33,20 @@ OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1
                 "water_basin": (1, 2), "kore": (1, 2),
                 "household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (7, 6),
                 "terrace_wall": (8, 2), "stone_steps": (2, 2), "stone_bench": (2, 1),
-                "firewood": (2, 1), "donkey": (2, 2), "house": (7, 4), "temple": (11, 10),
-                "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3),
-                "cypress": (2, 4), "plane_tree": (7, 8), "aleppo_pine": (4, 5),
-                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "notice_board": (2, 2),
-                "rug": (3, 2), "bed": (1, 2), "table": (2, 1), "stool": (1, 1), "hearth": (2, 2),
-                "shelf": (2, 2), "loom": (2, 2), "chest": (1, 1), "altar": (2, 2),
-                "brazier": (1, 2), "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
+                "firewood": (2, 1), "donkey": (2, 2), "temple": (11, 10), "stone_wall": (8, 3),
+                "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
+                "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1),
+                "boulder": (2, 2), "notice_board": (2, 2), "rug": (3, 2), "bed": (1, 2),
+                "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),
+                "loom": (2, 2), "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2),
+                "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
                 "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
                 "olive_press": (3, 3), "beehives": (2, 2), "grape_arbor": (3, 3),
                 "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1), "cart": (3, 2),
                 "drying_rack": (2, 1), "trough": (2, 1), "baskets": (1, 1), "goat": (2, 2),
-                "hens": (1, 1), "dog": (1, 1), "cat": (1, 1)}
+                "hens": (1, 1), "dog": (1, 1), "cat": (1, 1), "potters_house": (8, 6),
+                "weavers_house": (6, 6), "tower_house": (6, 8), "fishers_house": (7, 6),
+                "gabled_house": (6, 7), "stable": (5, 4)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -81,18 +84,15 @@ def test_characters_walk_in_all_directions(hair_style):
 
 
 @pytest.mark.parametrize("outfit", sorted(GARMENTS))
-def test_outfits_on_the_map_and_in_battle(outfit):
+def test_outfits_on_the_map(outfit):
     look = Look(tunic=(200, 120, 80), outfit=outfit, wreath=True)
     sizes = {character(look, direction, frame).get_size()
              for direction in DIRECTIONS for frame in range(WALK_FRAMES + 1)}
     assert len(sizes) == 1
-    assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
 
 
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "ready"))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "strike"))
     assert has_pixels(character_shadow())
     assert app_icon(s.ICON_SIZE).get_size() == (s.ICON_SIZE, s.ICON_SIZE)
 
@@ -138,10 +138,20 @@ def test_portraits_show_moods(mood):
     assert pygame.image.tobytes(portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
 
 
+@pytest.mark.parametrize("pose", (READY, STRIKE, STRUCK))
+def test_kallinos_fights_with_every_weapon(pose):
+    bare = battle_pose(PLAYER_LOOK, pose)
+    assert has_pixels(cast_shadow(bare))
+    for weapon in WEAPONS:
+        armed = battle_pose(PLAYER_LOOK, pose, weapon)
+        assert armed.get_size() == bare.get_size()      # he stays put when the pose changes
+        assert pygame.image.tobytes(armed, "RGBA") != pygame.image.tobytes(bare, "RGBA")
+
+
 def test_enemies_and_items():
     for enemy_id in ENEMY_GENERATORS:
         for frame in range(ENEMY_IDLE_FRAMES[enemy_id]):
-            assert has_pixels(enemy(enemy_id, frame, s.COMBAT_SCALE))
+            assert has_pixels(enemy(enemy_id, frame))
         idle = enemy(enemy_id)
         for pose in POSES:                              # poses share the idle frame's canvas
             assert enemy(enemy_id, pose=pose).get_size() == idle.get_size()
@@ -168,7 +178,7 @@ def test_tiles_icons_and_scenes():
 
 
 def test_ornaments():
-    assert has_pixels(wreath()) and has_pixels(medallion(20, 2)) and has_pixels(ground_shadow(17))
+    assert has_pixels(wreath()) and has_pixels(medallion(20, 2))
     assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
     for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
         assert width - meander(10).get_width() < meander(width).get_width() <= width

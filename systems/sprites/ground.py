@@ -18,7 +18,7 @@ from systems.sprites.paint import (
 from systems.sprites.palette import Ramp
 
 # Late summer in the hills: olive grass, straw, a little deeper green where it is damp
-MEADOW = Ramp((54, 72, 44), (82, 98, 52), (108, 122, 62), (134, 146, 76), (166, 172, 100))
+MEADOW = Ramp((58, 72, 44), (88, 99, 53), (115, 123, 64), (141, 147, 78), (171, 174, 103))
 DAMP = Ramp((52, 72, 48), (74, 96, 56), (96, 118, 64), (120, 140, 76), (150, 164, 96))
 STRAW = Ramp((92, 82, 50), (126, 114, 64), (156, 144, 82), (182, 168, 102), (208, 196, 134))
 EARTH = Ramp((98, 68, 54), (134, 100, 72), (166, 132, 92), (190, 158, 114), (214, 186, 142))
@@ -63,8 +63,8 @@ def _grass(shape: Shape, seed: str) -> Array:
     damp = fractal(shape, 90, "damp", seed) + 0.10 * fine + 0.16 * (clumps - 0.5)
     straw = tones(brightness + 0.03, STRAW, grain, 0.17, steps=11)
     green = tones(brightness, DAMP, grain, 0.17, steps=11)
-    color = mix(color, green, np.clip((damp - 0.57) * 8, 0, 0.7))
-    return mix(color, straw, np.clip((dry - 0.49) * 6, 0, 0.72))
+    color = mix(color, green, np.clip((damp - 0.6) * 8, 0, 0.6))
+    return mix(color, straw, np.clip((dry - 0.44) * 6, 0, 0.78))
 
 
 def _earth(wear: Array, seed: str) -> Array:

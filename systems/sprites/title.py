@@ -232,7 +232,7 @@ def headland() -> pygame.Surface:
     for x in range(left, left + 24, 3):
         surf.set_at((x, HEIGHT - 26 + (x % 2)), (220, 200, 210))
 
-    _temple(surf, left + 46, top - 1)
+    _temple(surf, left + 66, top - 1)
     return outline(surf, ROCK_DARK)
 
 

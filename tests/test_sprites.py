@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pygame
 import pytest
 
@@ -21,6 +23,9 @@ from systems.sprites.portrait_faces import FACES
 from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
+from systems.sprites.vase_dress import OUTFITS as VASE_OUTFITS
+from systems.sprites.vase_hair import HAIR as VASE_HAIR
+from systems.sprites.vase_portraits import vase_portrait
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
@@ -114,6 +119,20 @@ def test_portraits_wear_everything(hair_style, outfit):
     for extras in ({}, {"headband": (180, 60, 50), "charm": True}, {"wreath": True}):
         look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, **extras)
         assert has_pixels(portrait(look))
+
+
+@pytest.mark.parametrize("bearded", (False, True))
+@pytest.mark.parametrize("hair_style", sorted(VASE_HAIR))
+def test_vase_portraits_talk_blink_and_wear_everything(hair_style, bearded):
+    assert set(VASE_HAIR) == set(HAIR) and set(VASE_OUTFITS) == set(OUTFITS)
+    look = Look(tunic=(80, 130, 200), hair_style=hair_style, bearded=bearded, face="worried")
+    frames = {pygame.image.tobytes(vase_portrait(look, mouth, lids), "RGB")
+              for mouth in range(MOUTHS) for lids in range(LIDS)}
+    assert len(frames) == MOUTHS * LIDS
+    for outfit in OUTFITS:
+        bust = vase_portrait(replace(look, outfit=outfit, charm=True, wreath=True,
+                                     headband=(180, 60, 50)))
+        assert bust.get_size() == (PORTRAIT_SIZE,) * 2
 
 
 def test_enemies_and_items():

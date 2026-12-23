@@ -113,7 +113,9 @@ def test_paths_are_free_and_lead_somewhere(map_name):
     tile_map = TileMap(data)
     paths = [[pygame.Vector2(p) for p in path["points"]] for path in data["paths"]]
     places = [prop.interaction_rect() for prop in tile_map.props] + \
-        [warp.zone for warp in tile_map.warps]
+        [warp.zone for warp in tile_map.warps] + \
+        [pygame.Rect(o["x"] * s.TILE, o["y"] * s.TILE, o["w"] * s.TILE, (o["h"] + 1) * s.TILE)
+         for o in data["objects"] if o["type"] == "stone_steps"]
     yards = [[pygame.Vector2(p) for p in yard["points"]] for yard in data.get("yards", [])]
 
     for points in paths:

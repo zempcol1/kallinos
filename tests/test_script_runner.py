@@ -206,7 +206,8 @@ FIGHT = ({"start_combat": "vatrachos", "on_flee": [{"set_flag": "result", "value
          {"set_flag": "result", "value": "won"})
 
 
-def test_winning_a_fight_goes_on(play, world):
+def test_winning_a_fight_goes_on(play, world, monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)      # nobody misses
     enter(play)
     run(play, *FIGHT)
     assert play.state == "Combat"

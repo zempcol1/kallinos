@@ -294,20 +294,45 @@ _OLIVES = (
                (106, 60, 18, 8), (74, 60, 16, 7), (24, 67, 15, 7), (48, 70, 11, 6), (90, 70, 15, 7),
                (117, 72, 9, 5)),
     ),
+    OliveForm(                              # a stump that has driven out young stems
+        stems=(((62, 114, 17), (63, 105, 15), (62, 98, 11)),),
+        limbs=(((52, 102, 7), (40, 84, 5), (26, 64, 4), (20, 44, 2)),
+               ((58, 100, 7), (54, 78, 5), (46, 54, 3.5), (42, 34, 2)),
+               ((66, 100, 7), (70, 76, 5), (68, 50, 3.5), (74, 28, 2)),
+               ((73, 102, 7), (88, 86, 5), (98, 66, 4), (104, 46, 2)),
+               _root(52, 102, 9, 22, 121), _root(74, 102, 9, 106, 121), _root(55, 110, 9, 42, 126),
+               _root(68, 111, 9, 80, 126), _root(62, 112, 9, 61, 127)),
+        hollow=(65, 110, 5, 6),
+        back=((62, 40, 42, 20), (30, 58, 20, 12), (96, 58, 20, 12)),
+        front=((74, 13, 24, 10), (42, 20, 22, 10), (100, 26, 18, 9), (22, 34, 17, 9),
+               (60, 32, 25, 10), (88, 42, 21, 9), (112, 44, 14, 9), (40, 46, 20, 9), (15, 52, 14, 9),
+               (66, 54, 18, 8), (104, 60, 17, 8), (30, 64, 16, 8), (84, 62, 13, 7), (50, 66, 11, 6),
+               (14, 68, 10, 6)),
+    ),
 )
 
 
 @cached
 def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
-    """An olive some centuries old: hollow twisted wood under an airy silver crown."""
+    """An olive some centuries old: hollow twisted wood under an airy silver crown.
+
+    Variants repeat by form: hollow, split in two, bent by the wind, regrown from a stump;
+    from 4 on mirrored.
+    """
     pic = Picture(w * T, h * T)
     form = _OLIVES[variant % len(_OLIVES)]
     design = Design(pic.shape, _OLIVE_SIZE, variant // len(_OLIVES) % 2 == 1)
     grow = 0.5 + 0.5 * design.scale
+    random = rng("olive", w, h, variant)
+
+    def pads(tiers: Sequence[Tier]) -> list[Tier]:          # every tree carries them differently
+        return design.tiers([(x + random.normal(0, 3), y + random.normal(0, 2),
+                              rx * random.uniform(0.86, 1.14), ry) for x, y, rx, ry in tiers])
+
     habit = _OLIVE_HABIT._replace(length=5.4 * grow, spray=(13 * grow, 8 * grow))
 
     back = Leaves(pic.shape, "olive back", w, h, variant)
-    for tier in design.tiers(form.back):
+    for tier in pads(form.back):
         _tier(back, habit, tier, 0.05, 0.4)
     back.onto(pic, OLIVE_LEAF)
 
@@ -318,7 +343,7 @@ def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
     _old_bark(pic, wood, (design.x(x), design.y(y), rx * design.scale, ry * design.scale), variant)
 
     front = Leaves(pic.shape, "olive front", w, h, variant)
-    for tier in design.tiers(form.front):
+    for tier in pads(form.front):
         _tier(front, habit, tier, 0.14, 0.9)
     front.onto(pic, OLIVE_LEAF, OLIVE_SILVER, shade=0.4)
     return pic.surface()

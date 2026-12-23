@@ -23,8 +23,9 @@ class PauseMenu(State):
     """Overlay on the map: page names on the left, the chosen page on the right.
 
     Push with params ``{"scene": Exploration}``. Moving through the names
-    previews each page; confirming steps into it, Esc steps back out. A new
-    page (quests, map...) is a ``Page`` subclass added to ``PAGES``.
+    previews each page; confirming steps into it, Esc steps back out. The mouse
+    can click a name at any time, or right into the page. A new page (quests,
+    map...) is a ``Page`` subclass added to ``PAGES``.
     """
 
     VEIL_ALPHA = 150
@@ -38,6 +39,7 @@ class PauseMenu(State):
     HINT = "Up / Down  choose     Enter  open     Esc  close"
     ASK_PANEL = pygame.Rect(250, 180, 460, 172)
     NO, YES = "No", "Yes"
+    ANSWER_REACH = (72, 28)        # how much larger than the word the mouse can hit
 
     def __init__(self, game: Game) -> None:
         super().__init__(game)
@@ -73,31 +75,45 @@ class PauseMenu(State):
     # ── Input ────────────────────────────────────────────────────────────────
 
     def handle_events(self, events: list[pygame.event.Event]) -> None:
-        for key in controls.pressed_keys(events):
+        for event in events:
             if self._question:
-                self._handle_answer(key)
-            elif self._inside:
-                if not self._page.handle_key(key) and key in controls.BACK:
-                    self._inside = False
-                    self.game.audio.play("menu_move")
-            elif key in controls.BACK:
+                self._handle_answer(event)
+            elif self._inside and not self._nav.clicked(event):
+                self._handle_page(event)
+            elif controls.goes_back(event):
                 self.game.state_machine.pop()
+            elif controls.clicked(event) and self.PAGE_PANEL.collidepoint(event.pos):
+                self._inside = self._page.step_in()
+                if self._inside:
+                    self._page.handle(event)        # the click already means what is under it
             else:
-                self._handle_nav(key)
+                self._handle_nav(event)
             if self.game.state_machine.current is not self:
                 return      # closed, or a save was loaded: the other keys are not ours
 
-    def _handle_nav(self, key: int) -> None:
-        before = self._nav.selected
-        if self._nav.handle_key(key) or key in controls.RIGHT:
-            self._inside = self._page.step_in()
-            self.game.audio.play("menu_select" if self._inside or self._question else "deny")
-        elif self._nav.selected != before:
-            self._page.open()
+    def _handle_page(self, event: pygame.event.Event) -> None:
+        if not controls.goes_back(event):
+            self._page.handle(event)
+        elif not self._page.step_back():
+            self._inside = False
+            self.game.audio.play("menu_move")
 
-    def _handle_answer(self, key: int) -> None:
-        confirmed = self._answer.handle_key(key)
-        if not confirmed and key not in controls.BACK:
+    def _handle_nav(self, event: pygame.event.Event) -> None:
+        before = self._nav.selected
+        confirmed = self._nav.handle(event) or controls.pressed(event, controls.RIGHT)
+        if self._nav.selected != before or self._inside:
+            self._page.open()
+        if not confirmed:
+            return
+        self._inside = self._page.step_in()
+        if self._inside or self._question:
+            self.game.audio.play("menu_select")
+        elif not controls.clicked(event):       # a click has done its work: the page is shown
+            self.game.audio.play("deny")
+
+    def _handle_answer(self, event: pygame.event.Event) -> None:
+        confirmed = self._answer.handle(event)
+        if not confirmed and not controls.goes_back(event):
             return
         self._question = ""
         if confirmed and self._answer.choice == self.YES:
@@ -142,8 +158,10 @@ class PauseMenu(State):
         for i, option in enumerate(self._answer.options):
             chosen = i == self._answer.selected
             x = panel.centerx + (i * 2 - 1) * 70
-            draw_shadowed_text(surface, option, font(30), (x, panel.bottom - 44),
-                               s.COLOR_TITLE_GOLD if chosen else s.COLOR_SAND, anchor="center")
+            word = draw_shadowed_text(surface, option, font(30), (x, panel.bottom - 44),
+                                      s.COLOR_TITLE_GOLD if chosen else s.COLOR_SAND,
+                                      anchor="center")
+            self._answer.rects[i] = word.inflate(self.ANSWER_REACH)
             if chosen:
                 pygame.draw.line(surface, s.COLOR_TITLE_GOLD, (x - 26, panel.bottom - 26),
                                  (x + 26, panel.bottom - 26), 2)

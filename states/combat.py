@@ -104,18 +104,18 @@ class Combat(State):
     # ── Input: choosing ──────────────────────────────────────────────────────
 
     def handle_events(self, events: list[pygame.event.Event]) -> None:
-        for key in controls.pressed_keys(events):
+        for event in events:
             if self.game.state_machine.current is not self:
                 return      # an earlier key of this frame closed the fight
             if self._phase == self.PHASE_CHOOSE:
-                if self._actions.handle_key(key):
+                if self._actions.handle(event):
                     self._choose_action(self._actions.choice)
             elif self._phase == self.PHASE_LIST:
-                if key in controls.CANCEL:
-                    self._phase = self.PHASE_CHOOSE
-                elif self._list.handle_key(key):
+                if controls.goes_back(event):
+                    self._close_list()
+                elif self._list.handle(event):
                     self._row_actions[self._list.selected]()
-            elif key not in controls.CONFIRM:
+            elif not controls.confirms(event):
                 continue
             elif self._phase == self.PHASE_PLAYBACK:
                 self._hold = 0.0

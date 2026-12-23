@@ -50,6 +50,7 @@ makes sure every data file and sprite loads.
 | E / Enter         | Interact                               |
 | Enter / Space / E | Confirm, advance dialogue              |
 | ESC               | Pause menu (items, save...), step back |
+| Mouse             | Every menu: click; right click = back  |
 | M                 | Sound on / off                         |
 | F11               | Full screen on / off                   |
 

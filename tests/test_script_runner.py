@@ -155,6 +155,20 @@ def test_choice_takes_the_picked_branch(play, world):
     assert done and play.game.session.get_flag("helped") == "doros"
 
 
+def test_answers_can_be_clicked(play, world):
+    enter(play)
+    run(play, {"choice": [["Yes", [{"set_flag": "said", "value": "yes"}]],
+                          ["No", [{"set_flag": "said", "value": "no"}]]], "ask": ["Niko", "Well?"]})
+    play.step()
+    play.click((5, 5))                  # finishes the typing
+    play.click((5, 5))                  # beside the answers: still waiting
+    assert play.state == "Dialogue"
+    play.click(play.game.state_machine.current._options.rects[1].center)
+    assert play.state == "Exploration" and play.game.session.get_flag("said") == "no"
+    play.click((480, 270))              # nothing on the map answers to the mouse
+    assert play.state == "Exploration"
+
+
 def test_a_line_can_change_the_face_of_its_speaker(play, world, monkeypatch):
     moods = []
     monkeypatch.setattr("states.dialogue.draw_portrait",

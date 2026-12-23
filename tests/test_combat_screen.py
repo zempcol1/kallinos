@@ -72,6 +72,25 @@ def test_confirm_skips_through_a_round(play, fight):
     assert combat._phase == combat.PHASE_CHOOSE
 
 
+def test_the_mouse_plays_a_round(play, fight):
+    combat = fight()
+    actions, rows = combat._actions, combat._list
+    play.click(hud.PLAYER_PANEL.center)                 # beside the menu
+    assert combat._phase == combat.PHASE_CHOOSE
+
+    play.click(actions.rects[combat.ACTIONS.index(combat.SKILLS)].center)
+    assert combat._phase == combat.PHASE_LIST
+    play.click(rows.rects[1].center, pygame.BUTTON_RIGHT)
+    assert combat._phase == combat.PHASE_CHOOSE
+
+    play.click(actions.rects[combat.ACTIONS.index(combat.ATTACK)].center)
+    assert combat._phase == combat.PHASE_PLAYBACK
+    for _ in range(6):
+        if combat._phase == combat.PHASE_PLAYBACK:
+            play.click(hud.PLAYER_PANEL.center)         # skips ahead
+    assert combat._phase == combat.PHASE_CHOOSE and combat._battle.turn == 1
+
+
 def test_a_stunned_player_loses_the_turn_without_choosing(play, fight):
     combat = fight(moves=[{"text": "CROAK!", "inflict": {"stun": 1}, "when": {"until_turn": 1}},
                           {"text": "It waits.", "when": {"from_turn": 2}}])

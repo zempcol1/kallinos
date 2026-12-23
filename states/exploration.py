@@ -46,6 +46,7 @@ class Exploration(State):
     persist across maps.
     """
 
+    uses_mouse = False
     PROMPT_BOB_MS = 300   # interaction bubble bob period
     HUD_STRIP = 36        # height of the soft dark bands behind HUD text
     HUD_MARGIN = (14, 8)  # location text offset from the top-left corner

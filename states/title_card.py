@@ -59,7 +59,7 @@ class TitleCard(State):
     def handle_events(self, events: list[pygame.event.Event]) -> None:
         if self._timer < self.HINT_DELAY_MS:
             return
-        if any(key in controls.CONFIRM for key in controls.pressed_keys(events)):
+        if any(controls.confirms(event) for event in events):
             self.game.state_machine.change(self._params["next_state"],
                                            self._params.get("next_params"))
 

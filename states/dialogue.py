@@ -150,14 +150,14 @@ class Dialogue(State):
         if self._done:
             self._finish()   # nothing to show
             return
-        for key in controls.pressed_keys(events):
+        for event in events:
             if self._choosing:
-                if self._options.handle_key(key):
+                if self._options.handle(event):
                     self.game.audio.play("menu_select")
                     self._finish()
                     return
                 continue
-            if key not in controls.CONFIRM:
+            if not controls.confirms(event):
                 continue
             if self._typing:
                 self._shown = self._page.length
@@ -248,6 +248,7 @@ class Dialogue(State):
             selected = i == self._options.selected
             row = pygame.Rect(panel.x + pad_x, panel.y + pad_y + i * self.OPTION_HEIGHT,
                               panel.w - pad_x * 2, self.OPTION_HEIGHT)
+            self._options.rects[i] = row
             draw_shadowed_text(surface, option, text_font, (row.x + self.CURSOR_WIDTH, row.centery),
                                s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND, anchor="midleft")
             if selected:

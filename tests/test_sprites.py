@@ -14,7 +14,7 @@ from states.main_menu import MainMenu
 from systems import content
 from systems.sprites import (
     DIRECTIONS, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
-    app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
+    app_icon, arrowhead, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
     continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
@@ -216,7 +216,7 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
 
 
 def test_tiles_icons_and_scenes():
-    for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
+    for surface in (interact_bubble(), continue_arrow(), arrowhead(), laurel(), laurel(flip=True),
                     title.sky(), title.far_shore(), title.sea(), title.ship(),
                     title.headland()[0], title.foreground()[0]):
         assert has_pixels(surface)

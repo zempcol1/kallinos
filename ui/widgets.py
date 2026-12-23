@@ -27,6 +27,8 @@ BAR_BORDER = 2           # bars: dark frame around the track
 BAR_FRAME = (12, 8, 8)
 BAR_BACK = (70, 48, 42)
 BAR_TRAIL = (250, 226, 190)
+HP_HIGH = (128, 176, 76)
+HP_MID = (232, 176, 70)
 SELECTION_ALPHA = 150    # clay glow behind the selected row, fading to the right
 SELECTION_PADDING = 12   # taller than the text by this much
 CURSOR_SWAY_MS = 300
@@ -101,6 +103,11 @@ def draw_panel(surface: pygame.Surface, rect: pygame.Rect,
     """
     surface.blit(_panel(tuple(rect.size), tuple(fill), border and tuple(border), border_width,
                         ornate), rect)
+
+
+def hp_color(ratio: float) -> tuple[int, int, int]:
+    """What a bar of life looks like: green, then gold, then red when it gets dangerous."""
+    return HP_HIGH if ratio > 0.5 else HP_MID if ratio > 0.25 else s.COLOR_HP_RED
 
 
 def draw_bar(surface: pygame.Surface, rect: pygame.Rect, ratio: float, color: tuple,

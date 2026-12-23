@@ -28,7 +28,7 @@ from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
 from systems.sprites.scatter import DRY, FRESH, GOLD, GRASS, blades, scatter
 from systems.sprites.skies import FOOT, cloud
-from systems.sprites.trees import CYPRESS_SUN, olive_tree
+from systems.sprites.trees import CYPRESS_SUN, olive_tree, settle_roots
 
 Point = tuple[float, float]
 SIZE = (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
@@ -394,18 +394,21 @@ def _olive(pic: Picture) -> None:
     tree = picture_of(olive_tree(12, 10, 0))
     x, foot = _TREE
     height, width = tree.shape
+    aside = np.abs(np.arange(width) - width / 2)
+    settle_roots(tree, height - 2 - 5 * np.clip(aside / 118, 0, 1) ** 2)
     leaves = fractal(pic.shape, (7, 16), "tree shade", octaves=2)
     y, px = grid(pic.shape)
     pool = 1 - np.hypot((px - x - 70) / 260, (y - foot - 6) / 42)
     shade = (y > _WALL[1] - 2) & (pool + 0.9 * (leaves - 0.5) > 0.12)
     pic.shade(shade, 0.34)
-    pic.shade((y > _WALL[1]) & (np.hypot((px - x - 14) / 130, (y - foot + 5) / 13) < 1), 0.3)
+    close = np.hypot((px - x - 14) / 130, (y - foot + 5) / 13) < 0.55 + 0.8 * leaves
+    pic.shade((y > _WALL[1]) & close, 0.3)
     pic.stamp(tree, x - width // 2, foot - height)
     dice = rng("olive foot")
-    for _ in range(26):
+    for _ in range(34):
         aside = dice.uniform(-1, 1)
-        greenery.grass_tuft(pic, x + 118 * aside, foot - 14 * abs(aside) + dice.uniform(-1, 3),
-                            dice.uniform(7, 15), "olive foot")
+        greenery.grass_tuft(pic, x + 118 * aside, foot - 5 * aside ** 2 + dice.uniform(0, 4),
+                            dice.uniform(6, 13), "olive foot")
 
 
 def _foreground(pic: Picture, spots: Sequence[Point]) -> None:

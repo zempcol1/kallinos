@@ -19,13 +19,14 @@ import pygame
 import settings as s
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, Shape, distance, dome, fractal, grid, light, limbs, noise, picture_of, rng,
-    speckle, tones,
+    Array, Picture, Shape, blur, distance, dome, fractal, grid, light, limbs, noise, picture_of,
+    rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached, from_grid
 
 T = s.TILE
+ROOTS = 64                          # px above the foot where the roots of a big tree begin
 Rect = tuple[int, int, int, int]
 Tier = tuple[float, float, float, float]        # (x, y, rx, ry) of a pad of leaves
 Path = Sequence[tuple[float, float, float]]     # (x, y, radius) along a limb
@@ -384,6 +385,23 @@ def _old_bark(pic: Picture, wood: Array, grooves: Array, split: Array | None,
         pic.shade(where & (torn > 0.2), 0.45, (38, 26, 34))
         pic.shade(where & (torn > 0.9), 0.72, (38, 26, 34))
     pic.shade(where & (wood < 2.4), 0.24)
+
+
+def settle_roots(tree: Picture, ground: Array) -> None:
+    """Bend the roots of a big tree down until each lies on the ground, however it falls away.
+
+    ``ground`` is the row of the sprite where the ground is, for every column.
+    """
+    height, width = tree.shape
+    wood = tree.mask[height - ROOTS:]
+    columns = np.flatnonzero(wood.any(axis=0))
+    lowest = height - 1 - np.argmax(wood[::-1, columns], axis=0)
+    gaps = np.interp(np.arange(width), columns, np.maximum(ground[columns] - lowest, 0))
+    gaps = blur(gaps[None, :], 4)[0]
+    y, x = np.mgrid[:height, :width]
+    low = np.clip((y - height + ROOTS) / (ROOTS - 16), 0, 1)
+    source = np.clip(np.round(y - low * gaps).astype(int), 0, height - 1)
+    tree.color, tree.alpha = tree.color[source, x], tree.alpha[source, x]
 
 
 def olive_tree_footprint(w: int, h: int) -> list[Rect]:

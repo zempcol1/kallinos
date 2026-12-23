@@ -225,7 +225,8 @@ def _foamy(colors: Array, cover: Array, foam: Array) -> Array:
 def _still_water(depth: Array, away: Array, bed: Array, seed: str) -> Array:
     """The colors of the sea without any light on it: sand, seagrass and the blue beyond."""
     shape = depth.shape
-    swing = (_broad(shape, (48, 60), "deep", seed) - 0.5) * 1.1
+    swing = (_broad(shape, (48, 60), "deep", seed) - 0.5) * 1.1 \
+        + (noise(shape, 15, "deep edge", seed) - 0.5) * 0.16
     felt = np.clip(depth * (1 + swing), 0, 340)
     steps = 0.5 * (noise(shape, (4, 9), "steps", seed) - 0.5)
     felt = np.round(felt / 13 + steps) * 13                         # in flat tones
@@ -233,6 +234,7 @@ def _still_water(depth: Array, away: Array, bed: Array, seed: str) -> Array:
     color = np.stack([np.interp(felt, stops, [tone[i] for _, tone in WATER]) for i in range(3)],
                      axis=-1)
     meadow = _broad(shape, (44, 58), "seagrass", seed) \
+        + 0.14 * (noise(shape, 13, "tongues", seed) - 0.5) \
         + 0.12 * (noise(shape, 4, "tufts", seed) - 0.5)
     grown = np.clip((depth - 40) / 24, 0, 1) * np.clip((330 - depth) / 170, 0, 1)
     thick = np.where(meadow > 0.55, 0.52, np.where(meadow > 0.52, 0.26, 0))

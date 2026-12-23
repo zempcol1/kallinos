@@ -34,10 +34,10 @@
         ["", "A fat, hissing frog the size of a cat stares back at you."],
         ["", "Its amber eyes catch the fading sunlight."],
         ["Kallinos", "What-- what IS that?!", "afraid"],
-        ["", "The Vatrachos puffs up and lunges!"]
+        ["", "The Vátrachos puffs up and lunges!"]
       ]},
       {"start_combat": "vatrachos", "can_flee": false,
-       "hint": "Choose ATTACK to strike with your weapon."},
+       "hint": "Choose Attack to strike with your weapon."},
       {"set_flag": "frog_beaten"},
 
       {"place": "niko", "at": [20.6, 11.6], "facing": "down"},

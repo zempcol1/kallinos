@@ -30,7 +30,7 @@ from systems.sprites.palette import Ramp, smooth
 from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
 from systems.sprites.pixel_art import cached, from_grid
 from systems.sprites.skies import cloud
-from systems.sprites.trees import OLIVE_BARK, olive_tree
+from systems.sprites.trees import OLIVE_BARK, olive_tree, settle_roots
 
 WIDTH, HEIGHT = s.SCREEN_WIDTH, s.SCREEN_HEIGHT
 HORIZON = 296
@@ -473,7 +473,6 @@ DUSK_LEAF = Ramp((24, 26, 40), (40, 46, 54), (68, 74, 66), (112, 106, 78), (190,
 DUSK_BARK = Ramp((28, 22, 40), (52, 40, 56), (88, 66, 70), (138, 98, 82), (222, 152, 104))
 RIM = (255, 196, 118)
 
-ROOTS = 64                                      # the olive's roots begin this high
 _LEDGE_X = (0, 60, 130, 190, 226, 250, 286, 293, 306, 326, 344)
 _LEDGE_Y = (384, 376, 380, 392, 403, 408, 411, 424, 464, 504, 545)
 
@@ -490,21 +489,13 @@ def foreground() -> tuple[pygame.Surface, tuple[int, int]]:
 
     tree, left = _against_the_light(olive_tree(11, 10, 2)), -72
     foot = round(ledge[70])
-    under = np.clip(np.arange(tree.shape[1]) + left, 70, width - 1)
-    _bend_roots(tree, ledge[under] - foot + np.clip((under - 90) / 4, 0, 8))
-    pic.stamp(tree, left, foot - tree.shape[0] + 9)
+    under = np.clip(np.arange(tree.shape[1]) + left, 0, width - 1)
+    rises = foot - tree.shape[0] + 9
+    settle_roots(tree, ledge[under] - rises + 6)
+    pic.stamp(tree, left, rises)
     _near_rock(pic, ledge)
     _tall_grass(pic, ledge)
     return pic.surface(), (0, top)
-
-
-def _bend_roots(tree: Picture, falls: Array) -> None:
-    """Let the roots follow the ground, which ``falls`` so many pixels below each column."""
-    height, width = tree.shape
-    y, x = np.mgrid[:height, :width]
-    low = np.clip((y - height + ROOTS) / ROOTS, 0, 1)
-    source = np.clip(np.round(y - low * np.maximum(falls, 0)).astype(int), 0, height - 1)
-    tree.color, tree.alpha = tree.color[source, x], tree.alpha[source, x]
 
 
 def _against_the_light(sprite: pygame.Surface) -> Picture:
@@ -548,7 +539,8 @@ def _near_rock(pic: Picture, ledge: Array) -> None:
 def _tall_grass(pic: Picture, ledge: Array) -> None:
     """Dry grass along the edge, bent by the wind from the sea, its tips on fire."""
     dice = rng("title grass")
-    x = (dice.uniform(0, 246, (46, 1)) + dice.normal(0, 4.5, (46, 13))).ravel()
+    roots = np.append(dice.uniform(0, 246, 46), (134, 142))         # and where a root dives in
+    x = (roots[:, None] + dice.normal(0, 4.5, (len(roots), 13))).ravel()
     x = dice.permutation(x[(x > 0) & (x < 250)])
     foot = ledge[x.astype(int)] + dice.uniform(0, 8, len(x))
     tall = dice.gamma(9, 1.5, len(x))

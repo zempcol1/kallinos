@@ -60,7 +60,7 @@ COLOR_NICHE = (54, 38, 33)             # behind pictures of items: thin glaze
 
 COLOR_HP_RED = (206, 66, 50)
 COLOR_MP_BLUE = (74, 134, 186)
-COLOR_XP_GREEN = (134, 168, 78)
+COLOR_XP_GOLD = (222, 160, 84)
 
 COLOR_DIALOGUE_BG = (*COLOR_GLAZE, 248)
 COLOR_TOAST_BG = (*COLOR_GLAZE, 232)

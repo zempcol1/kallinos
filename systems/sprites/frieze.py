@@ -478,7 +478,7 @@ def _village(brush: _Brush) -> None:
                     [(tx + 1.6, ty + 1), (tx - 1.6, ty - 9), (tx + 1.6, ty - 17)])
         _olive_crown(brush, tx, ty - 18, (27, 26), 6, seed, 6)
     _goat(brush, 100, 55)
-    _goat(brush, 21, 71, flip=True, size=0.8)
+    _goat(brush, 26, 72.4, flip=True, size=0.8)
     _house(brush, 236, 67)
 
 

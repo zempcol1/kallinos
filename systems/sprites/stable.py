@@ -91,7 +91,8 @@ def hay_heap(pic: Picture, cx: float, base: float, wide: float, high: float,
     y, x = grid(shape)
     lumps = noise(shape, 6, "heap", *seed)
     body = dome(shape, cx, base, wide, high, 13)
-    where = (body > 3.4 - 3 * lumps) & (y < base + 1.5 * lumps) & (body > 0)
+    hem = base - 2 + 5 * noise(shape, (99, 7), "hem", *seed)
+    where = (body > 3.4 - 3 * lumps) & (y < hem) & (body > 0)
     pic.shade((dome(shape, cx + 4, base, wide + 5, 7) > 0) & pic.mask, 0.42)
     value = light(body * 1.1 + 3.6 * lumps) - 0.10
     pic.paint(where, tones(value, HAY, speckle(shape, "heap", *seed, stretch=(2, 3)), 0.14))

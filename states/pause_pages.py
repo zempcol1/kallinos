@@ -22,7 +22,9 @@ from systems.sprites import PORTRAIT_SIZE, laurel
 from systems.sprites import item as item_sprite
 from ui.menu import Menu
 from ui.portraits import draw_portrait
-from ui.widgets import draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font
+from ui.widgets import (
+    draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font, hp_color,
+)
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -335,8 +337,9 @@ class StatusPage(Page):
         draw_shadowed_text(surface, f"Level {player.level}", font(24), (area.right, frame.y + 6),
                            s.COLOR_SAND, anchor="topright")
         for y, label, value, limit, color in (
-                (frame.y + 42, "HP", player.hp, player.max_hp, s.COLOR_HP_RED),
-                (frame.y + 72, "XP", player.xp, player.xp_to_next, s.COLOR_XP_GREEN)):
+                (frame.y + 42, "HP", player.hp, player.max_hp,
+                 hp_color(player.hp / player.max_hp)),
+                (frame.y + 72, "XP", player.xp, player.xp_to_next, s.COLOR_XP_GOLD)):
             draw_shadowed_text(surface, label, font(22), (x, y), s.COLOR_SAND)
             bar = pygame.Rect(x + 36, y + 4, 180, 10)
             draw_bar(surface, bar, min(1.0, value / max(1, limit)), color)

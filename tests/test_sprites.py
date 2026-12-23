@@ -38,8 +38,8 @@ OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1
                 "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2),
                 "notice_board": (2, 2), "rug": (3, 2), "bed": (2, 3), "table": (2, 1),
                 "stool": (1, 1), "hearth": (3, 3), "shelf": (3, 3), "loom": (3, 4),
-                "chest": (2, 2), "altar": (2, 2), "brazier": (1, 2), "column": (1, 3),
-                "athena_statue": (3, 4), "herm": (1, 2), "votive_shrine": (1, 2),
+                "chest": (2, 2), "brazier": (1, 3), "column": (1, 4),
+                "athena_statue": (4, 6), "herm": (1, 2), "votive_shrine": (1, 2),
                 "bronze_tripod": (1, 2), "pithoi": (2, 2), "olive_press": (3, 3),
                 "beehives": (2, 2), "grape_arbor": (3, 3), "market_stall": (3, 3), "vine": (1, 1),
                 "vegetables": (4, 1), "cart": (3, 2), "drying_rack": (2, 1), "trough": (2, 1),
@@ -47,7 +47,9 @@ OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1
                 "potters_house": (8, 6), "weavers_house": (6, 6), "tower_house": (6, 8),
                 "fishers_house": (7, 6), "gabled_house": (6, 7), "stable": (5, 4),
                 "wool_basket": (1, 1), "toys": (1, 1), "lampstand": (1, 2), "grain_jars": (2, 2),
-                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2)}
+                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2),
+                "temple_curtain": (5, 5), "offering_table": (3, 2), "wall_gifts": (2, 4),
+                "peplos_stand": (1, 2), "small_bronzes": (2, 2), "offering_chest": (1, 1)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

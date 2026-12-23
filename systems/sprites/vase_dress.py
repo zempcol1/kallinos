@@ -5,18 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from systems.sprites.looks import Look
-from systems.sprites.vase_brush import (CLAY, CLAY_PALE, CREAM, GOLD, HONEY, INK, RED, Points, Vase,
-                                        curve)
+from systems.sprites.vase_brush import (CLAY, CLAY_PALE, CREAM, GOLD, HONEY, INK, RED, Point,
+                                        Points, Vase, curve)
 
-_NECK_BACK = ((37, 54), (37, 68), (35.6, 78))
-_NECK_FRONT = ((56.6, 82.4), (55, 76), (56.4, 66))
-
-
-def _shoulders(vase: Vase) -> None:
+def _shoulders(vase: Vase, slim: float) -> None:
     """The bare neck and shoulders under the clothes."""
-    vase.fill(curve([*_NECK_BACK, (29, 84.4), (19, 87.6), (12, 91.6), (8, 100), (8, 100), (86, 100),
-                     (86, 100), (81, 91.6), (74, 87.8), (65, 86), *_NECK_FRONT]), CLAY)
-    vase.line(curve([(50.4, 73), (49.4, 79), (47, 84.6)]), (0.8, 1.2, 0.8), HONEY)
+    vase.fill(curve([(37 + slim, 54), (37 + slim, 68), (35.6 + slim, 78), (29, 84.4), (19, 87.6),
+                     (12, 91.6), (8, 100), (8, 100), (86, 100), (86, 100), (81, 91.6), (74, 87.8),
+                     (65, 86), (57 - slim * 0.6, 82.4), (55 - slim, 76), (56.4 - slim, 66)]), CLAY)
+    vase.line(curve([(50 - slim, 77), (49 - slim, 81), (47, 85.4)]), (0.8, 1.2, 0.8), HONEY)
 
 
 def _collarbone(vase: Vase) -> None:
@@ -35,7 +32,6 @@ def _pin(vase: Vase, x: float, y: float) -> None:
 
 def _exomis(vase: Vase, look: Look) -> None:
     """Pinned on one shoulder, the other one bare."""
-    _shoulders(vase)
     _collarbone(vase)
     vase.fill(curve([(58.6, 83.6), (65, 86), (74, 87.8), (81, 91.6), (86, 100), (86, 100),
                      (40, 100), (40, 100), (50, 94), (56, 88), (58.6, 83.6)]), CLAY_PALE)
@@ -47,50 +43,51 @@ def _exomis(vase: Vase, look: Look) -> None:
 
 
 def _himation(vase: Vase, look: Look) -> None:
-    """A mantle round both shoulders, its border drawn across the chest."""
-    vase.fill(curve([(35, 74), (28, 79), (17, 83.6), (9, 89), (4, 100), (4, 100), (92, 100),
-                     (92, 100), (87, 91), (79, 86.4), (68, 84), (58, 80)]), CLAY_PALE)
-    _folds(vase, ((30, 79), (27, 86), (30, 92), (40, 98)),
-           ((24, 81.6), (19, 88), (21, 95), (27, 100)), ((16, 85), (11, 92), (12, 100)),
-           ((74, 86), (80, 92), (80, 100)),
-           ((80, 88), (86, 94), (87, 100)))
-    border = curve([(34, 77), (33, 84), (39, 91), (50, 96), (62, 98)])
-    vase.fill([*border, (70, 84), (56, 74)], CLAY)
-    vase.line(border, 5.4, INK)
-    vase.line(border, 3.6, RED)
+    """A heavy mantle over one shoulder; the other one and the chest stay bare."""
+    _collarbone(vase)
+    edge = curve([(56, 77), (55, 84), (48, 91), (37, 96), (25, 101)])
+    vase.fill([*edge, *curve([(92, 101), (88, 92), (80, 86), (69, 82.4), (56, 77)])], CLAY_PALE)
+    _folds(vase, ((62, 82), (62.6, 88), (56, 95), (45, 101)),
+           ((67, 83), (69, 90), (65, 96), (58, 101)), ((73, 85), (77, 91), (75, 97), (71, 101)), ((80, 87), (85, 93), (84, 101)))
+    vase.line(edge, 5.6, INK)
+    vase.line(edge, 3.8, RED)
+
+
+_DRAPE = ((24, 86.4), (33, 88.6), (41, 91.6), (47, 94.2), (47, 94.2), (53, 91.8), (61, 88.8),
+          (69, 87))
+_SLEEVES = (((22, 88), (18, 92.6), (17, 100)), ((20, 88), (14.4, 92.6), (12, 100)),
+            ((71, 88), (75, 92.6), (76, 100)), ((73, 88), (79, 92.6), (81.4, 100)))
+
+
+def _pinned(vase: Vase, width: float, *folds: Points) -> list[Point]:
+    """Cloth hung between two shoulder pins: it sags to a shallow point, and so do its folds.
+
+    Returns the upper edge, bordered ``width`` pixels wide.
+    """
+    edge = curve(_DRAPE)
+    vase.fill([*edge, *curve([(69, 87), (75, 88.2), (81, 91.6), (86, 101)]),
+               *curve([(8, 101), (12, 91.6), (18, 88), (24, 86.4)])], CLAY_PALE)
+    _folds(vase, *folds)
+    vase.line(edge, width + 1.8, INK)
+    vase.line(edge, width, RED)
+    return edge
 
 
 def _peplos(vase: Vase, look: Look) -> None:
-    """Pinned on both shoulders over a deep fold, with a woven border."""
-    _shoulders(vase)
-    neckline = [(30, 84.6), (36, 91), (46, 95.4), (56, 92.4), (63.4, 85.8)]
-    vase.fill(curve([*neckline, neckline[-1], (74, 87.8), (81, 91.6), (86, 100), (86, 100),
-                     (8, 100), (8, 100), (12, 91.6), (19, 87.6), neckline[0]]), CLAY_PALE)
-    _folds(vase, ((24, 88), (22, 93), (24, 99)), ((21, 89), (16, 93), (14, 99)),
-           ((69, 89), (72, 94), (71, 99)), ((72, 89), (78, 93), (80, 99)))
-    vase.line(curve(neckline), 5, INK)
-    vase.line(curve(neckline), 3.4, RED)
-    for spot in curve(neckline, 6)[2:-1:2]:
+    """Heavy wool, pinned on both shoulders, with a woven border."""
+    edge = _pinned(vase, 3.4, *_SLEEVES)
+    for spot in edge[2:-1:4]:
         vase.speck(spot, CREAM)
-    _pin(vase, 26, 86.4)
-    _pin(vase, 68, 87)
+    _pin(vase, 24, 86.6)
+    _pin(vase, 69, 87)
 
 
 def _chiton(vase: Vase, look: Look) -> None:
     """Fine linen in many small folds, buttoned along the shoulders."""
-    _shoulders(vase)
-    neckline = [(32, 83.6), (39, 88), (47, 89.6), (55, 88), (61, 84.6)]
-    vase.fill(curve([*neckline, neckline[-1], (74, 87.8), (81, 91.6), (86, 100), (86, 100),
-                     (8, 100), (8, 100), (12, 91.6), (19, 87.6), neckline[0]]), CLAY_PALE)
-    for top, bend, end in (((20, 90), 16, 14), ((26, 90), 24, 25), ((30, 89.6), 32, 31),
-                           ((35, 91), 38, 39), ((42, 92.4), 43, 41), ((49, 92.6), 48, 50),
-                           ((56, 91.6), 55, 53), ((62, 90), 60, 61), ((66, 90), 68, 67),
-                           ((71, 90), 75, 77)):
-        vase.hair_line(curve([top, (bend, 94.6), (end, 100)]), INK)
-    vase.line(curve(neckline), 2.6, INK)
-    vase.line(curve(neckline), 1.3, RED)
-    _pin(vase, 25, 86.4)
-    _pin(vase, 69, 87)
+    _pinned(vase, 1.4, *_SLEEVES, ((26, 90), (34, 93.6), (42, 99)), ((25, 91), (30, 95), (34, 100)),
+            ((67, 90), (60, 93.6), (52, 99)), ((68, 91), (64, 95), (60, 100)))
+    for x, y in ((24, 86.6), (17.6, 88.6), (69, 87), (75.6, 89)):
+        _pin(vase, x, y)
 
 
 OUTFITS: dict[str, Callable[[Vase, Look], None]] = {
@@ -98,15 +95,16 @@ OUTFITS: dict[str, Callable[[Vase, Look], None]] = {
 }
 
 
-def paint_body(vase: Vase, look: Look) -> None:
-    """Neck, shoulders and the person's clothes."""
+def paint_body(vase: Vase, look: Look, slim: float) -> None:
+    """Neck, shoulders and the person's clothes; ``slim`` narrows the neck on both sides."""
+    _shoulders(vase, slim)
     OUTFITS.get(look.outfit, _chiton)(vase, look)
 
 
 def paint_charm(vase: Vase) -> None:
     """A golden charm on a cord round the neck."""
-    vase.hair_line(curve([(35.8, 78.6), (38, 86), (42.6, 91.6)]), INK)
-    vase.hair_line(curve([(54.8, 80), (51, 87), (44.6, 91.6)]), INK)
+    vase.hair_line(curve([(37, 79.6), (38.6, 86.4), (42.6, 91.6)]), INK)
+    vase.hair_line(curve([(53.4, 81), (50.4, 87), (44.6, 91.6)]), INK)
     vase.dot((43.6, 93), 4.8, INK)
     vase.dot((43.6, 93), 3, GOLD)
 

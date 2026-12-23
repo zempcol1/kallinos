@@ -14,8 +14,10 @@ import numpy as np
 from systems.sprites.looks import Look
 from systems.sprites.pixel_art import Color
 from systems.sprites.vase_brush import (CLAY, CREAM, GOLD, HONEY, INK, RED, RED_LIGHT, STRAND,
-                                        Point, Points, Vase, beside, curve, rim, wavy)
-from systems.sprites.vase_faces import JAW_DROP
+                                        Point, Points, Vase, beside, curve, rim, solid,
+                                        wavy)
+from systems.sprites.vase_faces import chin_drop, paint_gap, sunk
+from systems.sprites.vase_profiles import Face
 
 Lock = tuple[Sequence[Point], Sequence[float]]
 
@@ -41,7 +43,7 @@ def _mass(vase: Vase, look: Look, outline: Points, locks: Sequence[Lock]) -> np.
     flows = [(curve(points, 12), widths) for points, widths in locks]
     for flow, widths in flows:
         cover = np.maximum(cover, vase.stroke(flow, widths))
-    mask = cover >= 0.5
+    mask = solid(cover >= 0.5)
     vase.rgb[rim(mask)] = edge
     vase.rgb[mask] = body
     for flow, _ in flows:
@@ -59,33 +61,37 @@ def _fringe(vase: Vase, look: Look, locks: Sequence[Points], width: float = 5) -
 
 # ── Styles ───────────────────────────────────────────────────────────────────
 
-_FULL, _SLIM = (6, 8, 7.6, 4.6, 0.8), (6, 6, 5, 3, 0.8)
-_SWEPT = (
-    (((59, 20), (64, 14), (69, 12.6), (73, 15.4)), (6, 7, 4, 0.8)),
-    (((65, 22), (64, 15), (57, 11), (52, 9.5), (48.5, 6)), _FULL),
-    (((58, 21), (54, 13.5), (46, 10.5), (40, 9), (35.5, 5)), _FULL),
-    (((50, 21), (44, 14.5), (35, 13.5), (29, 12), (24.6, 8)), _FULL),
-    (((42, 23), (35, 18.5), (27, 19.5), (21.5, 18.5), (17, 14.5)), _FULL),
-    (((38, 27), (30, 25.5), (24, 27.5), (18.6, 26.5), (14.6, 23)), _FULL),
-    (((33, 37), (28, 45.5), (22.6, 51.5), (17, 53.5), (12.6, 51)), _FULL),
-    (((35, 43), (31, 53.5), (26, 59.5), (20.5, 62), (15.6, 60)), _FULL),
-    (((38, 49), (35, 59.5), (30.6, 66), (25.4, 69), (20.4, 68)), _FULL),
-    (((40, 51), (39.6, 60.5), (36.6, 67), (32, 71.5), (27.6, 72.5)), _SLIM),
+_TUFT, _LOOSE = (6, 7, 5.4, 3.4, 0.8), (6, 7, 4.6, 0.8)
+_CROP = (                               # over the crown some fall forward, some back
+    (((57, 20), (63, 15), (68.4, 15), (71.6, 18.8)), (6, 7.6, 5, 0.8)),
+    (((52, 20), (57, 14.6), (62.4, 12), (67, 11.4), (69.6, 13)), _TUFT),
+    (((46, 20), (50, 13.6), (54.4, 9.4), (59.4, 7.8), (62.4, 9)), _TUFT),
+    (((54, 20), (52, 13.6), (48.6, 9.6), (44.4, 7.4), (41.4, 8)), _TUFT),
+    (((42, 21), (37, 15), (35, 10.6), (36, 6.6), (38.4, 5)), _TUFT),
+    (((38, 23), (31, 17.4), (27, 14.6), (23, 13.8), (20.4, 15)), _TUFT),
+    (((35, 26), (27, 23.4), (22, 22.6), (18, 20.4), (17, 17.4)), _TUFT),
+    (((34, 29), (26, 28), (21, 28.6), (17, 27.6), (15, 25)), _TUFT),
+    (((37, 45), (32, 52), (29.4, 56), (29, 61)), _LOOSE),
+    (((39, 47), (37, 55), (35.4, 60), (31.6, 64)), _LOOSE),
 )
-_CAP = ((66.4, 21), (64.6, 16), (57, 12), (46, 10.5), (35, 13.5), (27, 19.5), (24, 27.5),
-        (24, 37.5), (28, 47.5), (35, 55.5), (39, 53.5), (39, 43.5), (42, 36), (48, 30),
-        (57, 25), (66.4, 22.6))
+_CAP = ((66.4, 24), (65, 18), (58, 13), (47, 11), (37, 12.6), (29, 18), (24, 26), (23.4, 36),
+        (27, 46), (34, 54), (38.6, 53), (39.4, 45), (42, 38), (48, 32), (57, 27), (66.4, 25))
+_TEMPLE = ((66, 23), (58, 26.4), (51, 29.6), (47, 34), (44.6, 41), (42, 47), (38, 44), (42, 30),
+           (56, 23), (66, 23))
 
 
 def _tousled(vase: Vase, look: Look) -> None:
-    """Long wavy locks streaming back as if he had just run up."""
-    _mass(vase, look, curve(_CAP), _SWEPT)
-    vase.fill(curve([(66, 21), (60, 24.4), (53, 28), (48, 33), (45, 40.6), (41, 46), (38, 42),
-                     (44, 28), (58, 21), (66, 21)]), _tones(look)[0])
+    """A short unruly crop, curling every way, that ends at the earlobe."""
+    _mass(vase, look, curve(_CAP), _CROP)
+    body, hairs, _ = _tones(look)
+    vase.fill(curve(_TEMPLE), body)
+    for strand in (((46, 31.4), (42.4, 35.6), (41, 41)), ((41, 31.6), (36.4, 36.4), (34, 43)),
+                   ((36, 31.6), (31.4, 37.6), (30.6, 45))):
+        vase.hair_line(curve(strand), hairs)
     _fringe(vase, look, [
-        ((63, 22), (61.6, 24.8), (64, 27)), ((56.4, 24.6), (54.4, 28), (57.2, 30.4)),
-        ((50, 28), (48, 33), (51.6, 36.4)), ((45.4, 33), (44.6, 41), (48.6, 45.4)),
-        ((43.4, 40), (43.4, 48), (46.6, 53))])
+        ((63, 24), (61.6, 26.6), (64.2, 28.4)), ((56.6, 26), (54.6, 28.8), (57.6, 30.6)),
+        ((50.4, 29), (48.2, 33), (51.4, 35.6)), ((45.8, 34), (44.8, 41), (48.6, 44)),
+        ((43.4, 41), (43.4, 47.6), (46.4, 51))])
 
 
 def _short(vase: Vase, look: Look) -> None:
@@ -95,7 +101,7 @@ def _short(vase: Vase, look: Look) -> None:
              (((34, 40), (31, 48), (28, 54), (29.4, 58)), (6, 6, 4, 0.8)),
              (((37, 48), (35.4, 56), (33, 61), (34.6, 64)), (6, 6, 4, 0.8))]
     outline = ((66.8, 23), (64.8, 17), (57.6, 11.6), (47, 9.8), (37, 12.4), (29, 19), (25.6, 29),
-               (28, 41), (33, 53), (38, 56), (39.4, 48), (41, 41), (45, 34), (52, 28.6),
+               (28, 41), (33, 53), (38, 56), (41.4, 49), (43.4, 41), (46, 34), (52, 28.6),
                (60, 25), (66.8, 24.4))
     hairs = _tones(look)[1]
     mask = _mass(vase, look, curve(outline), tufts)
@@ -126,7 +132,7 @@ def _curly(vase: Vase, look: Look) -> None:
                        (45, 36)])
     for curl in curls:
         cover = np.maximum(cover, vase.stroke([curl, curl], radius * 2))
-    mask = cover >= 0.5
+    mask = solid(cover >= 0.5)
     vase.rgb[rim(mask)] = edge
     vase.rgb[mask] = body
     for i, (x, y) in enumerate(reversed(curls)):
@@ -192,28 +198,32 @@ _BEARD: Sequence[Lock] = (
     (((64, 62), (68, 70), (66.6, 80), (71, 89)), (5, 8, 7.4, 0.8)),
     (((67.6, 62.6), (71, 68), (71, 75), (75.4, 81.6)), (3, 6, 6, 0.8)),
 )
-_CHEEK = ((44, 46), (48, 53), (54, 57.6), (60, 59.4), (65, 60.4), (67, 62.4), (70.6, 63),
+_CHEEK = ((44, 46), (48, 53), (54, 57.6), (60, 59.4), (66, 59), (69.4, 60.6), (71, 62.6),
           (71.6, 68), (66, 78), (54, 76), (46, 66), (43, 54), (44, 46))
+_MOUSTACHE = ((72.4, 56), (68, 56.4), (63.4, 58.8), (60.4, 63.4), (57, 67))
 
 
-def paint_beard(vase: Vase, look: Look, mouth: int) -> None:
-    """A full beard in long waves under a moustache that leaves the lower lip free."""
-    down = mouth * JAW_DROP
-
-    def lowered(points: Points) -> list[Point]:
-        return [(x, y + down * min(1, max(0, x - 43) / 22)) for x, y in points]
-
-    _mass(vase, look, curve(lowered(_CHEEK)), [(lowered(p), widths) for p, widths in _BEARD])
-    body = _tones(look)[0]
-    moustache = curve(((72.4, 56.4), (68, 57), (63.4, 59.4), (60.6, 64), (57, 67.6)))
+def paint_beard(vase: Vase, look: Look, face: Face, mouth: int) -> None:
+    """A full beard in long waves; between it and the moustache lies the lower lip."""
+    down = chin_drop(mouth)
+    _mass(vase, look, curve(sunk(_CHEEK, down)), [(sunk(p, down), w) for p, w in _BEARD])
+    body, hairs, _ = _tones(look)
+    x, y = face.upper_lip[-1]
+    gap = max(1, mouth * 1.4)
+    paint_gap(vase, (x, y), gap)
+    vase.line([(x - 2.8, y + gap + 1), (x + 1.2, y + gap + 1)], 2.4, INK)
+    vase.line([(x - 2.4, y + gap + 0.7), (x + 1.2, y + gap + 0.5)], 1.7, CLAY)
+    moustache = curve(_MOUSTACHE)
     vase.line(moustache, (2.4, 5, 5.4, 4.4, 2), INK)
     vase.line(moustache, (1.2, 3, 3.4, 2.6, 0.6), body)
-    vase.hair_line(moustache[8:-8], _tones(look)[1])
+    vase.hair_line(moustache[8:-8], hairs)
 
 
 # ── Worn on the head ─────────────────────────────────────────────────────────
 
-_BAND = ((66.8, 20.6), (56, 25), (43, 29), (31, 32.2), (22.4, 34))
+_BAND = ((66.8, 22.8), (57, 26.4), (45, 28.6), (33, 29), (24.4, 27.6))
+_BAND_ENDS = (((23.4, 28), (20, 34), (18, 41), (20, 48), (16.6, 55)),
+              ((24.4, 28.4), (23.6, 35), (24.6, 42), (27.4, 49), (25, 58)))
 
 
 def paint_headdress(vase: Vase, look: Look) -> None:
@@ -228,11 +238,12 @@ def paint_headdress(vase: Vase, look: Look) -> None:
     vase.line(curve(_BAND), 5.6, INK)
     vase.line(curve(_BAND), 3.8, RED)
     vase.hair_line(curve([(x, y - 1) for x, y in _BAND]), RED_LIGHT)
-    for tail in (((22, 33.4), (15, 33.4), (9, 37.8), (2.6, 36)),
-                 ((22, 34.4), (16, 39.4), (11, 45), (3.4, 45.4))):
-        vase.line(curve(tail), (2, 3.2, 4.2), RED)
-        vase.hair_line(curve([(x, y - 1) for x, y in tail]), RED_LIGHT)
-    vase.dot(_BAND[-1], 5, RED)
+    for end in _BAND_ENDS:              # knotted behind, hanging down over the nape
+        vase.line(curve(end), (3.6, 4.6, 5, 5.4), INK)
+        vase.line(curve(end), (1.8, 2.8, 3.2, 3.6), RED)
+        vase.hair_line(curve([(x - 0.8, y) for x, y in end]), RED_LIGHT)
+    vase.dot(_BAND[-1], 6, INK)
+    vase.dot(_BAND[-1], 4.4, RED)
 
 
 def _stephane(vase: Vase) -> None:

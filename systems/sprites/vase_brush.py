@@ -104,6 +104,19 @@ def rim(mask: Array) -> Array:
     return (near & ~pad)[1:-1, 1:-1]
 
 
+def solid(mask: Array) -> Array:
+    """The mask with the holes inside it filled."""
+    free = np.pad(~mask, 1, constant_values=True)
+    outside = np.zeros_like(free)
+    outside[0] = True
+    reached = 0
+    while reached != (reached := outside.sum()):        # spread from the edge until nothing moves
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            for _ in range(4):
+                outside |= np.roll(outside, step, axis) & free
+    return ~outside[1:-1, 1:-1]
+
+
 class Vase:
     """A square of black glaze to paint on. ``place`` moves everything drawn after it is set."""
 

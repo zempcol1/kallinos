@@ -180,7 +180,8 @@ def _elder(vase: Vase, colors: Paints, look: Look) -> None:
 def _bun(vase: Vase, colors: Paints, look: Look) -> None:
     """Hair combed up in waves and wound into a knot high at the back."""
     knot = hair_mass(vase, colors, curve(((29, 11.6), (20.6, 8.4), (12.6, 11), (8.4, 18.4),
-                                          (10, 27), (16.6, 32), (25, 31), (31, 24), (31.4, 17), (29, 11.6))))
+                                          (10, 27), (16.6, 32), (25, 31), (31, 24), (31.4, 17),
+                                          (29, 11.6))))
     for reach in (1.6, 4.4, 7.2):       # wound round
         vase.hair_line(curve([(26 - reach * 0.3, 17 - reach * 0.6),
                               (20.6 - reach * 0.7, 16.6 - reach), (18 - reach, 20.4),

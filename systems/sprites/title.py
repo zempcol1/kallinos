@@ -565,7 +565,6 @@ def _tall_grass(pic: Picture, ledge: Array) -> None:
 
 # The boy, painted facing left in the light from the left, then turned round
 _SEAT = Space(76, 100)
-_SEAT_UP = 34                                   # how high the rock is that he sits on
 BOY = (243, 348)                                # where his picture goes
 BOY_FRAMES = 4
 

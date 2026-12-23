@@ -197,8 +197,8 @@
     {"type": "jetty", "x": 64.5, "y": 20, "w": 6, "h": 2},
     {"type": "drying_net", "x": 61.8, "y": 17, "w": 3, "h": 3, "examine": ["A net, drying. Whatever got away is not saying how."]},
     {"type": "anchor_stones", "x": 63.4, "y": 22.6, "w": 1, "h": 1, "examine": ["Anchor stones. They have one job, and they are good at it."]},
-    {"type": "threshing_floor", "x": 46, "y": 27, "w": 5, "h": 4},
-    {"type": "straw_heap", "x": 51, "y": 27.2, "w": 2, "h": 2, "examine": ["The threshing floor. In summer, grain. In the evenings, dancing."]},
+    {"type": "threshing_floor", "x": 46, "y": 27, "w": 5, "h": 4, "examine": ["The threshing floor. In summer, grain. In the evenings, dancing."]},
+    {"type": "straw_heap", "x": 51, "y": 27.2, "w": 2, "h": 2},
 
     {"type": "vine", "x": 47.48, "y": 40.92, "w": 1, "h": 1, "variant": 0},
     {"type": "vine", "x": 49.02, "y": 40.98, "w": 1, "h": 1, "variant": 5},

@@ -191,7 +191,8 @@ def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     middle, sy = cx - 1, rim_y - 6.5
     pottery.vessel(pic, middle, rim_y + 3.4, ((0, 7), (7, 6.4), (11, 5.6)), MILLSTONE, "drum",
                    *seed, mouth=False, tilt=0.4)
-    pic.paint(ellipse(pic.shape, middle, rim_y - 7.6, 5.6, 2.3), tones(0.72, MILLSTONE, shape=shape))
+    pic.paint(ellipse(pic.shape, middle, rim_y - 7.6, 5.6, 2.3),
+              tones(0.72, MILLSTONE, shape=shape))
     for side in (-1, 1):
         flat = middle + side * 9
         pic.shade(ellipse(pic.shape, flat + side * 5, rim_y + 5.4, 9, 3.4) & trough, 0.5)
@@ -272,7 +273,8 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
     block = box(shape, bed_x - 9, level - 5, 18, 5) | ellipse(pic.shape, bed_x, level, 9, 2.4)
     pic.paint(block, tones(0.42 - 0.02 * (x - bed_x), joinery.LOG_OLD,
                            speckle(shape, "block", *seed, stretch=(1, 4)), 0.08))
-    pic.paint(ellipse(pic.shape, bed_x, level - 5, 9, 2.6), tones(0.70, joinery.LOG_OLD, shape=shape))
+    pic.paint(ellipse(pic.shape, bed_x, level - 5, 9, 2.6),
+              tones(0.70, joinery.LOG_OLD, shape=shape))
     # The lever, a trunk with its bark off
     beam_y = level - 8.6
     end = pic.shape[1] - 2

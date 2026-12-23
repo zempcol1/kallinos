@@ -302,7 +302,8 @@ class Exploration(State):
 
     def _find_target(self) -> Interactable | None:
         """The closest pickup, person or object the player can use from here."""
-        candidates: list[Interactable] = [*self._pickups, *self._npcs, *self.tile_map.props]
+        candidates: list[Interactable] = [*self._pickups, *self._npcs, *self.tile_map.props,
+                                          *self.tile_map.flat_things]
         reach = pygame.Vector2(self.player.reach_rect().center)
         return min((thing for thing in candidates if thing.in_reach(self.player)),
                    key=lambda thing: reach.distance_squared_to(thing.interaction_rect().center),

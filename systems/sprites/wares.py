@@ -16,7 +16,7 @@ from systems.sprites import greenery
 from systems.sprites.foliage import Leaves
 from systems.sprites.joinery import REED, WICKER
 from systems.sprites.paint import (
-    Array, Picture, distance, dome, ellipse, fractal, grid, light, limb, noise, rng, speckle, tones,
+    Picture, distance, dome, ellipse, fractal, grid, light, limb, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 

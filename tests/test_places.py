@@ -67,7 +67,8 @@ def test_everything_can_be_reached(walk):
         if prop.can_harvest or (prop.examine and whole):
             assert walk.reaches(prop.interaction_rect(), Player.REACH), f"no way to {prop.type}"
     for data in walk.data.get("npcs", []):
-        assert walk.reaches(NPC.from_data(data).interaction_rect(), Player.REACH), f"no way to {data['id']}"
+        assert walk.reaches(NPC.from_data(data).interaction_rect(), Player.REACH), \
+            f"no way to {data['id']}"
     for pickup in walk.data.get("item_pickups", []):
         spot = pygame.Rect(pickup["x"] * s.TILE, pickup["y"] * s.TILE, s.TILE, s.TILE)
         assert walk.reaches(spot), f"no way to {pickup['item_id']}"

@@ -13,7 +13,7 @@ from entities.npc import NPC
 from states.main_menu import MainMenu
 from systems import content
 from systems.sprites import (
-    DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
+    DIRECTIONS, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
     continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,

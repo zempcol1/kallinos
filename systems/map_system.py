@@ -12,6 +12,7 @@ import numpy as np
 import pygame
 
 import settings as s
+from entities.flat_thing import FlatThing
 from entities.prop import Prop
 from entities.warp import Spawn, Warp
 from systems import content
@@ -129,6 +130,7 @@ class TileMap:
                             pygame.Rect(-t, 0, t, h), pygame.Rect(w, 0, t, h)]
 
         self.props: list[Prop] = []
+        self.flat_things: list[FlatThing] = []      # ground objects one can examine
         self._solid_ground()
         layout = self._stand_objects()
         self._block_sea(layout)
@@ -249,6 +251,8 @@ class TileMap:
             if kind.layer == SORTED:
                 prop = Prop(obj, kind, dest, footprints, geometry)
                 self.props.append(prop)
+            elif "examine" in obj:
+                self.flat_things.append(FlatThing(obj, dest))
             placed.append(_Placed(obj, kind, dest, geometry, footprints, prop))
         return placed
 

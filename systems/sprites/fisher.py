@@ -50,8 +50,8 @@ def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> ob
     flat = Picture(width, h * T)
     top = np.full(width, base - 68.0)
     walls.wall(flat, left, right, top, base - 6, *seed, wash=SEA_WASH, band=None, care=0.02,
-               worn=((right - 46, base - 34, 13, 11), (left + 6, base - 52, 10, 14),
-                     (door_x + 40, base - 24, 9, 6)))
+               worn=((right - 14, base - 34, 12, 13), (left + 5, base - 26, 9, 9),
+                     (door_x + 24, base - 22, 8, 5)))
     walls.socle(flat, left, right, base, *seed)
     walls.splashed(flat, left, right, base, *seed)
     turn = np.clip((columns - right + ROUND_END) / ROUND_END, 0, 1)

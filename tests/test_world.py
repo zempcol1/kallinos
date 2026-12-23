@@ -67,7 +67,7 @@ def test_a_locked_door_says_why_once(play, rooms):
 
 def test_pickups_and_harvests_stay_taken(play, rooms):
     rooms["hall"].update(
-        item_pickups=[{"item_id": "figs", "x": 2, "y": 2, "color": [90, 60, 90]}],
+        item_pickups=[{"item_id": "figs", "x": 2, "y": 2}],
         objects=[{"type": "fig_tree", "x": 4, "y": 2, "w": 3, "h": 3, "harvest": "figs"}])
     enter(play, "hall")
     play.press(pygame.K_e)

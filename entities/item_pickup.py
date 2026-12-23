@@ -1,4 +1,4 @@
-"""Item pickup entity on the exploration map."""
+"""Something lying on the map to be picked up."""
 
 from __future__ import annotations
 
@@ -16,35 +16,30 @@ if TYPE_CHECKING:
 
 
 class ItemPickup:
-    """A world object that the player can pick up."""
+    """An item that lies on the map, bobbing, until the player picks it up."""
 
-    def __init__(self, item_id: str, tile_x: int, tile_y: int,
-                 color: tuple[int, int, int]) -> None:
+    SIZE = s.TILE // 2
+
+    def __init__(self, item_id: str, tile_x: float, tile_y: float) -> None:
         self.item_id = item_id
         self.world_id = f"{item_id}@{tile_x},{tile_y}"
         self.x = tile_x * s.TILE + s.TILE // 2
         self.y = tile_y * s.TILE + s.TILE // 2
-        self.color = color  # Fallback when the item has no sprite
         self.collected = False
         self._bob_timer = 0.0
 
     @property
     def rect(self) -> pygame.Rect:
-        size = int(s.TILE * 0.5)
-        return pygame.Rect(
-            self.x - size // 2,
-            self.y - size // 2,
-            size, size,
-        )
+        return pygame.Rect(self.x - self.SIZE // 2, self.y - self.SIZE // 2, self.SIZE, self.SIZE)
 
     @property
     def depth(self) -> int:
         return self.rect.bottom
 
+    # ── Interactable ─────────────────────────────────────────────────────────
+
     def interaction_rect(self) -> pygame.Rect:
         return self.rect.inflate(s.TILE // 2, s.TILE // 2)
-
-    # ── Interactable ─────────────────────────────────────────────────────────
 
     def in_reach(self, player: Player) -> bool:
         """Pickups are taken by standing on them."""
@@ -68,9 +63,8 @@ class ItemPickup:
         bob = round(1.5 * math.sin(self._bob_timer / 400.0))        # whole pixels only
         r = self.rect.move(-cam_x, -cam_y)
         spr = item(self.item_id)
-        if spr is None:
-            pygame.draw.rect(surface, self.color, r.move(0, bob))
-            pygame.draw.rect(surface, s.COLOR_WHITE, r.move(0, bob), 1)
+        if spr is None:                         # an item without art
+            pygame.draw.rect(surface, s.COLOR_TITLE_GOLD, r.move(0, bob))
             return
 
         # Shadow stays on the ground while the item bobs above it

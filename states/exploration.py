@@ -113,7 +113,7 @@ class Exploration(State):
             self.game.save_game(save.AUTO)
 
         self._npcs = [NPC.from_data(nd) for nd in self.tile_map.npc_data]
-        self._pickups = [ItemPickup(pd["item_id"], pd["x"], pd["y"], tuple(pd["color"]))
+        self._pickups = [ItemPickup(pd["item_id"], pd["x"], pd["y"])
                          for pd in self.tile_map.item_pickup_data]
         self._remove_taken()
 

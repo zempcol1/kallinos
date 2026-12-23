@@ -31,17 +31,18 @@ Band = tuple[float, float, str, tuple[int, int, int]]   # from, to, pattern, col
 def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp = TERRACOTTA,
            *seed: object, bands: Sequence[Band] = (), handles: Sequence[tuple] = (),
            lean: float = 0.0, mouth: bool = True, fill: tuple[int, int, int] | None = None,
-           worn: float = 0.35, bright: float = 0.0) -> None:
+           worn: float = 0.35, bright: float = 0.0, tilt: float = TILT) -> None:
     """Paint one vessel standing at ``(cx, base)``.
 
     ``handles`` are (side, low, high, reach) with side -1 or 1 and heights on the body;
-    ``lean`` tips it over by px at its mouth; ``fill`` is what it is full of.
+    ``lean`` tips it over by px at its mouth; ``fill`` is what it is full of; ``tilt`` how
+    much its bands bend.
     """
     seed = (*seed, cx, base)
     dice = rng("vessel", *seed)
     reach = max(p[1] for p in profile) + abs(lean) + 9
     tall = profile[-1][0]
-    whole, (pic, cut_x, cut_y) = pic, pic.cut(cx - reach, base - tall - 9, 2 * reach, tall + 14)
+    whole, (pic, cut_x, cut_y) = pic, pic.cut(cx - reach, base - tall - 9, 2 * reach, tall + 18)
     cx, base = cx - cut_x, base - cut_y
     shape = pic.shape
     levels = np.array([p[0] for p in profile], float)
@@ -71,7 +72,7 @@ def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp 
     dx = x - cx - lean * np.clip(level, 0, top) / top
     for _ in range(3):                          # where on the bent surface are we looking?
         around = np.sqrt(np.clip(1 - (dx / np.maximum(radius(level), 0.1)) ** 2, 0, 1))
-        level = base - y + TILT * radius(np.clip(level, 0, top)) * around
+        level = base - y + tilt * radius(np.clip(level, 0, top)) * around
     r = radius(np.clip(level, 0, top))
     where = (np.abs(dx) < r) & (level >= 0) & (level <= top)
     nx = np.clip(dx / np.maximum(r, 0.1), -1, 1)

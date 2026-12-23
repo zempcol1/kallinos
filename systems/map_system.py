@@ -223,7 +223,8 @@ class TileMap:
                 prop = Prop(obj, kind, dest, footprints, geometry)
                 self.props.append(prop)
                 if self._terrain and px == 1:
-                    standing.append((prop, Standing(prop.sprite, prop.rect, footprints, kind.foot)))
+                    standing.append((prop, Standing(prop.sprite, prop.rect, footprints,
+                                                    kind.foot, kind.height)))
             elif kind.layer == OVERHEAD:
                 overhead.append((kind.draw(*geometry, variant, **kind.options_from(obj)), dest))
             else:

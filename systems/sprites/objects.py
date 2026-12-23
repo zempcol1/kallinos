@@ -49,6 +49,8 @@ class ObjectType:
             (``shadow`` is not needed) and a foot that grows into the ground.
         foot: what gathers around the base (see ``systems/terrain.py``): ``"grass"``
             (whatever grows there), ``"litter"`` (fallen leaves) or None (stands on legs).
+        height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
+            px, for its shadow. None = upright and flat, casts its own outline (trees).
     """
 
     draw: Callable[..., pygame.Surface]
@@ -64,6 +66,7 @@ class ObjectType:
     light: tuple[int, tuple[int, int, int]] | None = None
     pixel: int = s.SCALE
     foot: str | None = "grass"
+    height: int | None = None
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""

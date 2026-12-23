@@ -13,7 +13,7 @@
         ["Niko", "I heard it last night... a wet, slapping sound."],
         ["Doros", "You heard a fish flopping in the creek. Sit down."],
         ["Niko", "Watch. I'll prove it."],
-        ["Doros", "Niko, wait--"]
+        ["Doros", "Niko, wait--", "afraid"]
       ]},
       {"move": "niko", "path": [[17, 6], [17, 9]]},
       {"hide": "niko", "ms": 400},
@@ -25,7 +25,7 @@
     "boulder": [
       {"if": {"not": {"has_item": "olive_branch"}}, "then": [
         {"step_back": "boulder_zone"},
-        {"say": [["Doros", "Grab that branch, at least! Are you crazy?!"]]},
+        {"say": [["Doros", "Grab that branch, at least! Are you crazy?!", "afraid"]]},
         "end"
       ]},
       {"say": [
@@ -33,7 +33,7 @@
         ["", "Instead, crouched in the shadows..."],
         ["", "A fat, hissing frog the size of a cat stares back at you."],
         ["", "Its amber eyes catch the fading sunlight."],
-        ["Kallinos", "What-- what IS that?!"],
+        ["Kallinos", "What-- what IS that?!", "afraid"],
         ["", "The Vatrachos puffs up and lunges!"]
       ]},
       {"start_combat": "vatrachos", "can_flee": false,
@@ -46,14 +46,14 @@
       {"play_sfx": "thud"},
       {"face": "niko", "to": "player"},
       {"say": [
-        ["Niko", "You... you actually hit it?!"],
-        ["Kallinos", "You were IN the tree?!"],
-        ["Niko", "It JUMPED at me! What was I supposed to do?!"],
+        ["Niko", "You... you actually hit it?!", "afraid"],
+        ["Kallinos", "You were IN the tree?!", "laughing"],
+        ["Niko", "It JUMPED at me! What was I supposed to do?!", "worried"],
         ["Doros", "Is it gone? I heard croaking-- are you both alive?"],
         ["Niko", "Kallinos chased it off. With a stick."],
         ["Doros", "...A stick."],
         ["", "..."],
-        ["Doros", "Brave. Stupid, but brave."]
+        ["Doros", "Brave. Stupid, but brave.", "laughing"]
       ]},
 
       {"play_sfx": "chime"},

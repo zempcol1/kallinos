@@ -9,7 +9,7 @@
       {"say": [
         ["Mother", "Up at last! Half the village has been by to ask about your frog."],
         ["Kallinos", "It was a very big frog."],
-        ["Mother", "So Niko says. It grows every time he tells it."],
+        ["Mother", "So Niko says. It grows every time he tells it.", "laughing"],
         ["Mother", "Elder Theron was asking for you, too. Go and see what he wants."]
       ]}
     ],

@@ -128,7 +128,8 @@
       "trim": [112, 62, 46],
       "face": "bold",
       "dialogue": [
-        "I still can't believe you fought that thing with a stick! Wait till everyone hears."
+        ["Niko", "I still can't believe you fought that thing with a stick! Wait till everyone hears.",
+         "laughing"]
       ]
     },
     {

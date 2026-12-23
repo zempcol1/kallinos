@@ -9,8 +9,18 @@ import pygame
 
 import settings as s
 from systems.sprites import (
-    dwellings, furniture, house, masonry, nature, sanctuary, shrines, structures, temple, trees,
-    village, yard,
+    dwellings,
+    furniture,
+    house,
+    masonry,
+    plants,
+    sanctuary,
+    shrines,
+    structures,
+    temple,
+    trees,
+    village,
+    yard,
 )
 
 # Layers, bottom to top
@@ -145,11 +155,10 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                           see_through=True, pixel=1),
     "plane_tree": ObjectType(trees.plane_tree, SORTED, trees.plane_tree_footprint,
                              see_through=True, pixel=1, foot="litter"),
-    "aleppo_pine": ObjectType(nature.aleppo_pine, SORTED, nature.aleppo_pine_footprint,
-                              nature.pine_shadow, see_through=True),
-    "fig_tree": ObjectType(nature.fig_tree, SORTED, nature.fig_tree_footprint,
-                           nature.tree_shadow, see_through=True, harvestable=True),
-    "bush": ObjectType(nature.bush, SORTED, nature.bush_footprint, nature.bush_shadow),
-    "boulder": ObjectType(nature.boulder, SORTED, nature.boulder_footprint,
-                          nature.boulder_shadow),
+    "aleppo_pine": ObjectType(trees.aleppo_pine, SORTED, trees.aleppo_pine_footprint,
+                              see_through=True, pixel=1, foot="litter"),
+    "fig_tree": ObjectType(trees.fig_tree, SORTED, trees.fig_tree_footprint,
+                           see_through=True, harvestable=True, pixel=1),
+    "bush": ObjectType(plants.bush, SORTED, plants.bush_footprint, pixel=1),
+    "boulder": ObjectType(plants.boulder, SORTED, plants.boulder_footprint, pixel=1),
 }

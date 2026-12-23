@@ -47,6 +47,9 @@ class Exploration(State):
     HUD_STRIP = 36        # height of the soft dark bands behind HUD text
     HUD_MARGIN = (14, 8)  # location text offset from the top-left corner
     HUD_DIAMOND = 5       # half-size of the gold diamond before the location
+    HUD_SHOW_MS = 9000    # how long HUD text stays after arriving, then the picture is free...
+    HUD_STILL_MS = 10000  # ...until the player has stood still for this long
+    HUD_FADE_MS = 700
     STEP_FRAMES = (1, 3)  # walk-cycle frames where a foot touches down
     GRASS_STEP_VOLUME = 0.5
     QUEST_TOASTS = {STARTED: "New quest: {}", ADVANCED: "Quest updated: {}",
@@ -65,6 +68,9 @@ class Exploration(State):
         self._shut_warp: Warp | None = None        # locked way the player was just told about
         self._music: str | None = None             # the map's track, or a script's choice
         self._prompt_timer = 0.0
+        self._hud = 1.0                 # opacity of the HUD text
+        self._hud_left = 0.0            # ms it still shows without a reason
+        self._still = 0.0               # ms since the player last moved
         self._step_frame = 0
         self._toasts: list[str] = []    # shown one after the other
         self._toast_expires = 0  # pygame ticks; wall-clock so it also expires under overlays
@@ -103,6 +109,7 @@ class Exploration(State):
         self._ambience = Ambience(self.tile_map.ambience, self.tile_map.props, map_name)
         self._target = None
         self._shut_warp = None
+        self._hud, self._hud_left, self._still = 1.0, self.HUD_SHOW_MS, 0.0
         self._step_frame = 0
         self._toasts = []
         self._quests = QuestLog(session)
@@ -315,6 +322,7 @@ class Exploration(State):
             self.player.follow_path(dt)
             self._target = None
         self._prompt_timer += dt
+        self._update_hud(dt)
 
         sprite_rect, feet_y = self.player.sprite_rect, self.player.depth
         for prop in self.tile_map.props:
@@ -330,6 +338,13 @@ class Exploration(State):
         if not self._fade.active:       # not while leaving through a door
             self._script.update(dt)
         self._update_quests()
+
+    def _update_hud(self, dt: float) -> None:
+        """Leave the picture to itself while the player is on the move."""
+        self._still = 0.0 if self.player.moving else self._still + dt
+        self._hud_left -= dt
+        wanted = self._hud_left > 0 or self._still > self.HUD_STILL_MS
+        self._hud = min(1.0, max(0.0, self._hud + (dt if wanted else -dt) / self.HUD_FADE_MS))
 
     def _update_quests(self) -> None:
         """Announce quest progress and hand out rewards."""
@@ -374,13 +389,17 @@ class Exploration(State):
             entity.render(surface, cam_x, cam_y)
 
         self.tile_map.render_overhead(surface, cam_x, cam_y)
+        surface.set_clip(pygame.Rect(-cam_x, -cam_y,           # no light beside a small map
+                                     self.tile_map.pixel_width, self.tile_map.pixel_height))
         self._ambience.render(surface, cam_x, cam_y)
         self._ambience.render_light(surface)
+        surface.set_clip(None)
         self._script.render(surface, cam_x, cam_y)
         on_top = self.game.state_machine.current is self
         if self._target is not None and on_top:
             self._render_prompt(surface, cam_x, cam_y)
-        self._render_hud(surface, show_controls=on_top and not self.script_running)
+        if on_top:
+            self._render_hud(surface, show_controls=not self.script_running)
 
         toast = self._current_toast()
         if toast:
@@ -396,25 +415,30 @@ class Exploration(State):
         surface.blit(bubble, bubble.get_rect(midbottom=(x - cam_x, y - cam_y + bob)))
 
     def _render_hud(self, surface: pygame.Surface, show_controls: bool) -> None:
-        # Location, top-left, with a gold diamond
-        draw_fade_strip(surface, pygame.Rect(0, 0, s.SCREEN_WIDTH, self.HUD_STRIP))
+        """Where we are and what to do (top), the keys (bottom)."""
+        if not self._hud:
+            return
+        size = s.SCREEN_WIDTH, self.HUD_STRIP
         x, y = self.HUD_MARGIN
+
+        band = pygame.Surface(size, pygame.SRCALPHA)
+        draw_fade_strip(band, band.get_rect())
         r = self.HUD_DIAMOND
         cy = y + 8
-        pygame.draw.polygon(surface, s.COLOR_ACCENT_GOLD,
+        pygame.draw.polygon(band, s.COLOR_ACCENT_GOLD,
                             [(x, cy - r), (x + r, cy), (x, cy + r), (x - r, cy)])
-        draw_shadowed_text(surface, self.tile_map.display_name, font(24), (x + 12, y))
-
-        # The goal of the first running quest, top right
+        draw_shadowed_text(band, self.tile_map.display_name, font(24), (x + 12, y))
         active = self._quests.active
-        if active:
-            draw_shadowed_text(surface, self._quests.goal(active[0]), font(22),
+        if active:                                      # the goal of the first running quest
+            draw_shadowed_text(band, self._quests.goal(active[0]), font(22),
                                (s.SCREEN_WIDTH - x, y), s.COLOR_SAND, anchor="topright")
+        band.set_alpha(round(255 * self._hud))
+        surface.blit(band, (0, 0))
 
-        # Controls hint, only while the player is in control (not under dialogue)
-        if not show_controls:
-            return
-        draw_fade_strip(surface, pygame.Rect(0, s.SCREEN_HEIGHT - self.HUD_STRIP,
-                                             s.SCREEN_WIDTH, self.HUD_STRIP), fade_down=False)
-        draw_shadowed_text(surface, self.CONTROLS_HINT, font(22), (x, s.SCREEN_HEIGHT - 22),
-                           s.COLOR_TEXT_DIM)
+        if show_controls:
+            band = pygame.Surface(size, pygame.SRCALPHA)
+            draw_fade_strip(band, band.get_rect(), fade_down=False)
+            draw_shadowed_text(band, self.CONTROLS_HINT, font(22), (x, self.HUD_STRIP - 22),
+                               s.COLOR_TEXT_DIM)
+            band.set_alpha(round(255 * self._hud))
+            surface.blit(band, (0, s.SCREEN_HEIGHT - self.HUD_STRIP))

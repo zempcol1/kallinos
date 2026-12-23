@@ -47,7 +47,8 @@ class Standing:
     """An object as the ground sees it: its sprite's place, where it touches, what falls off.
 
     ``height`` is how tall a boxy thing (house, wall) stands, in px. Without one the object
-    counts as upright and flat, like a tree, and throws the shadow of its own outline.
+    counts as upright and flat, like a tree, and throws the shadow of its own outline; 0 is
+    a terrace wall, with higher ground behind it.
     """
 
     sprite: pygame.Surface
@@ -158,6 +159,8 @@ class Terrain:
         else:
             self._cast_box(thing.footprints, thing.height)
         for f in thing.footprints:
+            if thing.height == 0:                       # the ground behind is level with it
+                f = pygame.Rect(f.x, f.bottom - 8, f.w, 8)
             around = f.inflate(18, 14).move(2, 1)
             spot = np.zeros((around.h, around.w))
             spot[6:-6, 8:-8] = 1
@@ -244,10 +247,11 @@ class Terrain:
                        ("pebble", 0.02 + 0.3 * stony), ("stone", 0.3 * stony))
         else:
             rich = lush[y, x]
-            chances = (("tuft", 0.03 + 0.45 * max(0.0, rich - 0.48)),
-                       ("dry_tuft", 0.01 + 0.4 * max(0.0, 0.42 - rich)),
-                       ("flower", 0.9 * max(0.0, bloom[y, x] - 0.6)),
-                       ("weed", 0.008), ("pebble", 0.12 * stony), ("stone", 0.08 * stony))
+            chances = (("tuft", 0.02 + 0.8 * max(0.0, rich - 0.52)),
+                       ("dry_tuft", 0.004 + 0.7 * max(0.0, 0.4 - rich)),
+                       ("flower", 1.1 * max(0.0, bloom[y, x] - 0.62)),
+                       ("weed", 0.002 + 0.12 * max(0.0, rich - 0.56)),
+                       ("pebble", 0.12 * stony), ("stone", 0.08 * stony))
         roll = 1 - roll                                 # independent of the litter's share
         for kind, chance in chances:
             if roll < chance:

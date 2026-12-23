@@ -12,8 +12,8 @@ import math
 import pygame
 
 import settings as s
-from systems.sprites.nature import olive_tree_logical
 from systems.sprites.pixel_art import cached, lerp, outline, scale, seeded, shade
+from systems.sprites.trees import olive_tree
 
 # Logical canvas: the screen at the world's pixel size, rounded up
 WIDTH = -(-s.SCREEN_WIDTH // s.SCALE)
@@ -255,7 +255,7 @@ def foreground() -> pygame.Surface:
 
     # The olive: the map's olive drawn large, turned into a dusk silhouette
     # with a warm rim where it faces the sun
-    olive = olive_tree_logical(6, 6, 2)
+    olive = olive_tree(3, 3, 2)
     tree = pygame.Surface(olive.get_size(), pygame.SRCALPHA)
     w, h = olive.get_size()
     for y in range(h):

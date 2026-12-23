@@ -143,7 +143,8 @@ class Leaves:
             density: how closely the leaves stand (1 = overlapping like shingles).
             fill: share of the dome that is closed; the rest shows what is behind.
             shade: how much it darkens the sprays behind it.
-            droop: how much the leaves hang down instead of pointing outwards.
+            droop: how much the leaves hang down instead of pointing outwards; negative
+                for needles that stand up.
             tilt: how far the right end hangs lower than the middle, as a share of ``rx``.
         """
         random = self.rng
@@ -165,7 +166,8 @@ class Leaves:
         ny = (row * gap + random.normal(0, gap * 0.3, row.shape)) / ry
         kept = nx * nx + ny * ny < random.uniform(0.72, 1.0, row.shape)
         nx, ny = nx[kept], ny[kept]
-        order = np.argsort(-ny + random.uniform(0, 0.25, len(ny)))      # the lowest first
+        falling = 1 if droop > -0.35 else -1                # tips lie over the next leaf's stalk
+        order = np.argsort(-ny * falling + random.uniform(0, 0.25, len(ny)))
         nx, ny = nx[order], ny[order]
         n = len(nx)
         angle = np.arctan2(ny * ry + (0.35 + droop) * ry, nx * rx) + random.normal(0, 0.38, n)

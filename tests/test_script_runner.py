@@ -58,6 +58,8 @@ def run(play, *commands) -> list[bool]:
     ([{"goto": "nowhere"}], "there is no label 'nowhere'"),
     ([{"label": "a"}, {"label": "a"}], "used twice"),
     ([{"give_item": "excalibur"}], "unknown item 'excalibur'"),
+    ([{"give_item": "figs", "count": 0}], "a whole number above 0, not 0"),
+    ([{"flash": 0}], "ms above 0, not 0"),
     ([{"start_combat": "hydra"}], "unknown enemy 'hydra'"),
     ([{"shimmer": "rock", "ms": 100}], "unknown map object id 'rock'"),
     ([{"if": {"flagg": "x"}, "then": []}], "exactly one of"),

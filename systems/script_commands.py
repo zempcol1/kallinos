@@ -159,7 +159,9 @@ TEXT = _expect("text", lambda v: isinstance(v, str))
 VALUE = _expect("true/false, a number or text", lambda v: isinstance(v, (bool, int, str)))
 SWITCH = _expect("true or false", lambda v: isinstance(v, bool))
 NUMBER = _expect("a number", _is_number)
+DURATION = _expect("ms above 0", lambda v: _is_number(v) and v > 0)
 AMOUNT = _expect("a whole number", lambda v: isinstance(v, int) and not isinstance(v, bool))
+COUNT = _expect("a whole number above 0", lambda v: isinstance(v, int) and v > 0)
 HEALING = _expect('a whole number or "full"',
                   lambda v: v == "full" or isinstance(v, int) and not isinstance(v, bool))
 COLOR = _expect("[r, g, b]", lambda v: isinstance(v, list) and len(v) == 3)
@@ -300,7 +302,7 @@ def _add_to_flag(run: ScriptRunner, flag: str, amount: int = 1) -> None:
     run.session.set_flag(flag, run.session.get_flag(flag, 0) + amount)
 
 
-@command("give_item", item=ITEM, count=AMOUNT, quiet=SWITCH)
+@command("give_item", item=ITEM, count=COUNT, quiet=SWITCH)
 def _give_item(run: ScriptRunner, item: str, count: int = 1, quiet: bool = False) -> None:
     for _ in range(count):
         data = run.scene.give_item(item)
@@ -310,7 +312,7 @@ def _give_item(run: ScriptRunner, item: str, count: int = 1, quiet: bool = False
         run.scene.show_toast(f"Received {data['name']}{amount}", "pickup")
 
 
-@command("take_item", item=ITEM, count=AMOUNT)
+@command("take_item", item=ITEM, count=COUNT)
 def _take_item(run: ScriptRunner, item: str, count: int = 1) -> None:
     for _ in range(count):
         run.player.inventory.remove_item(item)
@@ -435,7 +437,7 @@ def _fade_in(run: ScriptRunner) -> object:
     return HOLD
 
 
-@command("flash", ms=NUMBER, color=COLOR)
+@command("flash", ms=DURATION, color=COLOR)
 def _flash(run: ScriptRunner, ms: float = 250, color: list[int] | None = None) -> Wait:
     """The screen lights up in one color and clears again."""
     left = 1.0
@@ -451,7 +453,7 @@ def _flash(run: ScriptRunner, ms: float = 250, color: list[int] | None = None) -
 SHAKE_STEP_MS = 50
 
 
-@command("shake", ms=NUMBER, strength=NUMBER)
+@command("shake", ms=DURATION, strength=NUMBER)
 def _shake(run: ScriptRunner, ms: float = 300, strength: float = 4) -> Wait:
     """Shake the camera by ``strength`` pixels, calming down toward the end."""
     def step(passed: float) -> None:
@@ -485,7 +487,7 @@ SHIMMER_START = 0.55            # motes rise from this height of the sprite
 SHIMMER_SWAY = 4
 
 
-@command("shimmer", thing=PROP, ms=NUMBER)
+@command("shimmer", thing=PROP, ms=DURATION)
 def _shimmer(run: ScriptRunner, thing: str, ms: float) -> Wait:
     """Athena's sign: a map object pulses gold and motes drift up out of it."""
     prop = run.scene.tile_map.get_prop(thing)

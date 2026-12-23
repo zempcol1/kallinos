@@ -34,15 +34,15 @@ JINGLES: dict[str, dict] = {
     # A fight is won: the title song, but this time it climbs all the way home
     "victory": {
         "bpm": 112, "level": 0.11, "drums": ".D.t.DttD",
-        "strums": [(0.5, "E3 B3 E4"), (2.5, "A2 E3 A3"), (3.5, "B2 F#3 B3"),
+        "strums": [(0.5, "E3 B3 E4"), (3, "A2 E3 A3"), (3.5, "B2 F#3 B3"),
                    (4, "E3 B3 E4 G#4 B4")],
         "voices": [("lyre", 0.6, "E4:0.5 B4:1 B4:1 G#4:0.5 A4:0.5 B4:0.5 E5:3"),
-                   ("syrinx", 0.26, "-:2.5 E4:0.5 F#4:0.5 G#4:0.5 B4:2.5")],
+                   ("syrinx", 0.26, "-:2.5 E4:0.5 E4:0.5 F#4:0.5 G#4:2.5")],
     },
     # A new level: a run up the strings into the open
     "level_up": {
         "bpm": 112, "level": 0.105, "drums": "D..tD",
-        "strums": [(0, "D3 A3"), (1.5, "G2 D3 G3"), (2, "D3 A3 D4 F#4 A4")],
+        "strums": [(0, "D3 A3"), (1.5, "A2 E3 A3"), (2, "D3 A3 D4 F#4 A4")],
         "voices": [("lyre", 0.55, "D4:0.25 E4:0.25 F#4:0.25 A4:0.25 B4:0.5 A4:0.5 D5:2.5"),
                    ("syrinx", 0.28, "-:1 G4:0.5 E4:0.5 F#4:2.5")],
     },
@@ -58,9 +58,9 @@ JINGLES: dict[str, dict] = {
     # It is done: pipe and lyre together, back home
     "quest_done": {
         "bpm": 104, "level": 0.095, "drums": ".D.t.D",
-        "strums": [(0.5, "G2 D3 G3"), (1.5, "C3 G3 C4"), (2.5, "G2 D3 G3 B3 D4")],
+        "strums": [(0.5, "G2 D3 G3"), (1.5, "D3 A3 D4"), (2.5, "G2 D3 G3 B3 D4")],
         "voices": [("syrinx", 0.42, "D4:0.5 G4:0.5 B4:0.5 A4:0.5 B4:0.5 D5:2"),
-                   ("lyre", 0.4, "-:0.5 D4:0.5 G4:0.5 E4:0.5 F#4:0.5 G4:2")],
+                   ("lyre", 0.4, "-:0.5 D4:0.5 G4:0.5 F#4:0.5 G4:0.5 B4:2")],
     },
     # Athena is near: light that grows, no melody
     "shimmer": {

@@ -57,7 +57,7 @@
       ]},
 
       {"play_sfx": "shimmer"},
-      {"shimmer": "athenas_olive", "ms": 2000},
+      {"shimmer": "athenas_olive", "ms": 2600},
       "fade_out",
       {"title_card": "Chapter I", "subtitle": "A Morning in Kyrillos",
        "to_map": "kallinos_house", "spawn": "bed"}

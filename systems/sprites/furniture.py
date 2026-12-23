@@ -20,7 +20,6 @@ from systems.sprites.pixel_art import cached, canvas, outline, scale, seeded, st
 T = s.TILE_SIZE
 
 FIGS = Ramp((52, 28, 52), (82, 44, 74), (118, 64, 98), (158, 100, 134), (204, 156, 172))
-BREAD = ramp((196, 138, 76))
 SAFFRON = (234, 200, 130)
 CLOTHS = (  # variant → (dye, pattern): blankets, rugs, the cloth on the loom
     (RED_PAINT, SAFFRON),                   # madder red
@@ -172,40 +171,6 @@ def bed(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     beam(surf, (1, ph - 6, pw - 2, 4))                                       # footboard
     for x in (1, pw - 3):
         pygame.draw.rect(surf, WOOD.deep, (x, ph - 2, 2, 1))
-    return scale(outline(surf, INK))
-
-
-@cached
-def table(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
-    """Plank table. Variant 0 is laid (bread, olives, a jug), 1 is bare."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    top = pygame.Rect(1, 2, pw - 2, ph - 8)
-    for x in (3, pw - 6):                                                    # legs
-        beam(surf, (x, top.bottom, 3, 5))
-    pygame.draw.rect(surf, WOOD.light, top)
-    pygame.draw.line(surf, WOOD.glow, top.topleft, (top.right - 1, top.top))
-    for y in range(top.top + 3, top.bottom, 3):                              # planks
-        pygame.draw.line(surf, WOOD.mid, (top.left, y), (top.right - 1, y))
-        surf.set_at((top.left + 5 + y * 3 % 17, y - 1), WOOD.mid)
-    pygame.draw.rect(surf, WOOD.mid, (top.left, top.bottom, top.w, 2))
-    pygame.draw.line(surf, WOOD.dark, (top.left, top.bottom + 1),
-                     (top.right - 1, top.bottom + 1))
-    if variant % 2 == 0:
-        cloth = pygame.Rect(4, top.top, pw - 8, top.h + 2)                   # runner with a key
-        pygame.draw.rect(surf, LINEN.light, cloth)
-        pygame.draw.line(surf, LINEN.glow, cloth.topleft, (cloth.right - 1, cloth.top))
-        details.meander(surf, cloth.left, cloth.right, cloth.bottom - 3, RED_PAINT.mid)
-        cy = top.centery - 1
-        stamp(surf, [".gllm..", "glklkm.", "lmlmlmd", ".mdddd."],            # scored loaf
-              {"g": BREAD.glow, "l": BREAD.light, "m": BREAD.mid, "d": BREAD.dark,
-               "k": BREAD.dark}, (6, cy - 1))
-        stamp(surf, [".oxoo.", "klllmk", ".kmmk."],                          # bowl of olives
-              {"o": (84, 96, 54), "x": (60, 44, 66), "k": details.GLAZE, "l": CLAY.light,
-               "m": CLAY.mid}, (15, cy))
-        stamp(surf, [".kk..", ".lk.k", "glmkk", "kkkkk", "lmmd.", ".kk.."],   # wine jug
-              {"k": details.GLAZE, "l": CLAY.light, "g": CLAY.glow, "m": CLAY.mid,
-               "d": CLAY.dark}, (pw - 10, top.top - 1))
     return scale(outline(surf, INK))
 
 

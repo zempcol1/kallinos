@@ -120,21 +120,28 @@ def vine(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
                     density=0.8, fill=0.5, droop=0.7, shade=0.4,
                     hue=random.uniform(0.55, 1.0) if turned else random.uniform(-0.2, 0.25))
     layer.onto(pic, VINE_LEAF, VINE_RED, shade=0.5)
-    colors = {"s": VINE_WOOD.light, "l": (120, 96, 138), "p": (80, 56, 96), "d": (46, 32, 62)}
     cover = Leaves(pic.shape, "vine cover", variant)
-    for place, rows in ((form.bunch, _LONG_BUNCH), (form.small, _SMALL_BUNCH)):
+    for place, long in ((form.bunch, True), (form.small, False)):
         if place is None:
             continue
         x, y = (int(part) for part in at(*place))
-        gy, gx = grid(pic.shape)
-        hanging = np.hypot((gx - x - 1) / (len(rows[0]) / 2), (gy - y - len(rows) / 2)
-                           / (len(rows) / 2))
-        pic.shade(pic.mask & (hanging < 1.3), 0.35)
-        pic.stamp(picture_of(from_grid(rows, colors)), x - len(rows[0]) // 2, y)
+        bunch(pic, x, y, long)
         cover.spray("vine", x - 1, y, 2.5, 1.5, 6, low=0.4, high=0.7, density=0.8, fill=0,
                     droop=0.7, shade=0.3, hue=form.red * 0.8)
     cover.onto(pic, VINE_LEAF, VINE_RED, shade=0.4)
     return pic.surface()
+
+
+def bunch(pic: Picture, x: float, y: float, long: bool = True) -> None:
+    """Dark grapes hanging from (x, y), with their shade on the leaves behind them."""
+    rows = _LONG_BUNCH if long else _SMALL_BUNCH
+    x, y = int(x), int(y)
+    gy, gx = grid(pic.shape)
+    hanging = np.hypot((gx - x - 1) / (len(rows[0]) / 2), (gy - y - len(rows) / 2)
+                       / (len(rows) / 2))
+    pic.shade(pic.mask & (hanging < 1.3), 0.35)
+    colors = {"s": VINE_WOOD.light, "l": (120, 96, 138), "p": (80, 56, 96), "d": (46, 32, 62)}
+    pic.stamp(picture_of(from_grid(rows, colors)), x - len(rows[0]) // 2, y)
 
 
 def vine_footprint(w: int, h: int) -> list[Rect]:

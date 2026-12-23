@@ -217,26 +217,30 @@ def _skirt(figure: _Figure, stance: _Stance, waist: Spot) -> None:
 _PROFILE = ((-15, 3), (-12, 14), (-2, 20), (9, 19), (16, 12), (18, 5), (17.4, 1.5), (18.6, -1.6),
             (21, -4.6), (20.6, -6.4), (17.8, -7.4), (18.2, -9.6), (17.4, -11.4), (17.2, -13.6),
             (14.8, -16.6), (10, -17.6), (3, -15), (-3, -10), (-8, -12), (-13, -6))
-# Locks of hair: from (x, up) over (x, up) to the tip (x, up), and their thickness
+# Locks of hair: from (x, up) over (x, up) to the tip (x, up), and their thickness. They are
+# swept back to the nape, like those of his portrait
 _HAIR_BACK = (
-    ((-8, 2), (-17, -4), (-21, -13), 6), ((-4, 0), (-12, -8), (-13, -17), 6),
-    ((-10, 8), (-22, 4), (-28, -4), 6.5), ((-10, 12), (-23, 13), (-31, 8), 6.5),
+    ((-3, 0), (-8, -9), (-8, -20), 5.5, 0.1), ((-6, 2), (-12, -7), (-17, -21), 6, 0.05),
+    ((-8, 6), (-19, -2), (-27, -14), 6, 0.0), ((-10, 10), (-23, 4), (-34, -6), 6, 0.04),
 )
 # The mop grows together out of these; only the tufts are locks of their own, each different
 _MOP = (
-    ((-6, 10), (-19, 11), (-28, 2), 7), ((-4, 14), (-22, 16), (-33, 14), 8),
-    ((-4, 17), (-18, 26), (-28, 31), 8), ((0, 19), (-11, 32), (-22, 38), 8),
-    ((4, 19), (0, 32), (-3, 41), 8.5), ((8, 17), (14, 30), (12, 37), 8.5),
-    ((9, 17), (22, 26), (28, 30), 7.5), ((9, 15), (20, 18), (28, 18), 6.5),
+    ((-6, 9), (-17, 6), (-23, -2), 7), ((-4, 12), (-19, 12), (-28, 6), 8),
+    ((-3, 15), (-18, 19), (-28, 15), 8), ((0, 17), (-13, 25), (-23, 23), 8),
+    ((4, 18), (-4, 28), (-15, 29), 8), ((8, 18), (6, 28), (-4, 31), 7.5),
+    ((9, 17), (17, 24), (21, 22), 6.5), ((9, 15), (18, 18), (22, 15), 5.5),
 )
 _TUFTS = (
-    ((-10, 14), (-21, 16), (-30, 7), 6, 0.05), ((-6, 22), (-19, 28), (-30, 21), 6.5, 0.0),
-    ((9, 22), (3, 34), (-7, 37), 7, -0.05), ((12, 20), (21, 27), (30, 22), 6, 0.02),
-    ((-2, 18), (-13, 23), (-22, 16), 6.5, 0.03), ((4, 16), (4, 26), (-4, 29), 6, -0.03),
-    ((9, 15), (15, 22), (23, 17), 5.5, -0.01),
+    ((-9, 11), (-21, 10), (-34, 1), 5.5, 0.05), ((-7, 15), (-22, 18), (-37, 10), 6, -0.02),
+    ((-4, 20), (-19, 26), (-35, 21), 6, 0.02), ((4, 21), (-9, 32), (-27, 31), 6.5, -0.05),
+    ((11, 20), (5, 32), (-10, 36), 6, 0.0), ((9, 20), (19, 27), (28, 16), 5.5, 0.03),
+    ((-1, 16), (-12, 18), (-24, 7), 6, 0.03), ((4, 16), (-3, 24), (-16, 22), 6, -0.03),
+    ((9, 15), (13, 21), (20, 15), 5, -0.01),
 )
 _FRINGE = (((-2, 14), (-7, 13), (-11, 2), 4.2, 0.03), ((5, 14), (3, 12), (-1, 2.5), 4.2, -0.02),
            ((10, 14), (16, 13), (15, 3.5), 4, 0.0))
+
+_HAIR_DIM = 0.15            # no brighter than on the map and in the portrait
 
 
 def _head(figure: _Figure, stance: _Stance) -> None:
@@ -269,19 +273,19 @@ def _head(figure: _Figure, stance: _Stance) -> None:
 
     def locks(tufts: Sequence) -> None:
         for *points, thick, dim in tufts:
-            figure.lay(lock(*points, thick), figure.hair, relief=0.26, shadow=0.2, steps=8,
-                       dim=dim, texture=grain, rim=0.12)
+            figure.lay(lock(*points, thick), figure.hair, relief=0.26, shadow=0.24, steps=8,
+                       dim=dim + _HAIR_DIM, texture=grain, rim=0.2)
 
     if figure.look.headband:
         _knot(figure, on, stance.sway)
-    locks([(*one, 0.12) for one in _HAIR_BACK])
+    locks(_HAIR_BACK)
     face = _SPACE.outline([on(*spot) for spot in _PROFILE])
     ball = dome(shape, *_at(*on(3, 0)), 25, 27, 22)
     figure.lay(ball, figure.skin, where=face, relief=0.72, shadow=0.45, dim=-0.06)
     _features(figure, on, face, stance.flinch)
     whole = np.max([lock(*one) for one in _MOP], axis=0)
     figure.lay(blur(whole, 1) * (whole > 0), figure.hair, relief=0.3, shadow=0.34, steps=8,
-               texture=grain)
+               dim=_HAIR_DIM, texture=grain)
     locks(_TUFTS)
     if figure.look.headband:
         band = distance(shape, [_at(*on(*spot)) for spot in

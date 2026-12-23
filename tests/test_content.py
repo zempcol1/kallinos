@@ -137,7 +137,9 @@ def test_quests_can_start_and_end():
         for stage in quest["stages"]:
             assert stage["text"], quest_id
             needed |= validate(stage["done"])
-        needed |= set(quest.get("reward", {}).get("items", []))
+        reward = quest.get("reward", {})
+        assert reward.keys() <= {"xp", "drachma", "items"}, quest_id
+        needed |= set(reward.get("items", []))
         assert needed <= content.items().keys(), quest_id
 
 

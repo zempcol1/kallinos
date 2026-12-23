@@ -304,12 +304,11 @@ def _add_to_flag(run: ScriptRunner, flag: str, amount: int = 1) -> None:
 
 @command("give_item", item=ITEM, count=COUNT, quiet=SWITCH)
 def _give_item(run: ScriptRunner, item: str, count: int = 1, quiet: bool = False) -> None:
-    for _ in range(count):
-        data = run.scene.give_item(item)
-    if not quiet:
+    if quiet:
+        run.player.inventory.collect(item, count)
+    else:
         amount = f" x{count}" if count > 1 else ""
-        run.scene.show_find(item)
-        run.scene.show_toast(f"Received {data['name']}{amount}", "pickup")
+        run.scene.give_item(item, count, f"Received {{name}}{amount}")
 
 
 @command("take_item", item=ITEM, count=COUNT)

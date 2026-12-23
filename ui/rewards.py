@@ -14,8 +14,8 @@ import pygame
 
 import settings as s
 from systems import content
-from systems.battle import Reward
 from systems.progression import LevelUp
+from systems.rewards import Reward
 from systems.sprites import coin, item, medallion
 from ui.effects import ease_out
 from ui.widgets import (

@@ -55,12 +55,9 @@ class ItemPickup:
         return self.rect.midtop
 
     def interact(self, scene: Exploration) -> None:
-        item_data = scene.give_item(self.item_id)
-        if item_data:
-            self.collected = True
-            scene.mark_taken(self)
-            scene.show_find(self.item_id, self.rect.center)
-            scene.show_toast(f"Picked up {item_data['name']}", "pickup")
+        self.collected = True
+        scene.mark_taken(self)
+        scene.give_item(self.item_id, text="Picked up {name}", found_at=self.rect.center)
 
     def update(self, dt: float) -> None:
         self._bob_timer += dt

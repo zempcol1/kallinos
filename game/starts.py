@@ -8,7 +8,7 @@ story, and each one only says what has happened **since the one before**::
      "spawn": "bed",                        # or "at": [x, y, facing] in tiles, or the map's start
      "flags": ["frog_beaten"],              # what the story has set
      "items": ["olive_branch"],             # what was picked up; gear is put on
-     "xp": 10,                              # from fights
+     "xp": 10,                              # from fights (and "drachma")
      "then": [{"start_combat": "boar"}]}    # script commands to play on arrival
 
 Visited maps, quests and their rewards follow from that, so they are not listed.
@@ -17,7 +17,7 @@ Visited maps, quests and their rewards follow from that, so they are not listed.
 from __future__ import annotations
 
 from game.session import GameSession
-from systems import content, progression
+from systems import content, progression, rewards
 from systems.quests import COMPLETED, QuestLog
 
 
@@ -45,20 +45,10 @@ def _live_through(session: GameSession, start: dict) -> None:
     """Add what has happened since the starting point before."""
     for flag in start.get("flags", []):
         session.set_flag(flag)
-    _receive(session, start)
+    rewards.receive(session.player, start)
     for event in QuestLog(session).refresh():
         if event.kind == COMPLETED:
-            _receive(session, event.quest.get("reward", {}))
-
-
-def _receive(session: GameSession, gains: dict) -> None:
-    player = session.player
-    progression.gain_xp(player, gains.get("xp", 0))
-    player.drachma += gains.get("drachma", 0)
-    for item_id in gains.get("items", []):
-        player.inventory.add_item(item_id)
-        if player.inventory.equipped(content.items()[item_id]["type"]) is None:
-            player.inventory.equip(item_id)
+            rewards.receive(session.player, event.quest.get("reward", {}))
 
 
 def arrival(index: int, session: GameSession) -> dict:

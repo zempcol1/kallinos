@@ -8,8 +8,8 @@ import pytest
 from entities.find import Find
 from entities.player import Player
 from systems import content, progression
-from systems.battle import Reward
 from systems.progression import LevelUp, XpBar
+from systems.rewards import Reward
 from ui.rewards import LevelCard, Spoils
 from ui.toasts import Toast, Toasts
 

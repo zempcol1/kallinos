@@ -21,10 +21,11 @@ from entities.reactions import Line, Lines, spoken
 from entities.warp import Warp
 from game.state_machine import State
 from story import MapScript
-from systems import content, controls, progression, save
+from systems import content, controls, progression, rewards, save
 from systems.ambience import Ambience
 from systems.camera import Camera
 from systems.map_system import TileMap
+from systems.progression import LevelUp
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
 from ui.battle_stage import paint_ahead
@@ -223,26 +224,27 @@ class Exploration(State):
         """Show a short message at the top; a second one waits for its turn, with its sound."""
         self._toasts.show(Toast(text, sound, heading, note))
 
-    def show_find(self, item_id: str, start: tuple[int, int] | None = None) -> None:
-        """Let the player hold up what was found at ``start`` (or was handed to them)."""
-        self._finds.append(Find(item_id, start or self.player.sprite_rect.center, self.player))
+    def give_item(self, item_id: str, count: int = 1, text: str = "Received {name}",
+                  sound: str = "pickup", found_at: tuple[int, int] | None = None) -> None:
+        """The player gets something, holds it up and is told so.
 
-    def give_item(self, item_id: str | None) -> dict | None:
-        """Put an item in the player's inventory (gear goes into an empty slot at once).
-
-        Returns the item's data, or None for an unknown id.
+        ``found_at`` is where it lay on the map; without it, it was handed to him.
         """
-        item_data = content.items().get(item_id)
-        if item_data:
-            self.player.inventory.add_item(item_id)
-            if self.player.inventory.equipped(item_data["type"]) is None:
-                self.player.inventory.equip(item_id)
-                self._look_ahead()              # fighters are painted with their weapon
-        return item_data
+        self.player.inventory.collect(item_id, count)
+        self._look_ahead()                      # fighters are painted with their weapon
+        self._show_item(item_id, text, sound, found_at)
+
+    def _show_item(self, item_id: str, text: str = "Received {name}", sound: str = "pickup",
+                   found_at: tuple[int, int] | None = None) -> None:
+        self._finds.append(Find(item_id, found_at or self.player.sprite_rect.center, self.player))
+        self.show_toast(text.format(name=content.items()[item_id]["name"]), sound)
 
     def give_xp(self, amount: int) -> None:
         """XP earned outside of a fight; says so if it brings a new level."""
-        for level_up in progression.gain_xp(self.player, amount):
+        self._show_growth(progression.gain_xp(self.player, amount))
+
+    def _show_growth(self, level_ups: list[LevelUp]) -> None:
+        for level_up in level_ups:
             grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
                                for stat, (old, new) in level_up.stats.items())
             self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
@@ -409,15 +411,10 @@ class Exploration(State):
             if event.kind == ADVANCED:
                 note = self._quests.goal(quest)
             self.show_toast(quest["title"], sound, heading, note)
-            self._give_reward(reward)
-
-    def _give_reward(self, reward: dict) -> None:
-        self.player.drachma += reward.get("drachma", 0)
-        self.give_xp(reward.get("xp", 0))
-        for item_id in reward.get("items", []):
-            item_data = self.give_item(item_id)
-            self.show_find(item_id)
-            self.show_toast(f"Received {item_data['name']}", "pickup")
+            gained = rewards.receive(self.player, reward)
+            self._show_growth(gained.level_ups)
+            for item_id in gained.items:
+                self._show_item(item_id)
 
     def _update_footsteps(self) -> None:
         """Each time a foot lands, kick up dust on bare ground."""

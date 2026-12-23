@@ -15,7 +15,8 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import content, controls
-from systems.battle import ENEMY, PLAYER, Battle, Event, Reward
+from systems.battle import ENEMY, PLAYER, Battle, Event
+from systems.rewards import Reward
 from ui import battle_hud as hud
 from ui.battle_hud import Row
 from ui.battle_motions import MOTIONS, motion_for

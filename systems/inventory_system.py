@@ -29,6 +29,12 @@ class Inventory:
             raise KeyError(f"Unknown item id {item_id!r}")
         self._counts[item_id] = self._counts.get(item_id, 0) + count
 
+    def collect(self, item_id: str, count: int = 1) -> None:
+        """Add something found, given or bought: gear goes into its slot at once if that is empty."""
+        self.add_item(item_id, count)
+        if self.equipped(content.items()[item_id]["type"]) is None:
+            self.equip(item_id)
+
     def remove_item(self, item_id: str) -> bool:
         """Take one away; False if there was none. The last copy is unequipped."""
         if item_id not in self._counts:
@@ -63,10 +69,6 @@ class Inventory:
             return False
         self._equipped[slot] = item_id
         return True
-
-    def equip_weapon(self, item_id: str) -> bool:
-        """``equip``, but only for weapons."""
-        return content.items().get(item_id, {}).get("type") == "weapon" and self.equip(item_id)
 
     def unequip(self, slot: str) -> None:
         self._equipped.pop(slot, None)

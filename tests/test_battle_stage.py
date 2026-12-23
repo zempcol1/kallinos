@@ -101,7 +101,7 @@ def test_a_motion_is_well_formed(name):
     assert [ms for ms, _ in motion.cues] == sorted(ms for ms, _ in motion.cues)
     end = motion.keys[-1]
     assert motion.stays or (end.near, end.up, end.pose, end.turned) == (0, 0, None, False)
-    owners = [set(POSES), *(set(creatures.enemy_poses(foe)) for foe in creatures.CREATURES)]
+    owners = [set(POSES), *(set(creatures.creature(foe).poses) for foe in creatures.CREATURES)]
     assert any(poses_of(motion) <= poses for poses in owners), "nobody has all of its poses"
 
 
@@ -238,7 +238,7 @@ def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon, l
     stage.update(motion.lands[0] + 1)
     pose, _ = stage._pose(side)
     ahead, up = (battle_poses.reach(stage._look, pose, weapon) if side == PLAYER
-                 else creatures.enemy_reach(FROG, pose))
+                 else creatures.creature(FROG).reach[pose])
     x, y = stage.stands_at(side)
     stage.land(side)
     stage.hit(other, 1)
@@ -249,8 +249,9 @@ def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon, l
     assert body.inflate(2 * TOUCH_PX, 0).collidepoint(spark), (spark, body)
 
 
-@pytest.mark.parametrize("name", sorted(name for name, motion in MOTIONS.items()
-                                        if poses_of(motion) <= set(creatures.enemy_poses(FROG))))
+@pytest.mark.parametrize("name", sorted(
+    name for name, motion in MOTIONS.items()
+    if poses_of(motion) <= set(creatures.creature(FROG).poses)))
 def test_the_frog_never_flies_with_folded_legs(play, fight, name):
     combat = fight()
     stage, foe = combat._stage, combat._stage.sides[ENEMY]
@@ -335,7 +336,7 @@ def test_nothing_is_painted_in_the_middle_of_a_fight(play, fight, monkeypatch):
     monkeypatch.setattr(Picture, "surface", paint_now)
     mirrored = battle_stage._mirrored.cache_info().misses
     for motion in MOTIONS.values():
-        for side, poses in ((PLAYER, POSES), (ENEMY, creatures.enemy_poses(FROG))):
+        for side, poses in ((PLAYER, POSES), (ENEMY, creatures.creature(FROG).poses)):
             if not poses_of(motion) <= set(poses):
                 continue
             stage.act(side, motion)
@@ -357,7 +358,9 @@ def test_all_that_is_planned_can_be_seen():
     used = set().union(*map(poses_of, MOTIONS.values()))
     assert set(POSES) <= used | {figure.rest, figure.hurt, figure.guard, figure.air}
     for foe in creatures.CREATURES:
-        figure = battle_stage.BattleStage.ENEMY_FIGURE
-        assert {figure.rest, figure.hurt, figure.guard, figure.air} <= set(
-            creatures.enemy_poses(foe))
+        figure = battle_stage.BattleStage.figure_of(foe)
+        poses = set(creatures.creature(foe).poses)
+        assert {figure.rest, figure.hurt, figure.guard, figure.air} <= poses
+        for motion in (figure.dodge, creatures.creature(foe).beaten):
+            assert poses_of(MOTIONS[motion]) <= poses, (foe, motion)
     assert len(motion_for(Action("", power=1, hits=4), PLAYER).lands) >= 4

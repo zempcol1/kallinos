@@ -133,7 +133,7 @@ def kick_dust(aside: float = 0) -> Cue:
 def fling_dust(stage: BattleStage, side: str) -> None:
     """The handful leaves his hand and flies into the other one's face."""
     other = stage.other(side)
-    stage.add(FlungDust(stage.time, stage.spot(side, stage.grown((82, 128))), stage.face(other)))
+    stage.add(FlungDust(stage.time, stage.spot(side, stage.grown((82, 128))), stage.eyes(other)))
 
 
 def flinch(stage: BattleStage, side: str) -> None:

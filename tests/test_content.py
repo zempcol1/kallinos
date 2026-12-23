@@ -28,7 +28,7 @@ from systems.sound.jingles import JINGLES
 from systems.sprites import OBJECT_TYPES
 from systems.sprites.backdrops import PLACES
 from systems.sprites.battle_poses import POSES, WEAPONS
-from systems.sprites.creatures import CREATURES, enemy_poses
+from systems.sprites.creatures import CREATURES, creature
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.status_icons import STATUS_ICONS
 from systems.terrain import KINDS
@@ -74,7 +74,7 @@ def test_enemies_have_stats_sprites_and_known_sounds():
             assert stage.get("sound", "hit") in sounds, enemy_id
             for move in stage.get("moves", []):
                 check_action(move, Move, extra=set())
-                check_motion(Move.from_data(move), ENEMY, enemy_poses(sprite))
+                check_motion(Move.from_data(move), ENEMY, creature(sprite).poses)
                 assert move["text"] and move.get("sound", "hit") in sounds, enemy_id
                 assert move.get("when", {}).keys() <= set(Move.CONDITIONS), enemy_id
         assert enemy.get("moves", [{}])[0].get("when") is None, f"{enemy_id} may have no move left"

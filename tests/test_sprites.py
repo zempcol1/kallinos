@@ -23,7 +23,7 @@ from systems.sprites.backdrops import PLACES, in_front
 from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS, reach
 from systems.sprites.characters import GARMENTS
 from systems.sprites.coiffures import BEARDS as MAP_BEARDS, HAIR as MAP_HAIR
-from systems.sprites.creatures import CREATURES, enemy_frames, enemy_poses
+from systems.sprites.creatures import CREATURES, creature, enemy_frames
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import from_grid
@@ -259,7 +259,7 @@ def test_he_breathes():
 @pytest.mark.parametrize("enemy_id", CREATURES)
 def test_every_pose_of_an_enemy_draws(enemy_id):
     height = enemy(enemy_id).get_height()
-    for pose in enemy_poses(enemy_id):
+    for pose in creature(enemy_id).poses:
         for frame in range(enemy_frames(enemy_id, pose)):
             picture = enemy(enemy_id, frame, pose)
             assert has_pixels(picture) and has_pixels(cast_shadow(picture)), pose

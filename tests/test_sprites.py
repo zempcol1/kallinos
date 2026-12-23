@@ -195,7 +195,7 @@ def test_pixel_font_draws_every_glyph():
         assert small.render(ch).get_height() == small.get_height()
     assert small.size("") == (0, small.get_height())
     assert small.render("ж").get_size() == small.render("?").get_size()   # unknown → "?"
-    assert font(30).scale > small.scale
+    assert font(30).get_height() > small.get_height()
 
 
 def test_wrap_text_fits_the_width():

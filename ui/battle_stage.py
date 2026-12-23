@@ -310,7 +310,7 @@ class BattleStage:
         self._draw_body(surface, PLAYER, body, rect, flash)
 
         weapon = self._player.inventory.weapon
-        weapon_sprite = item(weapon["id"], s.COMBAT_SCALE) if weapon else None
+        weapon_sprite = item(weapon["id"]) if weapon else None
         if weapon_sprite and not flash:
             # The weapon's grip sits in the hand; striking swings it down 90°
             grip = self.WEAPON_GRIP

@@ -399,23 +399,3 @@ def chest(w: int = 1, h: int = 1, variant: int = 0, ripe: bool = True) -> pygame
         pygame.draw.rect(surf, BRONZE.light, (pw // 2 - 1, box.top - 1, 3, 3))
         surf.set_at((pw // 2, box.top + 1), WOOD.deep)
     return scale(outline(surf, INK))
-
-
-@cached
-def doorway(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """Daylight falling in through a door in the (unseen) front wall.
-
-    The bottom tile is the threshold; the light spreads over the floor above
-    it. Variant 0 has a wooden sill, 1 a marble one.
-    """
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    sill, sill_light = (WOOD.mid, WOOD.glow) if variant % 2 == 0 else (MARBLE.dark, MARBLE.glow)
-    for y in range(ph):
-        depth = (ph - 1 - y) / ph                    # 0 at the door, 1 far into the room
-        inset = round(depth * 3)
-        alpha = int(210 * (1 - depth) ** 1.2)
-        pygame.draw.line(surf, (255, 240, 200, alpha), (inset, y), (pw - 1 - inset, y))
-    pygame.draw.rect(surf, sill, (0, ph - T, pw, 3))
-    pygame.draw.line(surf, sill_light, (0, ph - T), (pw - 1, ph - T))
-    return scale(surf)

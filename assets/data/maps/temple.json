@@ -5,45 +5,50 @@
   "music": "temple",
   "soundscape": "hearth",
   "ambience": {"tint": [226, 230, 250], "vignette": true},
-  "width": 13,
-  "height": 11,
-  "player_start": [6, 9],
+  "width": 21,
+  "height": 16,
+  "player_start": [10, 14],
   "ground": [
-    [7,7,7,7,7,7,7,7,7,7,7,7,7],
-    [7,9,9,9,9,9,9,9,9,9,9,9,7],
-    [7,9,9,9,9,9,9,9,9,9,9,9,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,6,6,6,6,6,6,6,6,6,6,6,7],
-    [7,7,7,7,7,7,6,7,7,7,7,7,7]
+    [7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7],
+    [7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,7],
+    [7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,7],
+    [7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,7],
+    [7,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7],
+    [7,7,7,7,7,7,7,7,7,7,6,7,7,7,7,7,7,7,7,7,7]
   ],
   "objects": [
-    {"type": "doorway", "x": 6, "y": 8, "w": 1, "h": 3, "variant": 1},
-    {"type": "rug", "x": 6, "y": 6.5, "w": 1, "h": 3, "variant": 0},
-    {"type": "athena_statue", "x": 5, "y": 0.25, "w": 3, "h": 4, "examine": ["Athena looks past you, at something only she can see.", "The owl looks straight at you."]},
-    {"type": "altar", "x": 5.5, "y": 4.25, "w": 2, "h": 2, "examine": ["Fresh olive leaves and a little oil. Someone tends this every day."]},
-    {"type": "brazier", "x": 4, "y": 2.5, "w": 1, "h": 2},
-    {"type": "brazier", "x": 8, "y": 2.5, "w": 1, "h": 2},
-    {"type": "column", "x": 2.5, "y": 1.75, "w": 1, "h": 3},
-    {"type": "column", "x": 2.5, "y": 5.5, "w": 1, "h": 3},
-    {"type": "column", "x": 9.5, "y": 1.75, "w": 1, "h": 3},
-    {"type": "column", "x": 9.5, "y": 5.5, "w": 1, "h": 3},
-    {"type": "amphorae", "x": 1, "y": 3, "w": 1, "h": 1},
-    {"type": "amphorae", "x": 11, "y": 3, "w": 1, "h": 1, "variant": 1}
+    {"type": "athena_statue", "x": 9, "y": 2.6, "w": 3, "h": 4, "examine": ["Athena looks past you, at something only she can see.", "The owl looks straight at you."]},
+    {"type": "altar", "x": 9.5, "y": 7.4, "w": 2, "h": 2, "examine": ["Fresh olive leaves and a little oil. Someone tends this every day."]},
+    {"type": "brazier", "x": 7, "y": 4.4, "w": 1, "h": 2},
+    {"type": "brazier", "x": 13, "y": 4.4, "w": 1, "h": 2},
+    {"type": "column", "x": 3.6, "y": 4, "w": 1, "h": 3},
+    {"type": "column", "x": 16.4, "y": 4, "w": 1, "h": 3},
+    {"type": "column", "x": 3.6, "y": 7.4, "w": 1, "h": 3},
+    {"type": "column", "x": 16.4, "y": 7.4, "w": 1, "h": 3},
+    {"type": "column", "x": 3.6, "y": 10.8, "w": 1, "h": 3},
+    {"type": "column", "x": 16.4, "y": 10.8, "w": 1, "h": 3},
+    {"type": "amphorae", "x": 1.4, "y": 4.4, "w": 1, "h": 1},
+    {"type": "amphorae", "x": 18.4, "y": 4.4, "w": 1, "h": 1, "variant": 1}
   ],
   "spawns": {
-    "door": {"x": 6, "y": 9, "facing": "up"}
+    "door": {"x": 10, "y": 14, "facing": "up"}
   },
   "warps": [
-    {"x": 6, "y": 10.6, "w": 1, "h": 0.4, "to_map": "village", "to_spawn": "temple", "facing": "down"}
+    {"x": 10, "y": 15.6, "w": 1, "h": 0.4, "to_map": "village", "to_spawn": "temple", "facing": "down"}
   ],
   "npcs": [
     {
-      "id": "elder_theron", "name": "Elder Theron", "x": 8, "y": 5, "condition": {"flag": "theron_invited"},
+      "id": "elder_theron", "name": "Elder Theron", "x": 12.6, "y": 8.6, "condition": {"flag": "theron_invited"},
       "color": [148, 104, 62], "hair": [226, 222, 214], "skin": [200, 150, 106],
       "hair_style": "elder", "bearded": true, "face": "wise", "wreath": true, "staff": true, "outfit": "himation", "trim": [112, 62, 96],
       "dialogue": [
@@ -51,8 +56,5 @@
         {"script": "theron_talks"}
       ]
     }
-  ],
-  "collisions": [],
-  "triggers": [],
-  "item_pickups": []
+  ]
 }

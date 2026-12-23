@@ -15,14 +15,13 @@ import settings as s
 from entities.prop import Prop
 from entities.warp import Spawn, Warp
 from systems import content
+from systems.interior import Interior
 from systems.sprites import (
-    GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, ObjectType, missing_tile, scale,
+    GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, ObjectType, scale,
 )
 from systems.terrain import Standing, Terrain, ground_of
 
-# Neighbouring tiles in the order sprites expect: the four sides, then the corners
-_SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))
-_CORNERS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
+_SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))     # neighbours, in the order tiled sprites expect
 TILE_LOOKS = 8          # how many looks a tiled type on the single pixel grid takes turns in
 PICTURES_KEPT = 6       # painted maps that stay in memory, so going back to one is quick
 
@@ -73,8 +72,8 @@ def _picture(key: str, paint: Callable[[], Picture]) -> Picture:
 class TileMap:
     """A map built from its JSON data and pre-rendered into layers.
 
-    - Ground layer: the painted terrain (see ``systems/terrain.py``), floor tiles of
-      interiors, ground objects (rugs, doorways) and every shadow.
+    - Ground layer: the painted terrain (``systems/terrain.py``) or room
+      (``systems/interior.py``), ground objects (walls, rugs) and every shadow.
     - Props: sorted objects (trees, bushes, fences), drawn depth-sorted with
       characters by the exploration state.
     - Overhead layer: objects drawn above characters.
@@ -163,10 +162,9 @@ class TileMap:
 
     def is_bare(self, x: float, y: float) -> bool:
         """Whether a world position is on dusty ground (footsteps kick up dust there)."""
-        kind = GROUND_TYPES.get(self.tile_at(x, y))
-        if kind is None:
-            return False
-        return kind.bare if kind.draw else bool(self._picture.bare[int(y), int(x)])
+        bare = self._picture.bare
+        inside = 0 <= x < self.pixel_width and 0 <= y < self.pixel_height
+        return bare is not None and inside and bool(bare[int(y), int(x)])
 
     def get_prop(self, prop_id: str) -> Prop | None:
         """The sorted object with this ``"id"`` in the map JSON, if any."""
@@ -181,22 +179,6 @@ class TileMap:
         if 0 <= row < self.height and 0 <= col < self.width:
             return self.ground[row][col]
         return None
-
-    def _draw_ground(self, ground: pygame.Surface, col: int, row: int) -> None:
-        """One floor or wall tile, which can depend on its neighbours and its position."""
-        spot = (col * s.TILE, row * s.TILE)
-        tile_id = self.ground[row][col]
-        kind = GROUND_TYPES.get(tile_id)
-        if kind is None:
-            ground.blit(missing_tile(), spot)
-            return
-        if kind.draw is None:
-            return                              # part of the terrain
-        neighbours = [self._tile_id(col + dc, row + dr) for dc, dr in _SIDES + _CORNERS]
-        edges = tuple(other in kind.edge_ids if kind.edge_ids is not None
-                      else other is not None and other != tile_id for other in neighbours)
-        roll = (col * 73856093) ^ (row * 19349663)      # stable variety per position
-        ground.blit(kind.draw(edges, roll), spot)
 
     def _solid_ground(self) -> None:
         """Collision rects for solid ground tiles, one per horizontal run."""
@@ -270,18 +252,15 @@ class TileMap:
 
     def _paint(self, placed: list[_Placed]) -> Picture:
         size = (self.pixel_width, self.pixel_height)
-        ground = pygame.Surface(size, pygame.SRCALPHA)
+        ground = pygame.Surface(size, pygame.SRCALPHA)      # what lies flat on it
         overhead: pygame.Surface | None = None
-        for row in range(self.height):
-            for col in range(self.width):
-                self._draw_ground(ground, col, row)
 
         # Shadows of old art are drawn at logical size into one mask, so overlapping
         # shadows don't stack up darker and stay on the pixel grid.
         t = s.TILE_SIZE
         shadows = pygame.Surface((self.width * t, self.height * t), pygame.SRCALPHA)
-        terrain = Terrain(self.data) if Terrain.needed(self.data) else None
-        standing: dict[Prop, Standing] = {}     # objects that grow into the terrain
+        terrain = (Terrain if Terrain.needed(self.data) else Interior)(self.data)
+        standing: dict[Prop, Standing] = {}     # objects that belong to the ground they stand on
         walls: list[Standing] = []              # the same for ones baked into it
 
         for thing in placed:
@@ -295,7 +274,7 @@ class TileMap:
                 draw = pygame.draw.ellipse if shape == "ellipse" else pygame.draw.rect
                 draw(shadows, self.SHADOW_COLOR, (obj["x"] * t + x, obj["y"] * t + y, w, h))
 
-            grows = terrain is not None and kind.pixel == 1
+            grows = kind.pixel == 1
             if thing.prop:
                 if grows:
                     standing[thing.prop] = Standing(thing.prop.sprite, dest, thing.footprints,
@@ -311,25 +290,23 @@ class TileMap:
                     walls.append(Standing(sprite, dest, thing.footprints, kind.foot,
                                           kind.height or 0))
 
-        feet = shades = [None] * len(self.props)
-        if terrain:
-            for thing in [*walls, *standing.values()]:
-                terrain.stand(thing)
-            feet = [terrain.foot(standing[prop]) if prop in standing else None
-                    for prop in self.props]
-            shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
-                      for prop in self.props]
-            painted = terrain.finish()
-            painted.blit(ground, (0, 0))
-            for wall in walls:
-                if growth := terrain.foot(wall):
-                    painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
-            ground = painted
+        for thing in [*walls, *standing.values()]:
+            terrain.stand(thing)
+        feet = [terrain.foot(standing[prop]) if prop in standing else None
+                for prop in self.props]
+        shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
+                  for prop in self.props]
+        painted = terrain.finish()
+        painted.blit(ground, (0, 0))
+        for wall in walls:
+            if growth := terrain.foot(wall):
+                painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
+        ground = painted
         ground.blit(scale(shadows), (0, 0))
         if pygame.display.get_surface():
             ground = ground.convert_alpha()
             overhead = overhead.convert_alpha() if overhead else None
-        return Picture(ground, overhead, terrain.bare if terrain else None, feet, shades)
+        return Picture(ground, overhead, terrain.bare, feet, shades)
 
     # ── Rendering ────────────────────────────────────────────────────────────
 

@@ -17,7 +17,7 @@ from systems.sprites.ornaments import fret_corner, laurel, meander, medallion, w
 from systems.sprites.pixel_art import clear_cache, light_pool, scale, silhouette
 from systems.sprites.portrait_profiles import MOODS
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
-from systems.sprites.tiles import GROUND_TYPES, GroundType, missing_tile
+from systems.sprites.tiles import GROUND_TYPES, GroundType
 
 __all__ = [
     "DIRECTIONS", "ENEMY_IDLE_FRAMES", "GROUND", "GROUND_TYPES", "MOODS", "OBJECT_TYPES",
@@ -25,5 +25,5 @@ __all__ = [
     "GroundType", "Look", "ObjectType", "app_icon", "battle_pose", "character",
     "character_shadow", "clear_cache", "combat_backdrop", "continue_arrow", "enemy",
     "fret_corner", "ground_shadow", "interact_bubble", "item", "laurel", "light_pool", "meander",
-    "medallion", "missing_tile", "portrait", "scale", "silhouette", "wreath",
+    "medallion", "portrait", "scale", "silhouette", "wreath",
 ]

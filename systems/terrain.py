@@ -157,9 +157,9 @@ class Terrain:
 
     @staticmethod
     def needed(data: dict) -> bool:
-        """Whether a map has any open ground (interiors are laid out in floor tiles)."""
-        return any(tile in GROUND_TYPES and GROUND_TYPES[tile].draw is None
-                   for row in ground_of(data) for tile in row)
+        """Whether a map lies under the open sky (rooms: ``systems/interior.py``)."""
+        return not any(tile in GROUND_TYPES and GROUND_TYPES[tile].indoors
+                       for row in ground_of(data) for tile in row)
 
     @property
     def bare(self) -> Array:

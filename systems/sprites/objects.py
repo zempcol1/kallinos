@@ -136,7 +136,6 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "donkey": ObjectType(animals.donkey, SORTED, animals.donkey_footprint, pixel=1, foot=None,
                          frames=animals.DONKEY_FRAMES, frame_ms=animals.DONKEY_FRAME_MS),
     # Interiors: home
-    "doorway": ObjectType(furniture.doorway),
     "rug": ObjectType(furniture.rug),
     "bed": ObjectType(furniture.bed, SORTED, furniture.full_footprint, furniture.floor_shadow),
     "table": ObjectType(furniture.table, SORTED, furniture.full_footprint,

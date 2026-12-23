@@ -30,6 +30,7 @@ class Enemy:
         self.crit_chance: float = data.get("crit_chance", self.CRIT_CHANCE)
         self.defeat_text: str = data.get("defeat_text", f"{self.name} is defeated!")
         self.sprite: str = data.get("sprite", self.id)
+        self.place: str | None = data.get("place")      # where it fights, if not where the map says
 
         # Rewards
         self.xp_reward: int = data.get("xp_reward", 0)

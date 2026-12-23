@@ -241,9 +241,11 @@ class Exploration(State):
     def start_combat(self, enemy_id: str, can_flee: bool = True, hint: str | None = None,
                      on_victory: Callable[[], None] | None = None) -> None:
         """Fight an enemy from enemies.json; ``on_victory`` is called after a win."""
+        enemy = Enemy(content.enemies()[enemy_id])
         self._push("combat", {
             "player": self.player,
-            "enemy": Enemy(content.enemies()[enemy_id]),
+            "enemy": enemy,
+            "place": enemy.place or self.tile_map.battle_place,
             "can_flee": can_flee,
             "hint": hint,
             "on_victory": on_victory,

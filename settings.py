@@ -24,7 +24,6 @@ TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
 # drawn at canvas size and never scaled; these go once nothing uses them.
 TILE_SIZE = 16
 SCALE = TILE // TILE_SIZE
-COMBAT_SCALE = 4        # fighters
 
 # ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit

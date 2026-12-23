@@ -294,7 +294,7 @@ class EquipmentPage(Page):
             item = inventory.equipped(slot)
             y = rows.y + i * self.ROW_HEIGHT
             draw_slot(surface, (rows.right - self.PICTURE // 2, y + 12),
-                      item_sprite(item["id"], 2) if item else None, self.PICTURE)
+                      item_sprite(item["id"]) if item else None, self.PICTURE)
             draw_shadowed_text(surface, item["name"] if item else "Empty", font(24),
                                (rows.right - self.PICTURE - 12, y + 4),
                                s.COLOR_TEXT_LIGHT if item else s.COLOR_TEXT_DISABLED,

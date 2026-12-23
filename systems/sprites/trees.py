@@ -19,8 +19,8 @@ import pygame
 import settings as s
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, Shape, dome, fractal, grid, light, limb, noise, picture_of, rng, speckle,
-    tones,
+    Array, Picture, Shape, distance, dome, fractal, grid, light, limb, noise, picture_of, rng,
+    speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached, from_grid
@@ -245,20 +245,20 @@ class OliveForm(NamedTuple):
 
     stems: tuple[Path, ...]                 # twisted out of strands
     limbs: tuple[Path, ...]                 # limbs and roots
-    hollow: tuple[float, float, float, float]
+    split: Path | None                      # where the heartwood has rotted out, a narrow gap
     back: tuple[Tier, ...]
     front: tuple[Tier, ...]
 
 
 _OLIVES = (
-    OliveForm(                              # hollow and broad
-        stems=(((66, 114, 14), (62, 104, 13), (64, 94, 11), (67, 85, 10)),),
+    OliveForm(                              # broad, rotted open in the middle
+        stems=(((65, 117, 13), (62, 106, 12.5), (63, 95, 11), (67, 85, 10)),),
         limbs=(((62, 92, 7), (46, 80, 5), (28, 70, 4), (13, 66, 2)),
                ((67, 88, 7), (71, 66, 5), (64, 42, 3), (62, 26, 2)),
                ((69, 90, 7), (87, 78, 5), (104, 70, 4), (117, 67, 2)),
                _root(60, 98, 9, 28, 121), _root(71, 98, 9, 102, 120), _root(60, 110, 9, 46, 126),
                _root(70, 110, 9, 78, 126)),
-        hollow=(63, 105, 4, 9),
+        split=((67, 113, 1), (65, 106, 2.6), (62, 99, 2.2), (61, 92, 0.8)),
         back=((62, 38, 48, 20), (32, 62, 24, 12), (96, 62, 25, 12)),
         front=((60, 14, 27, 10), (92, 22, 23, 10), (30, 26, 22, 10), (62, 32, 28, 10),
                (112, 38, 15, 9), (14, 44, 14, 9), (38, 48, 22, 9), (88, 48, 23, 9), (64, 54, 18, 7),
@@ -266,13 +266,13 @@ _OLIVES = (
                (12, 76, 9, 5)),
     ),
     OliveForm(                              # split in two by its age
-        stems=(((53, 115, 9), (48, 102, 8), (42, 88, 7), (33, 72, 5)),
-               ((76, 115, 10), (79, 102, 9), (84, 88, 7), (95, 72, 5))),
+        stems=(((52, 118, 9), (48, 104, 8.5), (42, 88, 7), (33, 72, 5)),
+               ((77, 118, 10), (79, 104, 9), (84, 88, 7), (95, 72, 5))),
         limbs=(((35, 76, 5), (23, 58, 4), (20, 36, 2)), ((42, 88, 5), (48, 66, 4), (52, 40, 2)),
                ((94, 74, 5), (105, 56, 4), (104, 32, 2)), ((84, 88, 5), (78, 66, 4), (76, 42, 2)),
                _root(49, 102, 8, 24, 122), _root(82, 102, 8, 107, 121), _root(53, 110, 8, 66, 124),
                _root(76, 110, 8, 62, 122), _root(76, 112, 7, 88, 126), _root(51, 112, 7, 42, 126)),
-        hollow=(78, 101, 3, 7),
+        split=((75, 110, 1), (77, 103, 2), (81, 95, 1.6), (84, 89, 0.7)),
         back=((34, 44, 30, 18), (94, 42, 30, 18)),
         front=((42, 14, 22, 9), (86, 12, 22, 9), (20, 28, 18, 9), (108, 26, 18, 9), (46, 30, 20, 9),
                (84, 30, 20, 9), (14, 46, 14, 9), (36, 48, 19, 9), (114, 44, 13, 9), (92, 48, 19, 9),
@@ -280,14 +280,13 @@ _OLIVES = (
                (64, 22, 10, 6)),
     ),
     OliveForm(                              # bent by the wind
-        stems=(((46, 113, 15), (50, 103, 13), (59, 93, 11), (72, 83, 8)),),
+        stems=(((46, 117, 13), (50, 106, 13), (59, 94, 11), (72, 83, 8)),),
         limbs=(((69, 86, 7), (88, 74, 5), (104, 68, 4), (118, 67, 2)),
                ((56, 97, 8), (51, 76, 5), (43, 54, 4), (44, 32, 2)),
                ((74, 82, 5), (80, 60, 4), (78, 38, 2)),
-               ((45, 101, 6), (34, 94, 4.5), (30, 90, 3.5)),
-               _root(41, 101, 9, 12, 121), _root(56, 102, 9, 88, 121), _root(42, 110, 9, 30, 126),
+               _root(47, 107, 8, 12, 121), _root(56, 102, 9, 88, 121), _root(45, 112, 8, 30, 126),
                _root(52, 110, 9, 62, 126)),
-        hollow=(49, 106, 4, 9),
+        split=None,
         back=((48, 42, 36, 18), (88, 52, 32, 16)),
         front=((40, 16, 25, 10), (72, 18, 25, 10), (22, 32, 19, 9), (54, 34, 25, 10),
                (98, 30, 20, 9), (82, 44, 22, 9), (16, 50, 15, 9), (42, 54, 20, 9), (114, 46, 13, 9),
@@ -295,28 +294,29 @@ _OLIVES = (
                (117, 72, 9, 5)),
     ),
     OliveForm(                              # a stump that has driven out young stems
-        stems=(((62, 114, 17), (63, 105, 15), (62, 98, 11)),),
-        limbs=(((52, 102, 7), (40, 84, 5), (26, 64, 4), (20, 44, 2)),
-               ((58, 100, 7), (54, 78, 5), (46, 54, 3.5), (42, 34, 2)),
-               ((66, 100, 7), (70, 76, 5), (68, 50, 3.5), (74, 28, 2)),
-               ((73, 102, 7), (88, 86, 5), (98, 66, 4), (104, 46, 2)),
-               _root(52, 102, 9, 22, 121), _root(74, 102, 9, 106, 121), _root(55, 110, 9, 42, 126),
-               _root(68, 111, 9, 80, 126), _root(62, 112, 9, 61, 127)),
-        hollow=(65, 110, 5, 6),
+        stems=(((45, 119, 8), (49, 104, 7.5), (41, 84, 5.5), (27, 64, 4)),
+               ((56, 120, 8), (57, 103, 7), (54, 80, 5), (46, 54, 3.5)),
+               ((68, 120, 8), (66, 103, 7), (70, 78, 5), (68, 50, 3.5)),
+               ((79, 119, 8), (74, 104, 7.5), (87, 86, 5.5), (98, 66, 4))),
+        limbs=(((27, 66, 4), (20, 44, 2)), ((46, 56, 3.5), (42, 34, 2)),
+               ((68, 52, 3.5), (74, 28, 2)), ((98, 68, 4), (104, 46, 2)),
+               _root(48, 104, 8, 20, 121), _root(76, 104, 8, 107, 121), _root(50, 112, 7, 36, 125),
+               _root(74, 112, 7, 88, 126), _root(62, 112, 8, 60, 127)),
+        split=None,
         back=((62, 40, 42, 20), (30, 58, 20, 12), (96, 58, 20, 12)),
         front=((74, 13, 24, 10), (42, 20, 22, 10), (100, 26, 18, 9), (22, 34, 17, 9),
-               (60, 32, 25, 10), (88, 42, 21, 9), (112, 44, 14, 9), (40, 46, 20, 9), (15, 52, 14, 9),
-               (66, 54, 18, 8), (104, 60, 17, 8), (30, 64, 16, 8), (84, 62, 13, 7), (50, 66, 11, 6),
-               (14, 68, 10, 6)),
+               (60, 32, 25, 10), (88, 42, 21, 9), (112, 44, 14, 9), (40, 46, 20, 9),
+               (15, 52, 14, 9), (66, 54, 18, 8), (104, 60, 17, 8), (30, 64, 16, 8),
+               (84, 62, 13, 7), (50, 66, 11, 6), (14, 68, 10, 6)),
     ),
 )
 
 
 @cached
 def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
-    """An olive some centuries old: hollow twisted wood under an airy silver crown.
+    """An olive some centuries old: twisted, furrowed wood under an airy silver crown.
 
-    Variants repeat by form: hollow, split in two, bent by the wind, regrown from a stump;
+    Variants repeat by form: broad, split in two, bent by the wind, regrown from a stump;
     from 4 on mirrored.
     """
     pic = Picture(w * T, h * T)
@@ -337,10 +337,13 @@ def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
     back.onto(pic, OLIVE_LEAF)
 
     wood = _limbs(pic.shape, design.paths(form.limbs))
+    grooves = np.zeros(pic.shape, bool)
     for i, stem in enumerate(design.paths(form.stems)):
-        wood = np.maximum(wood, _twisted(pic.shape, stem, ("olive", variant, i)))
-    x, y, rx, ry = form.hollow
-    _old_bark(pic, wood, (design.x(x), design.y(y), rx * design.scale, ry * design.scale), variant)
+        strands, valleys = _twisted(pic.shape, stem, ("olive", variant, i))
+        grooves = np.where(strands > wood, valleys, grooves)
+        wood = np.maximum(wood, strands)
+    split = _limbs(pic.shape, design.paths([form.split])) if form.split else None
+    _old_bark(pic, wood, grooves, split, variant)
 
     front = Leaves(pic.shape, "olive front", w, h, variant)
     for tier in pads(form.front):
@@ -349,42 +352,56 @@ def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
     return pic.surface()
 
 
-def _twisted(shape: Shape, path: Path, seed: object, strands: int = 5) -> Array:
-    """A stem wrung out of strands that wind around each other, as a height field."""
+def _twisted(shape: Shape, path: Path, seed: object) -> tuple[Array, Array]:
+    """A stem wrung out of strands that wind around each other: a height field, its grooves."""
     random = rng("twist", seed)
-    start, turn = random.uniform(0, math.tau), random.choice((-1, 1)) * random.uniform(1.6, 2.4)
+    thick = max(r for _, _, r in path)
+    strands = 5 if thick > 10 else 3
+    start, turn = random.uniform(0, math.tau), random.choice((-1, 1)) * random.uniform(1.8, 2.6)
     steps = np.linspace(0, 1, 14)
     knots = np.linspace(0, 1, len(path))
     x, y, r = (np.interp(steps, knots, [point[i] for point in path]) for i in range(3))
-    field = np.zeros(shape)
+    field = 0.7 * _limbs(shape, [path])
+    grooves = np.zeros(shape, bool)
+    rises = np.clip(0.2 + 3 * steps, 0, 1)                  # flat at the foot, where roots join
     for i in range(strands):
         phase = start + math.tau * i / strands + turn * steps + 0.3 * np.sin(5 * steps + i)
-        thick = r * random.uniform(0.42, 0.6)
-        strand = _limbs(shape, [list(zip(x + (r - 0.8 * thick) * np.sin(phase), y, thick))])
-        front = np.interp(np.arange(shape[0]), np.sort(y), (r * np.cos(phase))[np.argsort(y)])
+        width = r * random.uniform(0.42, 0.6)
+        strand = _limbs(shape, [list(zip(x + (r - 0.8 * width) * np.sin(phase), y, width))])
+        front = np.interp(np.arange(shape[0]), y[::-1], (r * rises * np.cos(phase))[::-1])
         field = np.maximum(field, np.where(strand > 0, strand + 0.8 * front[:, None], 0))
-    return np.maximum(field, 0.7 * _limbs(shape, [path]))
+        between = phase + math.pi / strands
+        line = list(zip(x + 0.9 * r * np.sin(between), y))
+        for a, b, facing in zip(line, line[1:], np.cos(between)):
+            if facing > 0.1:                                # on our side of the stem
+                grooves |= distance(shape, [a, b]) < 0.4 + 0.45 * facing
+    return field, grooves
 
 
-def _old_bark(pic: Picture, wood: Array, hollow: tuple[float, float, float, float],
+def _old_bark(pic: Picture, wood: Array, grooves: Array, split: Array | None,
               variant: int) -> None:
-    """Grey, deeply furrowed olive bark, and the dark hollow in its middle."""
+    """Grey, deeply furrowed olive bark with twisted grooves; ``split`` is a dark narrow gap.
+
+    Round holes and ledges are avoided on purpose: they turn a trunk into a face.
+    """
     shape = pic.shape
     where = wood > 0.6
-    y, x = grid(shape)
-    x0, y0, rx, ry = hollow
-    wobble = noise(shape, (7, 3), "hollow", variant)
-    away = np.hypot((x - x0 - 0.12 * (y - y0)) / rx, (y - y0) / ry) + wobble - 0.5
-    lip = np.exp(-((away - 1.3) / 0.35) ** 2)                           # swollen around the hollow
+    y, _ = grid(shape)
     furrows = fractal(shape, (17, 4), "furrows", variant)
-    bright = light(wood + 3.0 * furrows + 2.0 * lip, 0.95)
-    bright = 0.46 + (bright - 0.6) * 1.35
+    bright = light(wood + 3.0 * furrows, 0.95)
+    bright = 0.46 + (bright - 0.6) * 1.3
     grain = speckle(shape, "olive bark", variant, stretch=(3, 1))
     pic.paint(where, tones(bright, OLIVE_BARK, grain, 0.13))
     moss = noise(shape, 9, "moss", variant) + 0.5 * y / shape[0] > 1.02
     pic.paint(where & moss, tones(bright, OLIVE_LEAF, grain, 0.1), 0.35)
-    inside = np.clip(1.5 - 1.1 * away - 0.45 * (x - x0) / rx, 0.62, 0.93)      # lit far wall
-    pic.shade(where & (away < 1), inside, (38, 26, 34))
+    pic.shade(where & grooves, 0.42)
+    lip = np.zeros(shape, bool)
+    lip[:, 1:] = grooves[:, :-1] & ~grooves[:, 1:]          # the far edge catches the light
+    pic.paint(where & lip, OLIVE_BARK.light, 0.3)
+    if split is not None:
+        torn = split + 1.2 * (noise(shape, (6, 2), "split", variant) - 0.5)
+        pic.shade(where & (torn > 0.2), 0.45, (38, 26, 34))
+        pic.shade(where & (torn > 0.9), 0.72, (38, 26, 34))
     pic.shade(where & (wood < 2.4), 0.24)
 
 

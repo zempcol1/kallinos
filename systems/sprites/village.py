@@ -12,15 +12,15 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites import crops, details, greenery, joinery, pottery, wares
+from systems.sprites import crops, greenery, joinery, pottery, wares
 from systems.sprites.foliage import Leaves
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, limb, mix, noise, picture_of, rng,
     speckle, tones,
 )
-from systems.sprites.palette import BRONZE, INK, STONE, Ramp
-from systems.sprites.pixel_art import cached, canvas, outline, scale, stamp
+from systems.sprites.palette import Ramp
+from systems.sprites.pixel_art import cached
 from systems.sprites.wares import ellipse
 from systems.sprites.yard import CARVED
 
@@ -802,36 +802,3 @@ def baskets(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
             wares.full_basket(pic, cx + 7, foot, 7.4, 6, r, goods, "small", *seed, high=high * 0.6)
     pic.outline(0.5, 0.16)
     return pic.surface()
-
-
-# ── Gods at the roadside ─────────────────────────────────────────────────────
-
-@cached
-def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
-    """A victor's bronze tripod cauldron, dedicated on a stone base."""
-    surf = canvas(w, h)
-    pw, ph = surf.get_size()
-    cx, base = pw // 2, ph - 7
-    for x in (cx - 5, cx + 1):                                               # ring handles
-        stamp(surf, [".gl.", "g..m", "l..m", ".md."],
-              {"g": BRONZE.glow, "l": BRONZE.light, "m": BRONZE.mid, "d": BRONZE.dark}, (x, 2))
-    stamp(surf, ["gggglllllmmd", "lkgklkmkmkmd", ".gllllmmmdd.", ".lglllmmmdd.",
-                 "..llmmmddd..", "...mmmdd...."],
-          {"g": BRONZE.glow, "l": BRONZE.light, "m": BRONZE.mid, "d": BRONZE.dark,
-           "k": BRONZE.deep}, (cx - 6, 6))
-    pygame.draw.rect(surf, STONE.light, (1, base, 14, 6))
-    pygame.draw.line(surf, STONE.glow, (1, base), (12, base))
-    pygame.draw.rect(surf, STONE.mid, (2, base + 2, 12, 4))
-    details.meander(surf, 3, 13, base + 2, STONE.dark)
-    surf = outline(surf, INK)
-    # The slender legs go on afterwards: outlined, they would close into a box
-    for y in range(11, base):
-        spread = 4 + (y - 11) * 2 // (base - 11)
-        for x, color in ((cx - 1 - spread, BRONZE.deep), (cx - spread, BRONZE.light),
-                         (cx - 1 + spread, BRONZE.mid), (cx + spread, BRONZE.deep)):
-            surf.set_at((x, y), color)
-        if y > 12:
-            surf.set_at((cx - 1, y), BRONZE.light)
-            surf.set_at((cx, y), BRONZE.dark)
-    pygame.draw.line(surf, BRONZE.mid, (cx - 4, base - 5), (cx + 3, base - 5))
-    return scale(surf)

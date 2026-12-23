@@ -129,6 +129,12 @@ def _between(a: float, b: float, size: int, margin: float = 1) -> slice:
     return slice(int(min(max(low, 0), size)), int(min(max(high, 0), size)))
 
 
+def _part(here: tuple[slice, slice]) -> tuple[Array, Array]:
+    """:func:`grid` for a part of a picture."""
+    y, x = np.mgrid[here]
+    return y + 0.5, x + 0.5
+
+
 def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
     """The pixels of an upright rectangle."""
     py, px = grid(shape)
@@ -137,39 +143,31 @@ def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
 
 def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float = 1.0) -> Array:
     """A height field bulging like half a ball (0 outside its ellipse)."""
-    y, x = grid(shape)
-    return height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
+    field = np.zeros(shape)
+    here, (y, x) = np.s_[:, :], grid(shape)
+    if not any(np.ndim(size) for size in (cx, cy, rx, ry)):     # they may differ per column
+        here = _between(cy - ry, cy + ry, shape[0]), _between(cx - rx, cx + rx, shape[1])
+        y, x = y[here], x[here]
+    field[here] = height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
+    return field
 
 
 def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
     """A tapering round branch or arm through (x, y, radius) points, as a height field."""
-    y, x = grid(shape)
-    field = np.zeros(shape)
-    for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
-        dx, dy = x1 - x0, y1 - y0
-        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
-        radius = r0 + (r1 - r0) * along
-        away = np.hypot(x - x0 - along * dx, y - y0 - along * dy)
-        field = np.maximum(field, np.sqrt(np.clip(radius ** 2 - away ** 2, 0, None)))
-    return field
+    return limbs(shape, [points])
 
 
 def limbs(shape: Shape, paths: Sequence[Sequence[tuple[float, float, float]]]) -> Array:
     """Several limbs grown together, as one height field."""
     field = np.zeros(shape)
-    for path in paths:
-        for a, b in zip(path, path[1:]):
-            reach = max(a[2], b[2]) + 1
-            top, bottom = (max(0, int(min(a[1], b[1]) - reach)),
-                           min(shape[0], int(max(a[1], b[1]) + reach) + 1))
-            left, right = (max(0, int(min(a[0], b[0]) - reach)),
-                           min(shape[1], int(max(a[0], b[0]) + reach) + 1))
-            if top >= bottom or left >= right:
-                continue
-            here = np.s_[top:bottom, left:right]
-            part = limb((bottom - top, right - left),
-                        [(x - left, y - top, r) for x, y, r in (a, b)])
-            field[here] = np.maximum(field[here], part)
+    for (x0, y0, r0), (x1, y1, r1) in (part for path in paths for part in zip(path, path[1:])):
+        dx, dy, reach = x1 - x0, y1 - y0, max(r0, r1) + 1
+        here = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
+        y, x = _part(here)
+        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
+        radius = r0 + (r1 - r0) * along
+        away = np.hypot(x - x0 - along * dx, y - y0 - along * dy)
+        field[here] = np.maximum(field[here], np.sqrt(np.clip(radius ** 2 - away ** 2, 0, None)))
     return field
 
 
@@ -273,6 +271,26 @@ class Picture:
         color = np.broadcast_to(np.asarray(color, float), self.color.shape)[here]
         self.color[here] = mix(self.color[here], color, np.where(alpha > 0, cover, where))
         self.alpha[here] = np.maximum(alpha, cover)
+
+    def mould(self, field: Array, colors: Ramp, bright: Array | float = 0.0,
+              grain: Array | None = None, texture: float = 0.05, above: float = 0.4,
+              opacity: float = 1.0) -> None:
+        """Paint a height field in the sun where it is higher than ``above``.
+
+        Works only on the part of the picture it covers, so small things stay quick.
+        """
+        rows, columns = _bounds(field > above)
+        here = (slice(max(0, rows.start - 2), rows.stop + 2),
+                slice(max(0, columns.start - 2), columns.stop + 2))
+        part = field[here]
+        if min(part.shape) < 2:
+            return
+        value = light(part) + (bright[here] if np.ndim(bright) else bright)
+        where = np.zeros(self.shape, bool)
+        where[here] = part > above
+        color = np.zeros((*self.shape, 3))
+        color[here] = tones(value, colors, None if grain is None else grain[here], texture)
+        self.paint(where, color, opacity)
 
     def shade(self, where: Array, amount: Array | float,
               tint: Sequence[float] = (46, 34, 62)) -> None:

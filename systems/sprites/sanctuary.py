@@ -7,11 +7,46 @@ import pygame
 import settings as s
 from systems.sprites import details
 from systems.sprites.furniture import FIGS, Rects, flame
-from systems.sprites.palette import BLUE_PAINT, BRONZE, INK, MARBLE, RED_PAINT, WOOD, tone
+from systems.sprites.palette import BLUE_PAINT, BRONZE, INK, MARBLE, RED_PAINT, WOOD, ramp, tone
 from systems.sprites.pixel_art import cached, canvas, from_grid, mirrored, outline, scale, stamp
-from systems.sprites.temple import GOLD, fluted_column, steps
 
 T = s.TILE_SIZE
+GOLD = ramp((222, 172, 74), 0.9)
+
+
+def fluted_column(surf: pygame.Surface, cx: int, top: int, bottom: int, width: int = 8) -> None:
+    """A Doric column: tapering fluted shaft, painted necking, round echinus, square abacus."""
+    flutes = (2, 4, 3, 2, 3, 2, 1, 2, 1, 0) if width > 8 else (2, 4, 3, 2, 3, 1, 1, 0)
+    height = bottom - top
+    for y in range(top, bottom):
+        inset = 1 if y - top < height * 0.45 else 0
+        half = width // 2
+        for i in range(inset, width - inset):
+            surf.set_at((cx - half + i, y), MARBLE[flutes[i]])
+    for i, y in enumerate(range(top + 11, bottom - 4, 12)):                  # drum joints
+        for x in range(cx - width // 2 + 1, cx + width // 2 - 1):
+            if (x + i) % 3:
+                surf.set_at((x, y), MARBLE.dark)
+    half = width // 2
+    pygame.draw.line(surf, RED_PAINT.mid, (cx - half + 1, top + 4), (cx + half - 2, top + 4))
+    pygame.draw.rect(surf, MARBLE.light, (cx - half, top + 2, width, 2))      # echinus
+    pygame.draw.line(surf, MARBLE.dark, (cx - half + 1, top + 3), (cx + half - 1, top + 3))
+    surf.set_at((cx + half - 1, top + 2), MARBLE.dark)
+    pygame.draw.rect(surf, MARBLE.glow, (cx - half - 1, top, width + 2, 2))   # abacus
+    pygame.draw.line(surf, MARBLE.mid, (cx - half - 1, top + 1), (cx + half, top + 1))
+    pygame.draw.line(surf, MARBLE.deep, (cx + half, top), (cx + half, top + 1))
+
+
+def steps(surf: pygame.Surface, left: int, right: int, top: int, count: int = 3) -> None:
+    """Broad marble steps: sunlit treads over shaded risers, each wider than the last."""
+    for i in range(count):
+        y, x0, x1 = top + i * 3, left - i, right + i
+        pygame.draw.line(surf, MARBLE.glow, (x0, y), (x1 - 1, y))
+        pygame.draw.line(surf, MARBLE.mid, (x0, y + 1), (x1 - 1, y + 1))
+        pygame.draw.line(surf, MARBLE.dark, (x0, y + 2), (x1 - 1, y + 2))
+        for x in range(x0 + 7 + i * 5, x1 - 2, 17):                           # block joints
+            surf.set_at((x, y + 1), MARBLE.dark)
+            surf.set_at((x, y + 2), MARBLE.deep)
 
 
 @cached

@@ -39,6 +39,8 @@ class Enemy:
 
         self.moves = self._moves_from(data)
         self._phases: list[dict] = sorted(data.get("phases", []), key=lambda p: -p["hp_below"])
+        # All it may look like in a fight, to be painted ahead
+        self.sprites = [self.sprite, *(p["sprite"] for p in self._phases if "sprite" in p)]
 
     def _moves_from(self, data: dict) -> list[Move]:
         moves = data.get("moves") or [{"power": 1}]

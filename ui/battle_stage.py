@@ -9,7 +9,7 @@ snapshots, so it stays in step with the messages.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -31,6 +31,7 @@ from ui.effects import draw_motes, draw_veil, ease_out
 from ui.widgets import draw_shadowed_text, font
 
 if TYPE_CHECKING:
+    from entities.enemy import Enemy
     from entities.player import Player
     from systems.sprites import Look
 
@@ -116,9 +117,11 @@ def _kallinos(look: Look, weapon: str | None, pose: str, breath: bool = False,
     return _mirrored(sprite) if turned else sprite
 
 
-def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None = None) -> None:
+def paint_ahead(look: Look, weapon: str | None, foes: Iterable[str],
+                place: str | None = None) -> None:
     """Paint all that a fight shows, so that nothing has to be painted in the middle of it.
 
+    ``foes`` are the sprites of the enemy: a boss may change its looks during the fight.
     Everything is cached. Called early (the map knows whom its scripts let you fight), the
     fight starts without a pause.
     """
@@ -128,10 +131,11 @@ def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None
     sprites += [_kallinos(look, weapon, pose, breath=True) for pose in BattleStage.BREATHING]
     sprites += [_kallinos(look, weapon, pose, turned=True) for pose in battle_poses.POSES
                 if pose in _TURNED]
-    sprites += [enemy(enemy_id, frame, pose) for pose in creatures.enemy_poses(enemy_id)
-                for frame in range(creatures.enemy_frames(enemy_id, pose))]
-    sprites += [_mirrored(enemy(enemy_id, 0, pose))
-                for pose in creatures.enemy_poses(enemy_id) if pose in _TURNED]
+    for foe in foes:
+        sprites += [enemy(foe, frame, pose) for pose in creatures.enemy_poses(foe)
+                    for frame in range(creatures.enemy_frames(foe, pose))]
+        sprites += [_mirrored(enemy(foe, 0, pose)) for pose in creatures.enemy_poses(foe)
+                    if pose in _TURNED]
     for sprite in sprites:
         cast_shadow(sprite)
     battle_effects.paint_ahead(battle_poses.swing(look, weapon))
@@ -198,18 +202,17 @@ class BattleStage:
     GUARD_COLOR = (150, 196, 240)
     POPUP_SHADOW = (40, 20, 24)
 
-    def __init__(self, player: Player, views: dict[str, View], enemy_max_hp: int,
-                 place: str | None = None,
-                 play: Callable[[str, float], None] = lambda name, volume: None) -> None:
+    def __init__(self, player: Player, foe: Enemy, views: dict[str, View],
+                 place: str | None, play: Callable[[str, float], None]) -> None:
         self._look = player.look        # to the end: a level gained here shows afterwards
-        paint_ahead(self._look, self._weapon(player), views[ENEMY].sprite, place)
+        paint_ahead(self._look, player.weapon_id, foe.sprites, place)
         self._player = player
         self._place = place             # where they fight, a key of ``backdrops.PLACES``
         self.sides = {
             PLAYER: Side(self.PLAYER_FEET, self.PLAYER_BODY, self._figure_of_his_age(),
                          views[PLAYER], player.max_hp),
             ENEMY: Side(self.ENEMY_FEET, self.ENEMY_BODY, self.ENEMY_FIGURE, views[ENEMY],
-                        enemy_max_hp),
+                        foe.max_hp),
         }
         self.play = play                # for the sounds of a motion
         self.time = 0.0
@@ -357,7 +360,7 @@ class BattleStage:
         return ENEMY if side == PLAYER else PLAYER
 
     def armed(self, side: str) -> bool:
-        return side == PLAYER and self._weapon(self._player) in battle_poses.WEAPONS
+        return side == PLAYER and self._player.weapon_id in battle_poses.WEAPONS
 
     def grown(self, spot: Spot) -> Spot:
         """Where a point of a stance is on Kallinos as he is now: (px ahead, px up)."""
@@ -365,7 +368,7 @@ class BattleStage:
 
     def swing(self) -> tuple[int, int]:
         """The measures of his widest swing (see ``battle_poses.swing``)."""
-        return battle_poses.swing(self._look, self._weapon(self._player))
+        return battle_poses.swing(self._look, self._player.weapon_id)
 
     def stands_at(self, side: str) -> tuple[int, int]:
         """The ground under a fighter, wherever its motion has taken it."""
@@ -382,7 +385,7 @@ class BattleStage:
     def _touch(self, side: str) -> Spot:
         """Where the weapon, the fist or whatever this side hits with is right now."""
         pose = self._pose(side)[0]
-        reach = (battle_poses.reach(self._look, pose, self._weapon(self._player)) if side == PLAYER
+        reach = (battle_poses.reach(self._look, pose, self._player.weapon_id) if side == PLAYER
                  else creatures.enemy_reach(self.sides[side].view.sprite, pose))
         return self.spot(side, reach) if reach else self.sides[self.other(side)].center
 
@@ -571,15 +574,10 @@ class BattleStage:
         if nearer:                              # on its way out it passes behind this
             surface.blit(*nearer)
 
-    @staticmethod
-    def _weapon(player: Player) -> str | None:
-        weapon = player.inventory.weapon
-        return weapon["id"] if weapon else None
-
     def _draw_player(self, surface: pygame.Surface, slide: int) -> None:
         pose, turned = self._pose(PLAYER)
         breath = pose in self.BREATHING and int(self.time // self.BREATH_MS) % 2 == 1
-        body = _kallinos(self._look, self._weapon(self._player), pose, breath, turned)
+        body = _kallinos(self._look, self._player.weapon_id, pose, breath, turned)
         x, ground = self.stands_at(PLAYER)
         self._draw_body(surface, PLAYER, body, (x + slide, ground),
                         self._offset(self.sides[PLAYER])[2])

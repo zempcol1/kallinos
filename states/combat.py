@@ -90,7 +90,7 @@ class Combat(State):
         params = params or {}
         battle = Battle(params["player"], params["enemy"], params.get("can_flee", True))
         self._battle = battle
-        self._stage = BattleStage(battle.player, battle.views(), battle.enemy.max_hp,
+        self._stage = BattleStage(battle.player, battle.enemy, battle.views(),
                                   params.get("place"), self.game.audio.play)
         self._actions.reset()
         self._on_victory = params.get("on_victory")

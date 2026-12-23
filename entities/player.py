@@ -75,6 +75,12 @@ class Player(Character):
         """He grows with his deeds, from a boy to somebody people look up to."""
         return progression.stage(self.level)["stature"]
 
+    @property
+    def weapon_id(self) -> str | None:
+        """What he holds in a fight; None: his bare fists."""
+        weapon = self.inventory.weapon
+        return weapon["id"] if weapon else None
+
     def learn_skill(self, skill_id: str) -> bool:
         """Add a skill (level up, story); False if it was known already."""
         if skill_id not in content.skills():

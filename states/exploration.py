@@ -81,6 +81,7 @@ class Exploration(State):
         self._finds: list[Find] = []    # just found, on their way into the bag
         self._then: list = []           # script commands to play on arrival (trying things out)
         self._quests = QuestLog(game.session)
+        self._fighter: tuple[Look, str | None] | None = None    # as painted ahead for fights
         self._fade = ScreenFade()
 
     @property
@@ -139,9 +140,9 @@ class Exploration(State):
 
     def _look_ahead(self) -> None:
         """Have what may come next painted in the background: fights here, maps next door."""
-        weapon = self.player.inventory.weapon
-        fights = [functools.partial(paint_ahead, self.player.look, weapon and weapon["id"],
-                                    enemy.sprite, self._battle_place(enemy))
+        self._fighter = self.player.look, self.player.weapon_id
+        fights = [functools.partial(paint_ahead, *self._fighter, enemy.sprites,
+                                    self._battle_place(enemy))
                   for enemy in map(self._enemy, sorted(self._script.fights))]
         ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
         self.game.preloader.want(
@@ -231,7 +232,6 @@ class Exploration(State):
         ``found_at`` is where it lay on the map; without it, it was handed to him.
         """
         self.player.inventory.collect(item_id, count)
-        self._look_ahead()                      # fighters are painted with their weapon
         self._show_item(item_id, text, sound, found_at)
 
     def _show_item(self, item_id: str, text: str = "Received {name}", sound: str = "pickup",
@@ -385,6 +385,8 @@ class Exploration(State):
         if not self._fade.active:       # not while leaving through a door
             self._script.update(dt)
         self._update_quests()
+        if self._fighter != (self.player.look, self.player.weapon_id):
+            self._look_ahead()          # grown up or armed anew, he has to be painted again
 
     def _walk(self, dt: float) -> None:
         """Let the player walk as the held keys say."""

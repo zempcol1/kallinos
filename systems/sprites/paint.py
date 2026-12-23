@@ -162,10 +162,14 @@ def distance(shape: Shape, points: Sequence[tuple[float, float]],
     return nearest
 
 
-def grow(mask: Array, pixels: int = 1) -> Array:
-    """The mask with its border moved outwards (no diagonal steps)."""
+def grow(mask: Array, pixels: int = 1, corners: bool = False) -> Array:
+    """The mask with its border moved outwards; ``corners`` keeps right angles square."""
     for _ in range(pixels):
         padded = np.pad(mask, 1)
+        if corners:
+            padded = padded[:, 1:-1] | padded[:, :-2] | padded[:, 2:]
+            mask = padded[1:-1] | padded[:-2] | padded[2:]
+            continue
         mask = (padded[1:-1, 1:-1] | padded[:-2, 1:-1] | padded[2:, 1:-1]
                 | padded[1:-1, :-2] | padded[1:-1, 2:])
     return mask

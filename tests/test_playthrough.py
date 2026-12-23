@@ -159,9 +159,7 @@ def test_tutorial_from_title_to_village(play):
 
     # A nap in bed heals
     player.hp = 1
-    player.place(9, 4)
-    player.facing = "right"
-    play.step(2)
+    stand_below(play, play.scene.tile_map.get_prop("kallinos_bed").interaction_rect())
     play.press(pygame.K_e, settle=60)
     play.press(pygame.K_e, settle=2)                # finish typing, if it still is
     play.press(pygame.K_e, settle=200)

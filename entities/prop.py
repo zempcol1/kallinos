@@ -51,6 +51,8 @@ class Prop:
         self.faded = False
         self.glow = 0.0
         self.glow_color: tuple = s.COLOR_TITLE_GOLD
+        # Grass and stones in front of the base (set by TileMap): (surface, offset)
+        self.foot: tuple[pygame.Surface, tuple[int, int]] | None = None
 
         self._kind = kind
         self._draw_args = (*geometry, data.get("variant", 0))
@@ -139,6 +141,9 @@ class Prop:
             sprite = self._faded_sprite
         pos = (self.rect.x - cam_x, self.rect.y - cam_y)
         surface.blit(sprite, pos)
+        if self.foot:
+            growth, (dx, dy) = self.foot
+            surface.blit(growth, (pos[0] + dx, pos[1] + dy))
         if self.glow > 0:
             # Drawn with the prop, so characters in front of it stay in front
             light = silhouette(self.sprite, self.glow_color)

@@ -18,7 +18,7 @@ from systems.sprites.pixel_art import cached, lerp, outline, scale, seeded, shad
 # Logical canvas: the screen at the world's pixel size, rounded up
 WIDTH = -(-s.SCREEN_WIDTH // s.SCALE)
 HEIGHT = -(-s.SCREEN_HEIGHT // s.SCALE)
-HORIZON = 118
+HORIZON = 142
 SUN = (150, HORIZON)
 SUN_RADIUS = 21
 
@@ -47,7 +47,7 @@ GOLD = (236, 190, 96)
 LEAF_RIM = (196, 132, 78)
 SILHOUETTE_DARK = (20, 16, 30)
 SILHOUETTE_LIGHT = (74, 58, 78)
-OLIVE_BASE = (40, 150)            # where the title olive's trunk meets the rock
+OLIVE_BASE = (40, 174)            # where the title olive's trunk meets the rock
 CLOUD = (120, 62, 108)
 CLOUD_LIT = (238, 146, 108)
 CLOUD_GLOW = (252, 190, 130)
@@ -109,7 +109,7 @@ def islands() -> pygame.Surface:
     """Distant island silhouettes on the horizon, lit on the sun-facing side."""
     surf = pygame.Surface((WIDTH, HORIZON + 1), pygame.SRCALPHA)
     rng = seeded("title_islands")
-    for left, right, peak in ((4, 112, 11), (186, 214, 5), (226, WIDTH, 7)):
+    for left, right, peak in ((4, 112, 11), (196, 226, 5), (238, WIDTH, 9)):
         pts = [(left, HORIZON)]
         for x in range(left, right + 1, 3):
             t = (x - left) / max(1, right - left)
@@ -215,24 +215,24 @@ def headland() -> pygame.Surface:
     """Cliff on the right with a small temple, catching the last light."""
     surf = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     rng = seeded("title_headland")
-    top = 96
-    pts = [(176, HEIGHT), (184, 160), (190, 132), (198, 112), (206, top + 2), (212, top),
-           (WIDTH, top - 2), (WIDTH, HEIGHT)]
+    top, left = 108, 316                # the plateau, and the foot of the cliff
+    ledges = [(left + 8, 184), (left + 14, 160), (left + 22, 140), (left + 30, top + 2)]
+    pts = [(left, HEIGHT), *ledges, (left + 36, top), (WIDTH, top - 2), (WIDTH, HEIGHT)]
     pygame.draw.polygon(surf, ROCK, pts)
     # Lit cliff face (facing the sun) and rock strata
-    for x0, y0 in ((184, 160), (190, 132), (198, 112), (206, top + 2)):
+    for x0, y0 in ledges:
         pygame.draw.line(surf, ROCK_LIT, (x0, y0), (x0 + 6, y0 + 10))
     for _ in range(60):
-        x, y = rng.randrange(190, WIDTH), rng.randrange(top + 4, HEIGHT)
+        x, y = rng.randrange(left + 14, WIDTH), rng.randrange(top + 4, HEIGHT)
         if surf.get_at((x, y)).a:
             pygame.draw.line(surf, ROCK_DARK if rng.random() < 0.7 else ROCK_LIT,
                              (x, y), (x + rng.randint(2, 6), y))
-    pygame.draw.line(surf, ROCK_LIT, (206, top + 2), (WIDTH, top - 2))
+    pygame.draw.line(surf, ROCK_LIT, (left + 30, top + 2), (WIDTH, top - 2))
     # Breakers at the foot of the cliff
-    for x in range(176, 200, 3):
+    for x in range(left, left + 24, 3):
         surf.set_at((x, HEIGHT - 26 + (x % 2)), (220, 200, 210))
 
-    _temple(surf, 212, top - 1)
+    _temple(surf, left + 46, top - 1)
     return outline(surf, ROCK_DARK)
 
 
@@ -241,7 +241,7 @@ def foreground() -> pygame.Surface:
     """Rocky outcrop with a gnarled olive, dark against the sunset."""
     surf = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     rng = seeded("title_olive")
-    ground = [(0, 148), (22, 145), (50, 149), (72, 158), (94, 174), (110, HEIGHT),
+    ground = [(0, 172), (22, 169), (50, 173), (72, 182), (94, 198), (110, HEIGHT),
               (0, HEIGHT)]
     pygame.draw.polygon(surf, ROCK_DARK, ground)
     for (x0, y0), (x1, y1) in zip(ground, ground[1:5]):

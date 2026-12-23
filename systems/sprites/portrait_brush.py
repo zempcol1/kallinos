@@ -19,15 +19,7 @@ FINE = 8
 
 GROUND = (28, 19, 17)           # the glaze around the figures
 SHEEN = (42, 29, 25)            # where it catches the light
-INK = (24, 15, 13)              # relief lines and dark hair
-STRAND = (112, 64, 40)          # single hairs drawn over the glaze
-CLAY = (212, 118, 66)
-CLAY_PALE = (232, 158, 104)     # cloth
-HONEY = (158, 80, 42)           # thinned glaze: muscles, light hair
-RED = (148, 38, 40)             # added colors, painted on after firing the figures
-RED_LIGHT = (188, 66, 56)
-CREAM = (240, 214, 174)
-GOLD = (236, 184, 88)
+INK = (24, 15, 13)              # relief lines
 
 Array = np.ndarray
 Point = tuple[float, float]

@@ -241,7 +241,7 @@ def _pots(pic: Picture, left: float, right: float, back: float, front: float,
         pottery.vessel(pic, left + 0.40 * wide, front - 1 - 2 * i, pottery.scaled(
             pottery.BOWL, 4.4, 5.6), pottery.TERRACOTTA if i % 2 else pottery.BUFF, i, *seed)
     for i in range(4):
-        _lamp(pic, left + (0.70 + 0.085 * i) * wide, front - 1.6 + 0.8 * (i % 2), i, *seed)
+        _lamp(pic, left + (0.70 + 0.085 * i) * wide, front - 1.6 + 0.8 * (i % 2))
 
 
 def _plate(pic: Picture, cx: float, base: float, r: float, *seed: object) -> None:
@@ -275,7 +275,7 @@ def _cup(pic: Picture, cx: float, base: float, r: float, *seed: object) -> None:
                    bands=((4.8, 6.1, "tongues", pottery.SLIP), (0, 3, "line", pottery.SLIP)))
 
 
-def _lamp(pic: Picture, cx: float, base: float, *seed: object) -> None:
+def _lamp(pic: Picture, cx: float, base: float) -> None:
     """A little oil lamp with its spout and thumb hole."""
     y, x = grid(pic.shape)
     pic.shade((((x - cx - 1) / 4.6) ** 2 + ((y - base) / 1.6) ** 2 < 1) & pic.mask, 0.4)
@@ -295,13 +295,13 @@ def _catch(pic: Picture, left: float, right: float, back: float, front: float,
     dice = rng("catch", *seed)
     for i in range(3):                              # breams side by side
         wares.fish(pic, left + 0.05 * wide + 3.0 * i, back + 3 + 4.4 * i, 19 - 2 * dice.random(),
-                   0.04 + 0.16 * (dice.random() - 0.5), wares.SILVER_FISH, i, *seed)
+                   0.04 + 0.16 * (dice.random() - 0.5), wares.SILVER_FISH)
     for i in range(3):
         wares.fish(pic, left + 0.555 * wide - 2.4 * i, back + 3.4 + 4 * i, 14.5, math.pi + 0.06
-                   + 0.2 * (dice.random() - 0.5), wares.RED_MULLET, i, *seed, deep=0.14)
+                   + 0.2 * (dice.random() - 0.5), wares.RED_MULLET, deep=0.14)
     for i in range(4):                              # and a handful of sardines
         wares.fish(pic, left + (0.595 + 0.034 * i) * wide, front - 1 - 1.4 * (i % 2), 10,
-                   -1.35 + 0.2 * i, wares.SILVER_FISH, i, *seed, deep=0.13)
+                   -1.35 + 0.2 * i, wares.SILVER_FISH, deep=0.13)
     for dx, dy, rx, ry in ((0.80, 5, 7, 5), (0.93, 6, 6, 4.6), (0.865, 9.6, 7, 4.8),
                            (0.775, 11.4, 4.6, 3.4), (0.955, 11.6, 4.6, 3.6)):
         wares.sponge(pic, left + dx * wide, back + dy, rx, ry, *seed)
@@ -310,7 +310,7 @@ def _catch(pic: Picture, left: float, right: float, back: float, front: float,
 def _hang_harvest(pic: Picture, left: float, right: float, line: float, *seed: object) -> None:
     wares.herbs(pic, left + 8, line + 2, 13, *seed)
     wares.garland(pic, right - 8, line + 2, 16, wares.GARLIC, 2.1, *seed)
-    _scale(pic, (left + right) / 2 + 20, line, *seed)
+    _scale(pic, (left + right) / 2 + 20, line)
 
 
 def _hang_pots(pic: Picture, left: float, right: float, line: float, *seed: object) -> None:
@@ -330,7 +330,7 @@ def _hang_catch(pic: Picture, left: float, right: float, line: float, *seed: obj
         wares.sponge(pic, x + dice.random() - 0.5, line + 4 + 4.6 * i, 3.6, 2.9, i, *seed)
 
 
-def _scale(pic: Picture, x: float, line: float, *seed: object) -> None:
+def _scale(pic: Picture, x: float, line: float) -> None:
     """A bronze balance: a beam, and two pans on threads."""
     bronze = joinery.STUD
     pic.paint(distance(pic.shape, [(x, line), (x, line + 4)]) < 0.6, joinery.REED.dark)

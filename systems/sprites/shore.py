@@ -127,7 +127,7 @@ def _load(pic: Picture, rail: Array, middle: float, half: float, *seed: object) 
     threads = ((x + y * 0.7 + 5 * folds) % 4 < 1.2) | ((x - y * 0.7 + 5 * folds) % 4 < 1.2)
     pic.paint(net, tones(light(heap + 3 * folds) - 0.24 + 0.15 * threads, fisher.NET,
                          speckle(shape, "net", *seed), 0.08))
-    for i, (dx, dy) in enumerate(((-12, -7), (-5, -11), (3, -10), (10, -6), (0, -5))):
+    for dx, dy in ((-12, -7), (-5, -11), (3, -10), (10, -6), (0, -5)):
         cork = dome(shape, cx + dx, cy + dy, 2.7, 2.3, 2.3)
         pic.paint(cork > 0.3, tones(light(cork) - 0.02, fisher.CORK))
     left, right = middle - half * 0.26, middle + half * 0.66

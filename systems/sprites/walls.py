@@ -90,7 +90,7 @@ def wall(pic: Picture, left: int, right: int, top: Array, base: int, *seed: obje
 
     # Cracks run out of the worn places
     dice = rng("cracks", *seed)
-    for wx, wy, rx, ry in worn:
+    for wx, wy, _, ry in worn:
         cx, cy, angle = wx, wy + ry * 0.6, 1.0 + dice.random()
         points = [(cx, cy)]
         for _ in range(4):

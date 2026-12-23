@@ -111,7 +111,7 @@ def _porch(pic: Picture, cx: float, base: int, beam_foot: float, *seed: object) 
     cx, base, beam_foot = cx - cut_x, base - cut_y, beam_foot - cut_y
     shape = pic.shape
     y, x = grid(shape)
-    foot, wall_foot, front = base - SHAFT, base - WALL, base - FLOOR
+    foot, wall_foot = base - SHAFT, base - WALL
     inner = BEAM - 3                                    # the side walls end here
     grain = speckle(shape, "porch", *seed, stretch=(1, 2))
 
@@ -405,7 +405,7 @@ def _offerings(pic: Picture, cx: float, base: int, *seed: object) -> None:
     pic.shade((dome(shape, cx + 122, top, 11, 4) > 0) & pic.mask, 0.36)
     pottery.hydria(pic, cx + 116, top + 1, 21, *seed)
     for index, (dx, y) in enumerate(((-118, middle), (-109, middle), (-101, middle), (76, low))):
-        _figurine(pic, cx + dx, y, index, *seed)
+        _figurine(pic, cx + dx, y, index)
     for index, dx in enumerate((-48, 47)):              # lamps, burnt out in the night
         pottery.vessel(pic, cx + dx, low + 0.5, ((0, 2.2), (1.4, 3.6), (3, 3.0)),
                        (pottery.TERRACOTTA, pottery.BUFF)[index], *seed, fill=(64, 40, 34))
@@ -432,7 +432,7 @@ def _basket(pic: Picture, cx: float, base: float, *seed: object) -> None:
     pic.paint(rim, tones(0.66 + 0.2 * ((x % 4) < 2) - 0.03 * (x - cx), joinery.WICKER))
 
 
-def _figurine(pic: Picture, cx: float, base: float, index: int, *seed: object) -> None:
+def _figurine(pic: Picture, cx: float, base: float, index: int) -> None:
     """A pressed clay woman, as long as a hand, bought from the potter for a prayer."""
     shape = pic.shape
     y, x = grid(shape)

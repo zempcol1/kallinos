@@ -117,7 +117,7 @@ def caper(pic: Picture, x: float, y: float, size: float, *seed: object) -> None:
         dot(pic, round(fx) + dx, round(fy) + dy, color)
 
 
-def grapes(pic: Picture, x: int, y: int, *seed: object, colors: Ramp = GRAPE) -> None:
+def grapes(pic: Picture, x: int, y: int, *seed: object) -> None:
     """A hanging bunch, wide at the top, each berry with its glint."""
     dice = rng("grapes", x, y, *seed)
     for row, berries in enumerate((3, 3, 2, 1)):
@@ -126,4 +126,4 @@ def grapes(pic: Picture, x: int, y: int, *seed: object, colors: Ramp = GRAPE) ->
             by = y + row * 2
             bright = 0.5 - 0.09 * berry - 0.05 * row + 0.1 * dice.random()
             for dx, dy, step in ((0, 0, 0.26), (1, 0, 0), (0, 1, -0.05), (1, 1, -0.24)):
-                dot(pic, bx + dx, by + dy, ramp_color(colors, bright + step))
+                dot(pic, bx + dx, by + dy, ramp_color(GRAPE, bright + step))

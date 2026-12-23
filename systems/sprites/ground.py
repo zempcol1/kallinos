@@ -139,8 +139,9 @@ def _slabs(wear: Array, base: Array, seed: str) -> Array:
     return mix(ground, faces, stones.astype(float))
 
 
-def _around(mask: Array, margin: int = 24) -> tuple[slice, slice]:
-    """The window of the picture that holds everything set in ``mask``."""
+def _around(mask: Array) -> tuple[slice, slice]:
+    """The window of the picture that holds everything set in ``mask``, with some space around."""
+    margin = 24
     rows, columns = np.flatnonzero(mask.any(axis=1)), np.flatnonzero(mask.any(axis=0))
     if not len(rows):
         return slice(0, 1), slice(0, 1)

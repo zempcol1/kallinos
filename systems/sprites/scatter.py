@@ -130,8 +130,9 @@ def _reed(variant: int) -> Picture:
 # ── Weeds and flowers ────────────────────────────────────────────────────────
 
 def _rosette(pic: Picture, seed: object, colors: Ramp, shape: str, leaves: int, length: float,
-             flat: float = 0.55, middle: tuple[float, float] | None = None) -> None:
+             middle: tuple[float, float] | None = None) -> None:
     """Broad leaves lying in a circle on the ground."""
+    flat = 0.55                                                     # seen from above, at a slant
     layer = Leaves(pic.shape, seed)
     x, y = middle or (pic.shape[1] / 2, pic.shape[0] - length * flat - 1)
     angle = np.linspace(0, math.tau, leaves, endpoint=False) + layer.rng.normal(0, 0.25, leaves)

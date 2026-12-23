@@ -126,8 +126,7 @@ def fit(shape: Shape, blocks: Sequence[Block], *seed: object, warp: float = 1.0,
 
 
 def stonework(stones: Stones, *seed: object, colors: tuple[Ramp, ...] = FIELDSTONES,
-              bevel: float = 2.8, joint: float = 0.55, bright: float = 0.0
-              ) -> tuple[Array, Array]:
+              bevel: float = 2.8, bright: float = 0.0) -> tuple[Array, Array]:
     """The colors of fitted stones and where they are (the rest is joint).
 
     Every stone gets its own kind, brightness, lean and a broken facet or two.
@@ -139,6 +138,7 @@ def stonework(stones: Stones, *seed: object, colors: tuple[Ramp, ...] = FIELDSTO
     dx, dy = x - stones.of(0), y - stones.of(1)
     owner = stones.owner
 
+    joint = 0.55                                # how much of a stone's rim the mortar takes
     inside = np.clip((stones.depth - joint + 0.4) / bevel, 0, 1)
     height = bevel * 0.8 * np.sqrt(1 - (1 - inside) ** 2)
     for _ in range(2):                          # flat breaks across the round of the stone

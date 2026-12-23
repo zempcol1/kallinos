@@ -207,9 +207,9 @@ def _inside(where: Array, reach: int) -> Array:
     return depth
 
 
-def _without_doors(where: Array, width: int = 20) -> Array:
-    """The floor without its narrow parts (openings in a wall, up to 2 × ``width`` px)."""
-    return grow(_inside(where, width) >= width, width, corners=True) & where
+def _without_doors(where: Array) -> Array:
+    """The floor without its narrow parts: openings in a wall, up to 40 px wide."""
+    return grow(_inside(where, 20) >= 20, 20, corners=True) & where
 
 
 def _courses(shape: Shape, heights: list[float], width: float, seed: str, colors: Ramp,

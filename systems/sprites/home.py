@@ -291,7 +291,7 @@ def _daily_things(pic: Picture, left: float, right: float, board: float, *seed: 
     pic.paint(slice_ & (face | lid) & (x > cx + 4 + 0.5 * (base - y)), CHEESE.deep)
     pottery.vessel(pic, left + 45, base, pottery.scaled(pottery.JUG, 15, 6.2), TERRACOTTA, "jug",
                    *seed, handles=((-1, 7, 14, 2.0),), bands=((7, 9.4, "wave", pottery.SLIP),))
-    _egg_basket(pic, right - 14, base, *seed)
+    _egg_basket(pic, right - 14, base)
 
 
 def _good_cups(pic: Picture, left: float, right: float, board: float, *seed: object) -> None:
@@ -314,18 +314,18 @@ def _good_cups(pic: Picture, left: float, right: float, board: float, *seed: obj
                        bands=((4.4, 6.2, "tongues", (186, 116, 80)),), worn=0.1)
 
 
-def _lid(pic: Picture, cx: float, y0: float, r: float, colors: Ramp = LOG_OLD) -> None:
+def _lid(pic: Picture, cx: float, y0: float, r: float) -> None:
     """A round wooden lid with a knob."""
     shape = pic.shape
     y, x = grid(shape)
     side = ((x - cx) / r) ** 2 + ((y - y0 - 1.6) / (r * 0.36)) ** 2 < 1
-    pic.paint(side, tones(0.30, colors, shape=shape))
+    pic.paint(side, tones(0.30, LOG_OLD, shape=shape))
     top = ((x - cx) / r) ** 2 + ((y - y0) / (r * 0.36)) ** 2 < 1
     pic.paint(top, tones(0.66 - 0.03 * (x - cx) + 0.3 * (fractal(shape, (1.6, 7), "lid", cx) - 0.5),
-                         colors))
+                         LOG_OLD))
     knob = dome(shape, cx, y0 - 1.4, 1.9, 1.7, 1.6)
     pic.shade(box(shape, cx - 1, y0, 4, 1), 0.3)
-    pic.paint(knob > 0, tones(light(knob), colors))
+    pic.paint(knob > 0, tones(light(knob), LOG_OLD))
 
 
 SACKING = Ramp((82, 66, 54), (120, 98, 74), (158, 132, 98), (188, 162, 124), (214, 192, 154))
@@ -345,7 +345,7 @@ def _sack(pic: Picture, cx: float, base: float, half: float, tall: float, *seed:
     pic.paint(body & (np.abs(up - 0.81) < 0.05), REED.dark)
 
 
-def _egg_basket(pic: Picture, cx: float, base: float, *seed: object) -> None:
+def _egg_basket(pic: Picture, cx: float, base: float) -> None:
     """A shallow wicker basket with this morning's eggs."""
     shape = pic.shape
     y, x = grid(shape)
@@ -364,10 +364,10 @@ GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), 
 DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 124))
 
 
-def _garlic(pic: Picture, x: int, y: int, *seed: object, bulbs: int = 4) -> None:
+def _garlic(pic: Picture, x: int, y: int, *seed: object) -> None:
     """A short braid of garlic on a nail."""
     dice = rng("garlic", *seed)
-    for step in range(bulbs):
+    for step in range(4):
         for side in (-1, 1):
             cx, cy = x + side * 1.7 + 0.5, y + 2 + step * 3.0 + (side > 0) * 1.2
             bulb = dome(pic.shape, cx, cy, 2.1, 1.9, 2)
@@ -375,7 +375,7 @@ def _garlic(pic: Picture, x: int, y: int, *seed: object, bulbs: int = 4) -> None
                                       GARLIC))
         greenery.dot(pic, x, y + 3 + step * 3, (150, 128, 92))
     for dx, dy in ((-1, 0), (0, 1), (1, 0), (2, 2)):        # the dry stalks at its end
-        greenery.dot(pic, x + dx, y + 2 + bulbs * 3 + dy, STRAW.mid)
+        greenery.dot(pic, x + dx, y + 14 + dy, STRAW.mid)
 
 
 def _herbs(pic: Picture, x: int, y: int, *seed: object) -> None:

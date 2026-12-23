@@ -63,7 +63,7 @@ def cloth(pic: Picture, where: Array, across: Array, along: Array, value: Array,
     its folds. ``worn`` (0 to 1) lets the dye fade in patches.
     """
     shape = pic.shape
-    across, along = across + 700, along
+    across = across + 700
     rib = 0.045 * (np.floor(across) % 2) - 0.03 * (np.floor(along) % 2)
     value = value + rib + 0.10 * (fractal(shape, (3, 13), "yarn", *seed) - 0.5)
     grain = speckle(shape, "wool", *seed, stretch=(1, 2))
@@ -124,7 +124,7 @@ def _owl(pic: Picture, cx: int, top: int, end: Array, value: Array) -> None:
                 greenery.dot(pic, px, py, greenery.ramp_color(dyes[mark], bright))
 
 
-def _sprig(pic: Picture, x: int, y: int, end: Array) -> None:
+def _sprig(pic: Picture, x: int, y: int) -> None:
     """The olive twig beside Athena's owl."""
     for step in range(12):
         greenery.dot(pic, x + step // 4, y + step, OLIVE.dark)
@@ -188,7 +188,7 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
         cloth(pic, side, across, along, value - 0.04, MADDER, (), *seed)
     middle = (x0 + x1) // 2
     _owl(pic, middle, top + 22, woven, value)
-    _sprig(pic, middle - 21, top + 26, woven)
+    _sprig(pic, middle - 21, top + 26)
     pic.paint(sheet & (y > woven[None, :] - 1.4), FLEECE.glow)
     pic.shade((x > x0) & (x < x1) & (y >= woven[None, :]) & (y < woven[None, :] + 2), 0.4)
 

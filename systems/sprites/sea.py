@@ -114,9 +114,9 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
     return _wrack(color, land, inside, seed), inside
 
 
-def _pebbles(ground: Array, density: Array, land: Array, seed: str, cell: int = 6) -> Array:
+def _pebbles(ground: Array, density: Array, land: Array, seed: str) -> Array:
     """Small round stones pressed into the sand, each with its own color and a lit side."""
-    shape = density.shape
+    shape, cell = density.shape, 6
     rows, columns = shape[0] // cell + 3, shape[1] // cell + 3
     dice = rng("pebbles", seed)
     center_y = (np.arange(rows)[:, None] - 1 + 0.2 + 0.6 * dice.random((rows, columns))) * cell

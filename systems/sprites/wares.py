@@ -61,7 +61,7 @@ def fruit(pic: Picture, x: float, y: float, r: float, colors: Ramp, bright: floa
 
 
 def heap(pic: Picture, cx: float, cy: float, rx: float, ry: float, high: float, r: float,
-         colors: Sequence[Ramp], *seed: object, squash: float = 1.0) -> None:
+         colors: Sequence[Ramp], *seed: object) -> None:
     """Round fruit piled over an ellipse, ``high`` px in the middle; back to front."""
     dice = rng("heap", cx, cy, *seed)
     pic.paint(ellipse(pic.shape, cx, cy - high * 0.3, rx * 0.86, ry + high * 0.4), colors[0].deep)
@@ -77,7 +77,7 @@ def heap(pic: Picture, cx: float, cy: float, rx: float, ry: float, high: float, 
             spots.append((cx + u * rx + dice.normal(0, 0.35), cy + v * ry - lift, u, v))
     for x, y, u, v in sorted(spots, key=lambda spot: spot[3]):
         fruit(pic, x, y, r * (0.88 + 0.24 * dice.random()), colors[dice.integers(len(colors))],
-              0.10 - 0.12 * u - 0.08 * v + 0.10 * (dice.random() - 0.5), squash)
+              0.10 - 0.12 * u - 0.08 * v + 0.10 * (dice.random() - 0.5))
 
 
 def basket(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: object,
@@ -135,15 +135,6 @@ def grape_basket(pic: Picture, cx: float, base: float, rx: float, tall: float,
     leaves.onto(pic, greenery.VINE, shade=0.4)
 
 
-def onion(pic: Picture, x: float, y: float, r: float, *seed: object, lean: float = 0.0) -> None:
-    """A golden onion with its dry neck."""
-    fruit(pic, x, y, r, ONION, 0.04, 0.9)
-    greenery.dot(pic, int(x + lean), int(y - r), ONION.light)
-    greenery.dot(pic, int(x + lean * 1.6), int(y - r - 1), ONION.mid)
-    for dx in (-1, 1):                              # the skin's veins
-        greenery.dot(pic, int(x + dx * r * 0.4), int(y), ONION.dark if dx > 0 else ONION.mid)
-
-
 def garland(pic: Picture, x: float, top: float, length: float, colors: Ramp, r: float,
             *seed: object) -> None:
     """Garlic (or small onions) plaited on a string that hangs from ``top``."""
@@ -195,8 +186,7 @@ def loaf(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: ob
     pic.paint(flour, CRUST.glow, 0.6)
 
 
-def cheese(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: object,
-           cut: bool = True) -> None:
+def cheese(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: object) -> None:
     """A fresh round cheese with the pattern of its basket; a wedge has been sold."""
     y, x = grid(pic.shape)
     top, ry = base - tall - rx * 0.36, rx * 0.42
@@ -206,18 +196,17 @@ def cheese(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: 
     pic.paint(side, tones(0.50 - 0.20 * (x - cx) / rx - ribs, CHEESE))
     pic.paint(ellipse(pic.shape, cx, top, rx, ry), tones(
         0.80 + 0.1 * (noise(pic.shape, 3, "curd", cx, *seed) - 0.5), CHEESE))
-    if cut:
-        angle = np.arctan2((y - top) / ry, (x - cx) / rx)
-        wedge = ellipse(pic.shape, cx, top, rx + 0.4, ry + 0.4) & (angle > 0.5) & (angle < 1.35)
-        face = np.zeros(pic.shape, bool)
-        for down in range(int(tall)):
-            face[down:] |= wedge[:pic.shape[0] - down]
-        pic.paint(face & (side | wedge), tones(0.34, CHEESE, shape=pic.shape))
-        pic.paint(face & (side | wedge) & (x > cx + 3), tones(0.60, CHEESE, shape=pic.shape))
+    angle = np.arctan2((y - top) / ry, (x - cx) / rx)
+    wedge = ellipse(pic.shape, cx, top, rx + 0.4, ry + 0.4) & (angle > 0.5) & (angle < 1.35)
+    face = np.zeros(pic.shape, bool)
+    for down in range(int(tall)):
+        face[down:] |= wedge[:pic.shape[0] - down]
+    pic.paint(face & (side | wedge), tones(0.34, CHEESE, shape=pic.shape))
+    pic.paint(face & (side | wedge) & (x > cx + 3), tones(0.60, CHEESE, shape=pic.shape))
 
 
 def napkin(pic: Picture, x0: float, x1: float, back: float, front: float, hang: float,
-           *seed: object, colors: Ramp = CLOTH, border: Color | None = None) -> None:
+           *seed: object, border: Color | None = None) -> None:
     """A linen cloth laid over a table's edge at ``front``, hanging down unevenly."""
     shape = pic.shape
     y, x = grid(shape)
@@ -228,8 +217,8 @@ def napkin(pic: Picture, x0: float, x1: float, back: float, front: float, hang: 
         & (y > back + slant) & (y <= front)
     hanging = (x > x0 + slant * 0.6) & (x < x1 + slant * 0.6) & (y > front) \
         & (y < front + hang + 2.4 * slant)
-    pic.paint(lying, tones(0.72 + 0.34 * (folds - 0.5), colors))
-    pic.paint(hanging, tones(light(3.4 * folds) - 0.22, colors))
+    pic.paint(lying, tones(0.72 + 0.34 * (folds - 0.5), CLOTH))
+    pic.paint(hanging, tones(light(3.4 * folds) - 0.22, CLOTH))
     pic.shade(hanging & (y < front + 1), 0.15)
     if border:
         stripe = hanging & (y > front + hang + 2.4 * slant - 2.6) \
@@ -240,7 +229,7 @@ def napkin(pic: Picture, x0: float, x1: float, back: float, front: float, hang: 
 # ── From the sea ─────────────────────────────────────────────────────────────
 
 def fish(pic: Picture, x: float, y: float, length: float, angle: float = 0.0,
-         colors: Ramp = SILVER_FISH, *seed: object, deep: float = 0.17) -> None:
+         colors: Ramp = SILVER_FISH, deep: float = 0.17) -> None:
     """A fish on its side, its head at (x, y), the tail ``length`` px away along ``angle``."""
     py, px = grid(pic.shape)
     cos, sin = math.cos(angle), math.sin(angle)

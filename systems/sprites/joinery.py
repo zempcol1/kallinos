@@ -95,11 +95,11 @@ def planks(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
     whole.put(pic, cut_x, cut_y)
 
 
-def studs(pic: Picture, xs: list[int], y: int, colors: Ramp = STUD) -> None:
+def studs(pic: Picture, xs: list[int], y: int) -> None:
     """A row of round nail heads, 2 px each, with a shadow under them."""
     for x in xs:
-        pic.color[y, x], pic.color[y, x + 1] = colors.glow, colors.light
-        pic.color[y + 1, x], pic.color[y + 1, x + 1] = colors.mid, colors.dark
+        pic.color[y, x], pic.color[y, x + 1] = STUD.glow, STUD.light
+        pic.color[y + 1, x], pic.color[y + 1, x + 1] = STUD.mid, STUD.dark
         pic.shade(_spot(pic, x, y + 2, 3, 1), 0.45)
 
 

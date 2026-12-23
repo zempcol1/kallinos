@@ -43,8 +43,8 @@ def cuts(left: float, right: float, size: float, *seed: object) -> Array:
 
 
 def dressed(pic: Picture, left: float, right: float, top: float, bottom: float, size: float,
-            *seed: object, colors: Ramp = LIMESTONE, rows: int = 1, bright: float = 0.0,
-            bevel: float = 1.6, rough: float = 1.5) -> None:
+            *seed: object, rows: int = 1, bright: float = 0.0, bevel: float = 1.6,
+            rough: float = 1.5) -> None:
     """Courses of squared blocks, each with its own tone; the joints are fine and chipped."""
     whole, (pic, cut_x, cut_y) = pic, pic.cut(left - 1, top - 1, right - left + 2, bottom - top + 2)
     left, right, top, bottom = left - cut_x, right - cut_x, top - cut_y, bottom - cut_y
@@ -73,7 +73,8 @@ def dressed(pic: Picture, left: float, right: float, top: float, bottom: float, 
         + rough * fractal(shape, 6, "tooled", *seed)
     value = light(height) - 0.05 + bright + 0.13 * (own[ident % 997] - 0.5)
     value += 0.16 * (fractal(shape, (16, 24), "weather", *seed) - 0.5)
-    color = tones(value, colors, speckle(shape, "tooled", *seed, stretch=(1, 2)), 0.045, steps=11)
+    color = tones(value, LIMESTONE, speckle(shape, "tooled", *seed, stretch=(1, 2)), 0.045,
+                  steps=11)
     pic.paint(where, color)
     joint = where & (edge < 0.62) & (noise(shape, 6, "mortar", *seed) > 0.22)
     pic.shade(joint, 0.40)
@@ -91,8 +92,8 @@ def weathered(pic: Picture, where: Array, *seed: object, amount: float = 0.5) ->
 
 
 def bare(pic: Picture, where: Array, limit: float, *seed: object, cell: float = 9,
-         more: Array | float = 0.0) -> Array:
-    """Let the stucco come off in flakes; returns where the stone shows (``more`` = likelier)."""
+         more: Array | float = 0.0) -> None:
+    """Let the stucco come off in flakes, so that the stone shows (``more`` = likelier)."""
     shape = pic.shape
     loss = 0.7 * fractal(shape, cell, "flakes", *seed) + 0.3 * noise(shape, 3, "nibbled", *seed)
     gone = where & (loss + more > limit)
@@ -107,12 +108,10 @@ def bare(pic: Picture, where: Array, limit: float, *seed: object, cell: float = 
     rim = np.zeros(shape, bool)
     rim[:-1, :-1] = gone[1:, 1:]
     pic.color = np.where((rim & shell)[..., None], mix(pic.color, STUCCO.glow, 0.35), pic.color)
-    return gone
 
 
 def column(pic: Picture, cx: float, foot: float, tall: float, low: float, high: float,
-           *seed: object, flutes: int = 20, capital: float = 13, spread: float = 1.5,
-           colors: Ramp = STUCCO) -> None:
+           *seed: object, flutes: int = 20, capital: float = 13, spread: float = 1.5) -> None:
     """A Doric column without a base: a fluted, swelling shaft, a round cushion, a square slab.
 
     ``foot`` is the y of the middle of its lowest circle, ``tall`` its height with the capital,
@@ -155,7 +154,7 @@ def column(pic: Picture, cx: float, foot: float, tall: float, low: float, high: 
     value -= 0.10 * np.clip(turn, 0, 2)                 # the side away from the sun
     value += 0.18 * (fractal(shape, (30, 11), "age", *seed) - 0.5)
     grain = speckle(shape, "stucco", *seed, stretch=(2, 1))
-    part.paint(body, tones(value, colors, grain, 0.035, steps=13))
+    part.paint(body, tones(value, STUCCO, grain, 0.035, steps=13))
     dice = rng("drums", *seed)
     for joint in np.cumsum(neck * (0.20 + 0.06 * dice.random(4))):      # drum on drum
         seam = shaft & (np.abs(level - joint) < 0.6) & (noise(shape, 4, "seam", *seed) > 0.35)
@@ -175,7 +174,7 @@ def column(pic: Picture, cx: float, foot: float, tall: float, low: float, high: 
     face = light(1.2 * fractal(shape, 5, "slab", *seed)) + 0.03
     face = face + 0.12 * (y < plate_top + 1.2) - 0.16 * (y > plate_foot - 1.2) \
         - 0.12 * (dx > slab - 1.4) + 0.08 * (dx < -slab + 1.2)
-    part.paint(square, tones(face, colors, grain, 0.04, steps=13))
+    part.paint(square, tones(face, STUCCO, grain, 0.04, steps=13))
     bare(part, square, 0.74, "slab", *seed, cell=6)
     pic.put(part, cut_x, cut_y)
 
@@ -217,16 +216,16 @@ def hanging(x0: float, x1: float, y: float, sag: float, count: int = 9
     return [(x0 + (x1 - x0) * t, y + sag * 4 * t * (1 - t)) for t in share]
 
 
-def fillet(pic: Picture, x: float, y: float, long: float, *seed: object, colors: Ramp = RED,
-           width: float = 1.0) -> None:
+def fillet(pic: Picture, x: float, y: float, long: float, *seed: object, colors: Ramp = RED
+           ) -> None:
     """A woollen ribbon tied to a gift; it hangs down and turns in the wind."""
     dice = rng("fillet", x, y, *seed)
     sway = 1.4 * (dice.random() - 0.3)
     points = [(x, y), (x + sway, y + long * 0.35), (x - sway * 0.4, y + long * 0.7),
               (x + sway * 0.7, y + long)]
-    line = distance(pic.shape, points, width + 4)
-    pic.shade((distance(pic.shape, [(px + 1.5, py + 1) for px, py in points], width + 4) < width)
-              & pic.mask, 0.24)
+    line = distance(pic.shape, points, 5)
+    pic.shade((distance(pic.shape, [(px + 1.5, py + 1) for px, py in points], 5) < 1) & pic.mask,
+              0.24)
     py, _ = grid(pic.shape)
-    pic.paint(line < width, tones(0.62 - 0.20 * np.sin((py - y) * 0.8), colors))
+    pic.paint(line < 1, tones(0.62 - 0.20 * np.sin((py - y) * 0.8), colors))
 

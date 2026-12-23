@@ -253,7 +253,7 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
     pic.shade(ellipse(pic.shape, bed_x + 1, bed_y + 1, 15, 5.4) & slab, 0.44)
     # Woven bags full of mash, one on the other, dripping
     level = bed_y - 0.5
-    for i in range(5):
+    for _ in range(5):
         rx, high = 12.8 - 2.2 * dice.random(), 3.8 + 0.8 * dice.random()
         shift = 2.4 * (dice.random() - 0.5)
         pic.shade(ellipse(pic.shape, bed_x + shift + 0.6, level + 1, rx + 0.8, 5) & pic.mask, 0.6)
@@ -626,7 +626,7 @@ def drying_rack(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
             size = 15 + 3 * dice.random()
             pic.paint(distance(shape, [(fx, top + 1), (fx, top + 5)]) < 0.7, joinery.REED.dark)
             wares.fish(pic, fx, top + 4 + size, size, -1.57 + 0.14 * (dice.random() - 0.5),
-                       wares.DRY_FISH if i % 3 else wares.SILVER_FISH, i, *seed, deep=0.16)
+                       wares.DRY_FISH if i % 3 else wares.SILVER_FISH, deep=0.16)
         pic.outline(0.5, 0.16)
         return pic.surface()
     back, front = foot - 23, foot - 9

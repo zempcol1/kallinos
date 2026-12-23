@@ -140,7 +140,7 @@ def _workshop(pic: Picture, left: int, right: int, base: int, *seed: object) -> 
             if place > right - 14:
                 break
     _wheel(pic, left + 25, base - 1, *seed)
-    _clay_heap(pic, right - 17, base - 2, *seed)
+    _clay_heap(pic, right - 17, base - 2)
     joinery.pole(pic, [(left + 3, base + 3, 3.1), (left + 4, base - 28, 2.7),
                        (left + 3, base - 57, 2.6)], "post", *seed)
     slope = roofing.Slope(crest, foot, left - 5, right + 6, 4.4)
@@ -193,7 +193,7 @@ def _wheel(pic: Picture, cx: float, base: float, *seed: object) -> None:
                    WET_CLAY, "thrown", *seed, bright=0.04)
 
 
-def _clay_heap(pic: Picture, cx: float, base: float, *seed: object) -> None:
+def _clay_heap(pic: Picture, cx: float, base: float) -> None:
     """Clay from the river bed, kneaded into loaves and kept wet."""
     shape = pic.shape
     for dx, dy, rx, ry in ((-6, 0, 7.5, 5), (6, 0, 7, 5.2), (0, -5.5, 7, 5)):

@@ -148,7 +148,7 @@ def pediment(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
 
     relief = Picture(shape[1], shape[0])
     _branches(relief, gable, floor, *seed)
-    _serpents(relief, gable, floor, *seed)
+    _serpents(relief, gable, floor)
     owl(relief, gable.cx, floor - 1, *seed)
     fallen = np.zeros(shape, bool)
     fallen[2:, 2:] = relief.mask[:-2, :-2]
@@ -195,7 +195,7 @@ def _branches(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
             pic.mould(fruit, greenery.GRAPE, -0.02, above=0.3)
 
 
-def _serpents(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
+def _serpents(pic: Picture, gable: Gable, floor: float) -> None:
     """The house snakes of Athena fill the corners, heads raised to the branch."""
     y, x = grid(pic.shape)
     for side in (-1, 1):
@@ -351,8 +351,7 @@ def palmette(pic: Picture, cx: float, base: float, tall: float, *seed: object) -
     pic.stamp(whole, 0, 0)
 
 
-def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ramp = STUCCO,
-           hair: Ramp = HAIR) -> None:
+def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, hair: Ramp = HAIR) -> None:
     """A painted sphinx sitting upright, about 27 px tall, looking right (``flip``: left)."""
     box_w, box_h = 30, 33
     whole = Picture(box_w, box_h)
@@ -362,9 +361,9 @@ def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ram
     def place(*points: tuple[float, float, float]) -> list[tuple[float, float, float]]:
         return [(2 + x, box_h - 29 + y, r) for x, y, r in points]
 
-    def part(*points: tuple[float, float, float], paint: Ramp = colors, bright: float = 0.0,
-             opacity: float = 1.0) -> None:
-        whole.mould(limb(shape, place(*points)), paint, bright, grain, opacity=opacity)
+    def part(*points: tuple[float, float, float], paint: Ramp = STUCCO, bright: float = 0.0
+             ) -> None:
+        whole.mould(limb(shape, place(*points)), paint, bright, grain)
 
     part((4, 24, 1.2), (0.8, 21, 1.1), (1.0, 16.5, 1.0), (3.4, 14.4, 0.9), bright=-0.08)
     part((14.2, 15, 1.8), (14.0, 21, 1.5), (14.4, 26, 1.4), (17, 26.3, 1.1), bright=-0.26)
@@ -385,7 +384,7 @@ def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ram
     part((14.0, 2.2, 1.9), (17.8, 0.9, 1.5), paint=hair, bright=0.05)
     part((14.6, -0.4, 1.1), (18.0, -0.9, 1.1), paint=RED)
     for x, y, color in ((18.6, 4.4, GLAZE.deep), (19.2, 6.8, RED.dark), (18.4, 6.8, RED.mid),
-                        (20.4, 5.4, colors.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
+                        (20.4, 5.4, STUCCO.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
         (px, py, _), = place((x, y, 0))
         greenery.dot(whole, int(px), int(py), color)
     whole.outline(0.6, 0.3)
@@ -485,8 +484,8 @@ def _inscription(pic: Picture, cx: float, top: float, text: str = "ΑΘΗΝΑΙ"
 
 
 def entablature(pic: Picture, left: float, right: float, foot: float, middles: list[float],
-                *seed: object) -> float:
-    """The beam on the columns, frieze and cornice, from ``foot`` up; returns the cornice's top."""
+                *seed: object) -> None:
+    """The beam on the columns, frieze and cornice, from ``foot`` up."""
     shape = pic.shape
     y, x = grid(shape)
     grain = speckle(shape, "beam", *seed, stretch=(1, 2))
@@ -535,5 +534,4 @@ def entablature(pic: Picture, left: float, right: float, foot: float, middles: l
     pic.paint(top, tones(0.80 + 0.3 * (fractal(shape, 5, "crest", *seed) - 0.5), LIMESTONE, grain,
                          0.05))
     weathered(pic, beam | face | top, "beam", *seed, amount=0.7)
-    return crest
 

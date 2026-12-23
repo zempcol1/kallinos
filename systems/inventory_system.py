@@ -32,7 +32,7 @@ class Inventory:
         self._counts[item_id] = self._counts.get(item_id, 0) + count
 
     def collect(self, item_id: str, count: int = 1) -> None:
-        """Add something found, given or bought: gear goes into its slot at once if that is empty."""
+        """Add something found or given; gear goes into its slot at once if that is empty."""
         self.add_item(item_id, count)
         if self.equipped(content.items()[item_id]["type"]) is None:
             self.equip(item_id)

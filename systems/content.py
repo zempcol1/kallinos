@@ -24,7 +24,7 @@ def load_json(*parts: str) -> dict:
     """Read a JSON file below ``assets/data``, e.g. ``load_json("maps", "village.json")``."""
     path = os.path.join(s.DATA_DIR, *parts)
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError as error:
         raise ContentError(f"Missing data file: {path}") from error
@@ -138,5 +138,5 @@ def has_map(name: str) -> bool:
 
 
 def load_script(script_id: str) -> dict:
-    """The data (text, ids, positions) for a map script."""
+    """A map's script file (see ``story/story_file.py``)."""
     return load_json("scripts", f"{script_id}.json")

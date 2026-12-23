@@ -398,7 +398,8 @@ class Exploration(State):
         on_top = self.game.state_machine.current is self
         if self._target is not None and on_top:
             self._render_prompt(surface, cam_x, cam_y)
-        self._render_hud(surface, show_controls=on_top and not self.script_running)
+        if on_top:
+            self._render_hud(surface, show_controls=not self.script_running)
 
         toast = self._current_toast()
         if toast:
@@ -414,7 +415,7 @@ class Exploration(State):
         surface.blit(bubble, bubble.get_rect(midbottom=(x - cam_x, y - cam_y + bob)))
 
     def _render_hud(self, surface: pygame.Surface, show_controls: bool) -> None:
-        """Where we are and what to do (top), the keys (bottom; not under dialogue)."""
+        """Where we are and what to do (top), the keys (bottom)."""
         if not self._hud:
             return
         size = s.SCREEN_WIDTH, self.HUD_STRIP

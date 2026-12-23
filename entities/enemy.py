@@ -20,7 +20,6 @@ class Enemy:
     def __init__(self, data: dict) -> None:
         self.id: str = data["id"]
         self.name: str = data["name"]
-        self.description: str = data.get("description", "")
         self.type: str = data.get("type", "beast")
         self.max_hp: int = data["hp"]
         self.hp: int = data["hp"]

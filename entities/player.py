@@ -34,7 +34,7 @@ class Player(Character):
                     "up_left": (-0.7, -0.7), "up_right": (0.7, -0.7),
                     "down_left": (-0.7, 0.7), "down_right": (0.7, 0.7)}
 
-    def __init__(self, tile_x: int, tile_y: int) -> None:
+    def __init__(self, tile_x: float, tile_y: float) -> None:
         super().__init__(tile_x, tile_y, PLAYER_LOOK)
 
         # Stats (growth per level is in combat.json, see systems/progression.py)

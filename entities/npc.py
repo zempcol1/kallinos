@@ -23,7 +23,7 @@ class NPC(Character):
     STROLL = 0.8        # walks this much slower than the player
     LOOK_KEYS = {spec.name for spec in fields(Look)} - {"tunic"}   # which is called ``color``
 
-    def __init__(self, npc_id: str, name: str, tile_x: int, tile_y: int,
+    def __init__(self, npc_id: str, name: str, tile_x: float, tile_y: float,
                  look: Look, dialogue: list | None = None, facing: str = "down") -> None:
         super().__init__(tile_x, tile_y, look)
         self.id = npc_id
@@ -43,11 +43,11 @@ class NPC(Character):
         return cls(data["id"], data["name"], data["x"], data["y"], look,
                    data.get("dialogue"), data.get("facing", "down"))
 
+    # ── Interactable (people with something to say) ──────────────────────────
+
     def interaction_rect(self) -> pygame.Rect:
         """The feet box grown by half a tile: talk from any side."""
         return self.rect.inflate(s.TILE // 2, s.TILE // 2)
-
-    # ── Interactable (people with something to say) ──────────────────────────
 
     def in_reach(self, player: Player) -> bool:
         return (self.visible and bool(self.dialogue)

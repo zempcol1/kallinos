@@ -12,7 +12,7 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import controls
-from systems.sprites import Look, continue_arrow, laurel
+from systems.sprites import PORTRAIT_SIZE, Look, continue_arrow, laurel
 from ui.menu import Menu
 from ui.portraits import draw_portrait
 from ui.widgets import draw_panel, draw_shadowed_text, font, wrap_text
@@ -58,7 +58,6 @@ class Dialogue(State):
 
     BOX_SIZE = (768, 128)
     MARGIN = 16             # between the box and the screen's bottom edge
-    PORTRAIT_FRAME = 96
     PORTRAIT_X = 16         # portrait frame offset from the box's left edge
     PORTRAIT_GAP = 20       # between the portrait and the text
     TEXT_MARGIN = 24
@@ -115,7 +114,7 @@ class Dialogue(State):
     def _text_x(self, speaker: str) -> int:
         """Where the text starts: right of the portrait, if the speaker has one."""
         if speaker in self._looks:
-            return self._box.x + self.PORTRAIT_X + self.PORTRAIT_FRAME + self.PORTRAIT_GAP
+            return self._box.x + self.PORTRAIT_X + PORTRAIT_SIZE + self.PORTRAIT_GAP
         return self._box.x + self.TEXT_MARGIN
 
     def _paginate(self, speaker: str, text: str, mood: str | None = None) -> list[_Page]:
@@ -257,7 +256,7 @@ class Dialogue(State):
 
     def _draw_portrait(self, surface: pygame.Surface, box: pygame.Rect, look: Look) -> None:
         """Framed bust at the left of the box."""
-        frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
+        frame = pygame.Rect(0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE)
         frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
         mouth = lids = 0
         if self._typing:

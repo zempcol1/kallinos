@@ -56,18 +56,26 @@ class Standing:
     ``foot`` is what gathers at its base (see ``ObjectType``); trees drop leaves or needles.
     ``height`` is how tall a boxy thing (house, wall) stands, in px. Without one the object
     counts as upright and flat, like a tree, and throws the shadow of its own outline; 0 is
-    a terrace wall, with higher ground behind it.
+    a terrace wall, with higher ground behind it. Several heights are one per footprint.
     """
 
     sprite: pygame.Surface
     rect: pygame.Rect
     footprints: list[pygame.Rect]
     foot: str | None
-    height: int | None = None
+    height: int | tuple[int, ...] | None = None
 
     @property
     def base(self) -> int:
         return max((f.bottom for f in self.footprints), default=self.rect.bottom)
+
+    @property
+    def heights(self) -> tuple[int, ...]:
+        """How tall the thing is above each of its footprints; empty if it is flat."""
+        if self.height is None:
+            return ()
+        return self.height if isinstance(self.height, tuple) else \
+            (self.height,) * len(self.footprints)
 
     @property
     def litter(self) -> str | None:
@@ -196,7 +204,8 @@ class Terrain:
         if thing.height is None:
             self._cast_outline(thing)
         else:
-            self._cast_box(thing.footprints, thing.height)
+            for f, height in zip(thing.footprints, thing.heights, strict=True):
+                self._cast_box(f, height)
         for f in thing.footprints:
             if thing.height == 0:                       # the ground behind is level with it
                 f = pygame.Rect(f.x, f.bottom - 8, f.w, 8)
@@ -249,19 +258,18 @@ class Terrain:
             x, y = _thrown(base - row)
             self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0, bool(thing.litter))
 
-    def _cast_box(self, footprints: list[pygame.Rect], height: int) -> None:
+    def _cast_box(self, f: pygame.Rect, height: int) -> None:
         """The shadow of something as deep as its footprint and ``height`` px tall.
 
         Above the walls of a building the shadow narrows towards the ridge of the roof.
         """
         ridge = ROOF_RISE if height > BUILDING else 0
-        for f in footprints:
-            for rise in range(0, height + ridge, 2):
-                x, y = _thrown(rise)
-                eave = round(f.h / 2 * max(0, rise - height) / ridge) if ridge else 0
-                left, top = max(0, f.x + x), max(0, f.y + y + eave)
-                if f.right + x > left and f.bottom + y - eave > top:
-                    self._shade[top:f.bottom + y - eave, left:f.right + x] = 1.0
+        for rise in range(0, height + ridge, 2):
+            x, y = _thrown(rise)
+            eave = round(f.h / 2 * max(0, rise - height) / ridge) if ridge else 0
+            left, top = max(0, f.x + x), max(0, f.y + y + eave)
+            if f.right + x > left and f.bottom + y - eave > top:
+                self._shade[top:f.bottom + y - eave, left:f.right + x] = 1.0
 
     def _darken(self, y: int, x: int, where: Array, amount: Array | float,
                 leafy: bool = False) -> None:
@@ -279,7 +287,7 @@ class Terrain:
     def leaf_shade(self, thing: Standing) -> Array | None:
         """How deep a low thing (bench, wall) lies in the shade of trees, per sprite pixel."""
         spot = thing.rect.clip(pygame.Rect((0, 0), self.shape[::-1]))
-        if thing.height is None or thing.height > LOW or not spot:
+        if thing.height is None or max(thing.heights, default=0) > LOW or not spot:
             return None
         shade = np.zeros((thing.rect.h, thing.rect.w))
         inside = spot.move(-thing.rect.x, -thing.rect.y)

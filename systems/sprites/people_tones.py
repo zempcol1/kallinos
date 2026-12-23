@@ -1,4 +1,4 @@
-"""The tones of people: rich ramps for the map figures, four flat tones for the portraits."""
+"""The tones of the people on the map: ramps of skin, hair and cloth."""
 
 from __future__ import annotations
 
@@ -41,13 +41,9 @@ class Cloth(NamedTuple):
     glow: Color
 
 
-class Flat(NamedTuple):
-    """The few tones of a drawn shape and its contour."""
-
-    light: Color
-    base: Color
-    shade: Color
-    line: Color
+def is_white(hair: Color) -> bool:
+    """Whether hair counts as white with age."""
+    return sum(hair[:3]) > _WHITE_HAIR
 
 
 @cached
@@ -61,7 +57,7 @@ def skin_tones(skin: Color) -> Skin:
 @cached
 def hair_tones(hair: Color) -> Hair:
     """Six tones of hair. White hair is shaded in violet greys, dark hair shines warm."""
-    if sum(hair[:3]) > _WHITE_HAIR:
+    if is_white(hair):
         return Hair(gap=(92, 80, 98), dark=(132, 120, 132), mid=(176, 166, 168),
                     light=(212, 204, 196), shine=(236, 230, 216), tip=(250, 246, 232))
     sun = (255, 186, 108)
@@ -77,27 +73,3 @@ def cloth_tones(cloth: Color) -> Cloth:
     return Cloth(deep=lerp(cloth, (40, 24, 50), 0.58), dark=lerp(cloth, (70, 48, 66), 0.36),
                  mid=lerp(cloth, (120, 96, 90), 0.1), light=lerp(cloth, (250, 232, 196), 0.24),
                  glow=lerp(cloth, (255, 246, 220), 0.55))
-
-
-# ── Portraits ────────────────────────────────────────────────────────────────
-
-@cached
-def drawn_skin(skin: Color) -> Flat:
-    return Flat(lerp(skin, (255, 216, 168), 0.7), lerp(skin, (255, 206, 156), 0.4),
-                lerp(skin, (170, 90, 78), 0.3), lerp(skin, (88, 30, 30), 0.7))
-
-
-@cached
-def drawn_hair(hair: Color) -> Flat:
-    if sum(hair[:3]) > _WHITE_HAIR:
-        return Flat((246, 242, 232), (228, 222, 212), (188, 180, 184), (122, 112, 126))
-    sun, shine = (255, 186, 108), min(1.0, sum(hair[:3]) / 180)     # black hair shines less
-    return Flat(lerp(hair, sun, 0.36 * shine), lerp(hair, sun, 0.13 * shine),
-                lerp(hair, (40, 20, 40), 0.22), lerp(hair, (24, 12, 28), 0.6))
-
-
-@cached
-def drawn_cloth(cloth: Color) -> Flat:
-    pale = 0.36 if sum(cloth[:3]) > 480 else 0.0          # undyed cloth is bright in the sun
-    return Flat(lerp(cloth, (255, 242, 214), 0.26 + pale), lerp(cloth, (255, 236, 200), pale),
-                lerp(cloth, (76, 44, 70), 0.24 - pale * 0.3), lerp(cloth, (50, 30, 44), 0.6))

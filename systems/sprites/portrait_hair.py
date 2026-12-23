@@ -1,247 +1,247 @@
-"""Hair, beards and what is worn on the head in the portraits: a few big drawn shapes.
+"""Hair, beards and headdresses of the portraits, in the shape and color of the map figures.
 
-A style has two halves, what is seen behind the head and what lies over it. Shapes are
-outlines from tip to tip (``planes.tufts``) in three flat tones with a contour.
+Hair is one flat mass in the person's own color, parted from the glaze behind it by a light
+line. Fine lines of glaze and a few lighter hairs show how the locks lie.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
-from typing import NamedTuple
+
+import numpy as np
 
 from systems.sprites.looks import Look
-from systems.sprites.people_tones import Flat, drawn_cloth, drawn_hair
-from systems.sprites.pixel_art import Color
-from systems.sprites.planes import Board, Mask, Point, shifted, tufts
+from systems.sprites.pixel_art import lerp
+from systems.sprites.portrait_brush import (INK, Point, Points, Vase, beside, curve, rim, solid,
+                                            wavy)
+from systems.sprites.portrait_faces import chin_drop, paint_gap, sunk
+from systems.sprites.portrait_paints import LEAF, LEAF_LIGHT, Paints
+from systems.sprites.portrait_profiles import Face
 
-Shapes = Sequence[Sequence[Point]]
-
-
-def _finish(board: Board, inside: Mask, hair: Flat, lights: Shapes, shades: Shapes,
-            lines: Shapes) -> None:
-    """The big light and dark parts of a head of hair, then where its locks part."""
-    for shade in shades:
-        board.fill(shade, hair.shade, inside)
-    for light in lights:
-        board.fill(light, hair.light, inside)
-    for line in lines:
-        board.line(line, hair.line, inside)
+Lock = tuple[Sequence[Point], Sequence[float]]
 
 
-# ── Kallinos: a tousled mop, pushed up by the headband ───────────────────────
-
-def _headband(board: Board, color: Color) -> None:
-    cloth = drawn_cloth(color)
-    inside = board.shape([(28, 39), (38, 35), (49, 33.6), (60, 34.6), (68.8, 38.4), (69, 31),
-                          (58, 26), (40, 26), (27.6, 31)], cloth.base, cloth.line)
-    board.fill([(29, 35.6), (38, 31.6), (49, 30), (49, 32.4), (38, 34), (29, 37)], cloth.light,
-               inside)
-    board.fill([(58, 28), (70, 30), (70, 40), (62, 36.4)], cloth.shade, inside)
-
-
-def _knot_tails(board: Board, color: Color) -> None:
-    """The loose ends of the headband."""
-    cloth = drawn_cloth(color)
-    board.shape([(26, 41), (18, 42), (10, 49), (8, 56), (8, 56), (15, 53), (22, 50), (28, 46)],
-                cloth.base, cloth.line)
-    board.shape([(27, 43), (20, 49), (17, 57), (18, 63), (18, 63), (24, 57), (30, 49)],
-                cloth.shade, cloth.line)
+def _mass(vase: Vase, colors: Paints, outline: Points, locks: Sequence[Lock] = ()) -> np.ndarray:
+    """Lay down a body of hair; every lock shows its lower edge and a lighter hair."""
+    cover = vase.area(outline)
+    flows = [(curve(points, 12), widths) for points, widths in locks]
+    for flow, widths in flows:
+        cover = np.maximum(cover, vase.stroke(flow, widths))
+    mask = solid(cover >= 0.5)
+    vase.rgb[rim(mask)] = colors.hair_edge
+    vase.rgb[mask] = colors.hair
+    for flow, widths in flows:
+        count = len(flow)
+        half = np.interp(np.linspace(0, 1, count), np.linspace(0, 1, len(widths)), widths) / 2
+        vase.hair_line(beside(flow, *(half * 0.9))[count // 5:], colors.lock, mask)
+        vase.hair_line(beside(flow, *(-half * 0.2))[count // 4:-count // 5], colors.shine, mask)
+    return mask
 
 
-def _tousled(board: Board, look: Look, hair: Flat) -> None:
+# ── Styles ───────────────────────────────────────────────────────────────────
+
+_LOCK = (8, 10, 7.4, 0.9)
+_MOP = (                                # shaggy locks, falling from the crown and flipping out
+    (((42, 46), (38, 55), (34.6, 61), (28.6, 63.6)), _LOCK),
+    (((40, 38), (33, 47), (27.6, 54), (20.4, 56)), _LOCK),
+    (((38, 30), (28.6, 38), (22.4, 45.6), (14.6, 46.6)), _LOCK),
+    (((38, 22), (26, 28.4), (19, 35.4), (11.4, 35.4)), _LOCK),
+    (((38, 16), (26, 18.6), (18.6, 25), (11.6, 23.6)), _LOCK),
+    (((42, 12), (30, 10.6), (22, 14.6), (15.4, 12.8)), _LOCK),
+    (((46, 14), (42, 8), (36.6, 5), (30, 5.4)), _LOCK),
+    (((42, 16), (48, 8.4), (55, 5), (62.4, 6.6)), _LOCK),
+    (((42, 16), (55, 11), (64, 13.4), (72.4, 21)), _LOCK),
+)
+_MOP_CAP = ((67, 24), (64.6, 18), (57, 12), (46, 8), (34, 10), (25, 17), (20, 28), (21, 40),
+            (27, 50), (34, 56), (39.4, 54), (40.4, 46), (43.4, 38.6), (48, 32), (57, 27), (67, 25))
+_MOP_SIDE = (                           # these hang over the band
+    ((51, 22), (48.6, 29), (49.6, 35), (53.6, 39.6)), ((47, 22), (44.6, 32), (45, 40), (49, 46)),
+    ((43, 23), (39.6, 33), (41.6, 43), (45, 51)),
+)
+
+
+def _tousled(vase: Vase, colors: Paints, look: Look) -> None:
+    """A thick mop, held out of the eyes by a band that vanishes under it."""
     if look.headband:
-        _headband(board, look.headband)
-    inside = board.shape(tufts([
-        ((31, 45), 0), ((22.6, 51), 0.2), ((22, 42.6), -0.12), ((15, 43.6), 0.22),
-        ((18.4, 34), -0.1), ((12.6, 30.6), 0.24), ((19, 22), -0.05), ((18.6, 14.6), 0.2),
-        ((29, 11), -0.05), ((33, 5.4), 0.14), ((41, 7.6), -0.06), ((46, 4), 0.12),
-        ((52, 7), 0.12), ((63, 8.4), -0.12), ((67, 7), 0.2), ((71.6, 16.6), 0.2),
-        ((79.4, 24.4), -0.16), ((76, 29), 0.2), ((79.6, 40), -0.16), ((74, 40.6), 0.16),
-        ((73, 50), -0.1), ((68.6, 44), 0), ((68, 34), -0.08), ((60, 29.6), -0.1),
-        ((49, 29.4), -0.08), ((38, 30.4), -0.06), ((31, 35), 0)]), hair.base, hair.line)
-    _finish(board, inside, hair,
-            lights=([(41, 10), (33, 8), (25, 14), (20, 21), (22, 27), (27, 20), (34, 14)],
-                    [(27, 24), (20, 30), (18, 37), (21, 40), (24, 33), (28, 28)],
-                    [(52, 10.4), (60, 10), (68, 15), (71, 22), (65, 18), (58, 14)],
-                    [(43, 17), (38, 22), (37, 28), (42, 28), (44, 23)]),
-            shades=([(70, 14), (82, 24), (82, 54), (66, 46), (68, 35), (64, 31), (70, 26)],
-                    [(22, 52), (20, 42), (26, 36), (30, 30), (34, 33), (32, 46)]),
-            lines=([(18.4, 34), (23, 32), (29, 26), (33, 19)], [(35.6, 31), (35, 25), (38, 18)],
-                   [(76, 29), (72, 24), (66, 20)], [(64, 31), (63, 26), (59, 20)]))
-    # One lock over the band
-    lock = board.shape([(46, 20), (52, 23), (56, 29), (56, 36), (53, 42), (53, 42), (52.6, 36.6),
-                        (49.4, 32), (45, 28)], hair.base, hair.line)
-    board.fill([(47.6, 22.6), (51.4, 25), (54, 30), (54, 34), (51, 30.4), (48, 27)], hair.light,
-               lock)
-
-
-# ── Theron: a bald crown with laurel, soft white hair at the sides ───────────
-
-def _elder_behind(board: Board, look: Look, hair: Flat) -> None:
-    """Hair from the temples, lying close behind the ears, that runs out into the beard."""
-    near = board.shape(tufts([
-        ((35, 24), -0.14), ((22, 33), -0.1), ((18.6, 42), -0.1), ((21, 51), 0), ((20.4, 54), -0.1),
-        ((25, 59), 0), ((25, 62), -0.08), ((32, 69), 0), ((37, 44), 0)]), hair.base, hair.line)
-    _finish(board, near, hair,
-            lights=([(33, 26), (26, 29.6), (22, 35), (20.6, 42), (22.4, 48), (24.6, 48),
-                     (24.6, 40), (28, 34)],),
-            shades=([(34, 38), (28, 45), (26, 52), (28, 62), (36, 68)],), lines=())
-    far = board.shape(tufts([
-        ((65, 24), 0.14), ((75.6, 33), 0.1), ((78, 42), 0.1), ((75.6, 51), 0), ((76, 54), 0.1),
-        ((71, 61), 0), ((64, 66), 0), ((64, 42), 0)]), hair.base, hair.line)
-    board.fill([(74, 30), (80, 40), (78, 58), (66, 66), (68, 58), (72.6, 50), (73.6, 40)],
-               hair.shade, far)
-
-
-def _elder(board: Board, look: Look, hair: Flat) -> None:
+        for end in (((30, 52), (22, 57.4), (17, 62), (11, 62)),
+                    ((32, 54), (26, 61), (23.6, 66), (18.6, 69.6))):
+            vase.line(curve(end), (2.4, 3.4, 4.2), colors.band)
+            vase.hair_line(curve([(x, y - 1) for x, y in end]), colors.band_light)
+    _mass(vase, colors, curve(_MOP_CAP), _MOP)
     if look.headband:
-        _headband(board, look.headband)
+        _strip(vase, colors, ((67.8, 25.8), (60, 29), (52, 31.6), (44, 33)))
+    for lock in _MOP_SIDE:
+        way = curve(lock)
+        vase.line(beside(way, -0.7), (8, 7, 5, 1.4), INK)
+        vase.line(way, (8, 7, 4.6, 0.9), colors.hair)
+        vase.hair_line(beside(way, 0.8)[4:-8], colors.shine)
 
 
-_LEAF = Flat((156, 174, 98), (110, 138, 72), (78, 106, 58), (44, 62, 44))
-_TWIGS = (((26, 36), (29, 30), (34.6, 26), (41.6, 23.6), (49, 22.6), (56, 22)),
-          ((74, 36), (71.6, 30), (66.6, 26), (60, 23.6), (53.6, 22.6)))
+_COMBED = (                             # from the crown to the brow, then down to the nape
+    (((38, 14), (28, 17), (22, 25), (19, 34.6)), _LOCK),
+    (((36, 20), (28, 28), (24, 37), (21.6, 44.6)), _LOCK),
+    (((36, 28), (31, 38), (28.6, 46), (26, 53.4)), _LOCK),
+    (((38, 36), (35.6, 46), (34, 54), (31.4, 60.6)), _LOCK),
+    (((36, 27), (41.4, 35), (44, 41), (46, 48)), _LOCK),
+    (((38, 23), (45, 28), (49.4, 32), (51.4, 38.6)), _LOCK),
+    (((38, 19), (48, 21), (54.4, 25), (57, 32)), _LOCK),
+    (((38, 17), (51, 16.4), (59.4, 20.4), (62.8, 28.6)), _LOCK),
+    (((38, 15.4), (52, 13.6), (63, 16.8), (68.2, 25.6)), _LOCK),
+)
+_BOWL = ((66.6, 23), (64, 17.6), (56, 13), (45, 11), (34, 12.6), (26, 19), (22, 30), (25, 42),
+         (30, 52), (36, 57), (39, 54), (41, 46), (46, 38), (54, 30.4), (61, 26), (66.6, 24))
 
 
-def wreath(board: Board) -> None:
-    """Laurel: two twigs from the back of the head, their leaves meet over the forehead."""
-    for number, twig in enumerate(_TWIGS):
-        for (x, y), (to_x, to_y) in zip(twig, twig[1:]):
-            dx, dy = to_x - x, to_y - y
-            for side, tone, vein in ((1, _LEAF.shade, _LEAF.base), (-1, _LEAF.base, _LEAF.light)):
-                out = side * (0.62 if number == 0 else -0.62)
-                ax, ay = dx * 1.15 - dy * out, dy * 1.15 + dx * out
-                wide, high = ax * 0.3, ay * 0.3
-                leaf = board.shape([(x, y), (x + ax / 2 + high, y + ay / 2 - wide),
-                                    (x + ax, y + ay), (x + ax, y + ay),
-                                    (x + ax / 2 - high, y + ay / 2 + wide)], tone, _LEAF.line)
-                board.line([(x + ax * 0.25, y + ay * 0.25), (x + ax * 0.7, y + ay * 0.7)], vein,
-                           leaf)
+def _short(vase: Vase, colors: Paints, look: Look) -> None:
+    """Neat hair, combed forward from the crown and cut in steps down to the nape."""
+    _mass(vase, colors, curve(_BOWL), _COMBED)
 
 
-def beard(board: Board, look: Look) -> None:
-    """A full beard along the jaw and down the chest, with a drooping moustache."""
-    hair = drawn_hair(look.hair)
-    inside = board.shape(tufts([
-        ((28.4, 45), 0), ((31, 55), -0.08), ((37, 62.6), -0.05), ((52, 62), -0.05),
-        ((64, 62.6), -0.08), ((70, 55), 0), ((71.6, 45), 0.06), ((73.6, 60), 0.1), ((73, 68), 0),
-        ((71, 69), 0.12), ((67, 79), 0), ((64.6, 79), 0.12), ((59, 88), 0), ((57, 88), 0.12),
-        ((49.6, 94), 0.1), ((44, 88), 0), ((42, 88), 0.14), ((36, 80), 0), ((34, 79), 0.12),
-        ((29.4, 69), 0), ((28.6, 67), 0.1)]), hair.base, hair.line)
-    board.fill([(28, 48), (31, 57), (37, 64), (44, 65), (41, 72), (43, 82), (47, 92), (38, 84),
-                (31, 73), (28, 60)], hair.light, inside)
-    board.fill([(47, 70), (52, 71), (53, 78), (50, 86), (47, 78)], hair.light, inside)
-    board.fill([(72, 48), (76, 60), (73, 72), (58, 92), (50, 96), (56, 86), (61, 77), (66, 68),
-                (69, 60)], hair.shade, inside)
-    for strand in ([(35, 69), (36, 75), (41, 81)], [(43, 72), (43, 79), (48, 86)],
-                   [(55, 73), (57, 79), (53, 87)], [(62, 71), (62, 76), (58, 81)],
-                   [(31, 60), (32, 66), (34, 70)]):
-        board.line(strand, hair.shade, inside)
-    for wing, tone in (([(52.6, 57), (47, 56.4), (40, 59), (35.4, 65), (33, 74), (33, 74),
-                         (39.6, 71), (47, 67.4), (52.6, 62)], hair.light),
-                       ([(52.6, 57), (58, 56.4), (64, 59), (68.4, 65), (70.6, 73), (70.6, 73),
-                         (65, 70.6), (58, 67.4), (52.6, 62)], hair.base)):
-        shape = board.fill(wing, tone)
-        board.fill(shape & shifted(shape, 0, -1) & ~shifted(shape, 0, -2), hair.shade)
-        board.fill(shape & ~shifted(shape, 0, -1), hair.line)
+_CURL_RINGS = (                         # from the forehead round to the nape
+    ((62.6, 20.6), (56.6, 23.4), (50.8, 27.4), (46.6, 33.4), (44.6, 40.4)),
+    ((60, 14), (53, 17), (46.4, 21), (41, 27), (38, 34), (36.4, 41)),
+    ((54, 9.6), (47.4, 12), (41, 16), (36, 22), (31.6, 29), (29.4, 36.6), (29.8, 44.4), (32, 52)),
+    ((45.6, 5.8), (38, 8), (31.8, 12.4), (27, 18.6), (24.4, 25.4), (22.4, 33.6), (22.6, 42),
+     (25.4, 50), (29.6, 57.4), (35.4, 61.6)),
+)
 
 
-# ── Doros: a neat dark cap, combed to one side ───────────────────────────────
+def _curly(vase: Vase, colors: Paints, look: Look) -> None:
+    """Thick curls, each one coiled, some of them bleached by the sun."""
+    radius = 4.7
+    curls = [curl for ring in _CURL_RINGS for curl in ring]
+    cover = vase.area([(60, 18), (48, 8.6), (36, 11), (27, 26), (26, 40), (31, 55), (38, 50),
+                       (45, 36)])
+    for curl in curls:
+        cover = np.maximum(cover, vase.stroke([curl, curl], radius * 2))
+    mask = cover >= 0.5
+    vase.rgb[rim(mask)] = colors.hair_edge
+    vase.rgb[mask] = colors.hair
+    bleached = lerp(colors.hair, colors.shine, 0.45)
+    for i, (x, y) in enumerate(reversed(curls)):
+        vase.dot((x, y), radius * 2 - 0.6, bleached if i % 3 == 1 else colors.hair)
+        turn, steps = i * 2.4, 15
+        spiral = [(x + math.cos(turn + a * 0.5) * (radius - 0.4) * (1 - a / steps),
+                   y + math.sin(turn + a * 0.5) * (radius - 0.4) * (1 - a / steps))
+                  for a in range(steps)]
+        vase.hair_line(spiral, colors.lock, mask)
 
-def _short(board: Board, look: Look, hair: Flat) -> None:
-    inside = board.shape(tufts([
-        ((31, 47), 0), ((26, 52), 0.1), ((21.6, 36), 0.18), ((29, 15), 0.2), ((49, 7.4), 0.16),
-        ((68, 16), 0.18), ((75, 36), 0.12), ((71, 51), 0), ((68, 45), 0), ((67, 35), -0.06),
-        ((61, 28), 0), ((62, 33), 0.14), ((48, 34), 0), ((49, 37), 0.16), ((33, 38), 0)]),
-        hair.base, hair.line)
-    _finish(board, inside, hair,
-            lights=([(44, 11), (34, 14), (26, 24), (24.6, 36), (28, 36), (32, 26), (40, 18)],
-                    [(48, 13), (57, 12), (65, 19), (58, 18), (50, 18)],
-                    [(41, 21), (36, 28), (35, 34), (40, 33), (44, 27)]),
-            shades=([(68, 18), (77, 34), (76, 54), (66, 50), (69, 36)],),
-            lines=([(61, 28), (55, 22), (47, 18)], [(48, 34), (45, 28), (46, 22)],
-                   [(33, 38), (32, 30), (36, 22)]))
+
+def _elder(vase: Vase, colors: Paints, look: Look) -> None:
+    """A bald crown; long white hair hangs from the temples to the shoulders."""
+    falling = (6, 9, 9, 8.4, 7, 4.6, 0.8)
+    _mass(vase, colors, curve(((50, 28), (40, 23), (29, 24.6), (23, 33), (24, 46), (32, 54),
+                               (44, 46), (49, 36), (50, 28))), (
+        (((38, 28), (29, 32), (23, 41), (22, 52), (20.4, 62), (16, 69), (11.4, 70.6)), falling),
+        (((41, 30), (32, 36), (27, 46), (26.4, 57), (24.6, 68), (19.6, 76), (15, 78)), falling),
+        (((43, 32), (36, 41), (32.4, 52), (32, 63), (30, 74), (25, 82), (20.6, 84.4)), falling),
+        (((45, 34), (40, 43), (37.6, 54), (37.4, 65), (36, 76), (32, 85), (28, 88.6)), falling),
+        (((47, 36), (45.6, 43), (46.6, 49)), (4, 5, 3)),
+    ))
+
+
+def _bun(vase: Vase, colors: Paints, look: Look) -> None:
+    """Hair combed up in waves and wound into a knot high at the back."""
+    knot = _mass(vase, colors, curve(((29, 11.6), (20.6, 8.4), (12.6, 11), (8.4, 18.4), (10, 27),
+                                      (16.6, 32), (25, 31), (31, 24), (31.4, 17), (29, 11.6))))
+    for reach in (1.6, 4.4, 7.2):       # wound round
+        vase.hair_line(curve([(26 - reach * 0.3, 17 - reach * 0.6),
+                              (20.6 - reach * 0.7, 16.6 - reach), (18 - reach, 20.4),
+                              (19.4 - reach * 0.8, 24 + reach * 0.5),
+                              (24, 25.6 + reach * 0.7)]), colors.lock, knot)
+    head = _mass(vase, colors, curve((
+        (67.4, 26), (65.8, 18.4), (58.6, 12), (48, 9.4), (36.6, 11), (28, 17.6), (23.6, 28),
+        (23.6, 40), (27.4, 50), (33, 57), (38.6, 58.4), (41, 53), (45.6, 50.4), (48.6, 45),
+        (50.4, 40), (53.4, 36.4), (58.4, 32), (63.4, 29.4), (67.4, 27.4))))
+    for i in range(4):                  # over the temple, along the hairline
+        k = i * 3.4
+        vase.hair_line(wavy([(65.6 - k * 0.7, 25 - k * 0.8), (56 - k * 0.8, 29 - k * 0.8),
+                             (49 - k * 0.8, 37 - k * 0.8), (43.6 - k * 0.8, 47.6 - k * 0.3)],
+                            0.9, 2, i * 0.5), colors.lock if i % 2 else colors.shine, head)
+    for i in range(5):                  # up from the nape and over the crown to the knot
+        k = i * 5.4
+        vase.hair_line(curve([(54 - k * 0.8, 13 + k * 1.7), (45 - k * 0.5, 13.4 + k * 1.5),
+                              (36 - k * 0.2, 16 + k * 1.1), (29.4 - k * 0.1, 21 + k * 0.6)]),
+                       colors.shine if i % 2 else colors.lock, head)
     if look.headband:
-        _headband(board, look.headband)
+        ribbon = curve(((57.6, 10.4), (51.4, 19), (43.4, 28.4), (35, 37), (25.6, 45)))
+        vase.line(ribbon, 5, INK)
+        vase.line(ribbon, 3.2, colors.band)
+        vase.hair_line(beside(ribbon, 1), colors.band_light)
+        tie = curve(((29.4, 9.4), (25.4, 16), (25, 23.4), (28.4, 31)))
+        vase.line(tie, 4.4, INK)
+        vase.line(tie, 2.6, colors.band)
 
 
-# ── Niko: a cloud of copper curls ────────────────────────────────────────────
-
-_CURLS = ((29, 46), (22, 40), (18, 31), (19, 21), (26, 13), (35, 8), (45, 6), (55, 6), (64, 9),
-          (72, 15), (78, 24), (79, 34), (75, 43), (69, 49), (66, 38), (60, 32), (52, 30), (44, 31),
-          (37, 34), (32, 40))
-
-
-def _curly(board: Board, look: Look, hair: Flat) -> None:
-    inside = board.shape(tufts([(spot, 0.42 if i < 14 else 0.3) for i, spot in enumerate(_CURLS)]),
-                         hair.base, hair.line)
-    _finish(board, inside, hair,
-            lights=([(40, 9), (30, 13), (22, 22), (21, 33), (27, 30), (32, 21), (40, 15)],
-                    [(50, 10), (60, 11), (66, 16), (58, 17), (50, 15)],
-                    [(43, 20), (36, 24), (34, 31), (40, 30), (45, 26)]),
-            shades=([(72, 16), (82, 28), (80, 46), (66, 50), (67, 40), (70, 30)],), lines=())
-    for x, y in ((29, 24), (40, 15), (53, 18), (65, 21), (47, 26), (31, 36), (70, 33), (58, 27)):
-        board.line([(x + 3, y - 1), (x, y - 3), (x - 3, y), (x - 1, y + 3), (x + 1, y + 1)],
-                   hair.shade, inside)
-    if look.headband:
-        _headband(board, look.headband)
-
-
-# ── Mother: parted waves, swept up into a knot ───────────────────────────────
-
-def _bun_behind(board: Board, look: Look, hair: Flat) -> None:
-    knot = board.shape([(63, 16), (61, 8), (52, 3), (43, 4), (37, 10), (37, 18), (50, 22)],
-                       hair.base, hair.line)
-    board.fill([(54, 5), (45, 5.4), (39, 11), (40, 15), (46, 9)], hair.light, knot)
-    board.line([(43, 16), (46, 9), (54, 8), (57, 13)], hair.line, knot)
-    board.shape([(29, 40), (28, 54), (34, 62), (62, 62), (68, 54), (68, 40)], hair.shade, hair.line)
-
-
-def _bun(board: Board, look: Look, hair: Flat) -> None:
-    inside = board.shape(tufts([
-        ((31, 53), 0.06), ((25, 43), 0.12), ((27, 25), 0.2), ((49, 13), 0.2), ((71, 25), 0.12),
-        ((72.6, 43), 0.06), ((67, 53), 0), ((66.6, 41), -0.14), ((50, 25), -0.14),
-        ((31.6, 41), 0)]), hair.base, hair.line)
-    _finish(board, inside, hair,
-            lights=([(46, 16), (35, 20), (29, 29), (27.6, 40), (31, 36), (36, 27), (45, 21)],
-                    [(52, 17), (60, 19), (66, 25), (60, 23), (53, 21)]),
-            shades=([(67, 24), (76, 38), (70, 55), (65, 52), (68, 38)],),
-            lines=([(48, 24), (39, 29), (32, 39), (30, 49)], [(51, 24), (60, 29), (67, 39)]))
-    if look.headband:
-        ribbon = drawn_cloth(look.headband)
-        for dy, tone in ((0, ribbon.light), (1, ribbon.base), (2, ribbon.shade)):
-            board.line([(28, 27 + dy), (37, 19 + dy), (49, 16.4 + dy), (61, 19 + dy),
-                        (70, 27 + dy)], tone, inside)
-
-
-def _nothing(board: Board, look: Look, hair: Flat) -> None:
-    """Nothing to see behind this head."""
-
-
-class HairStyle(NamedTuple):
-    """The two halves of a style: behind the head and over the face."""
-
-    over: Callable[[Board, Look, Flat], None]
-    behind: Callable[[Board, Look, Flat], None] = _nothing
-    knot: bool = True           # whether a headband is tied at the side
-
-
-HAIR = {
-    "tousled": HairStyle(_tousled), "short": HairStyle(_short), "curly": HairStyle(_curly),
-    "bun": HairStyle(_bun, _bun_behind, knot=False), "elder": HairStyle(_elder, _elder_behind),
+HAIR: dict[str, Callable[[Vase, Paints, Look], None]] = {
+    "short": _short, "tousled": _tousled, "curly": _curly, "elder": _elder, "bun": _bun,
 }
+_OWN_BAND = ("tousled", "bun")          # these styles lay their band themselves
 
 
-def hair_behind(board: Board, look: Look) -> None:
-    """The hair behind the head, and the ends of a headband."""
-    style = HAIR[look.hair_style]
-    if look.headband and style.knot:
-        _knot_tails(board, look.headband)
-    style.behind(board, look, drawn_hair(look.hair))
+# ── Beard ────────────────────────────────────────────────────────────────────
+
+_BEARD: Sequence[Lock] = (
+    (((45, 47), (45.6, 55), (44, 63), (46.6, 70)), (4, 8, 7, 0.8)),
+    (((49, 55), (51, 62), (48.8, 71), (51.6, 78)), (5, 9, 8, 0.8)),
+    (((54, 59), (57, 66), (54.6, 76), (58, 84)), (6, 9, 8, 0.8)),
+    (((59, 61), (62.6, 68), (60.6, 78), (64.6, 87)), (6, 9, 8, 0.8)),
+    (((64, 62), (68, 69), (66.6, 77), (71, 84)), (5, 8, 7.4, 0.8)),
+    (((67.6, 62.6), (71, 67), (71, 73), (75.4, 78)), (3, 6, 6, 0.8)),
+)
+_CHEEK = ((44, 46), (48, 53), (54, 57.6), (60, 59.4), (66, 59), (69.4, 60.6), (71, 62.6),
+          (71.6, 68), (66, 75), (54, 73), (46, 64), (43, 54), (44, 46))
+_MOUSTACHE = ((72.4, 56), (68, 56.4), (63.4, 58.8), (60.4, 63.4), (57, 67))
 
 
-def hair_over(board: Board, look: Look) -> None:
-    """The hair over the head, with whatever is worn in it."""
-    HAIR[look.hair_style].over(board, look, drawn_hair(look.hair))
+def paint_beard(vase: Vase, colors: Paints, face: Face, mouth: int) -> None:
+    """A full beard in long waves; between it and the moustache lies the lower lip."""
+    down = chin_drop(mouth)
+    _mass(vase, colors, curve(sunk(_CHEEK, down)), [(sunk(p, down), w) for p, w in _BEARD])
+    x, y = face.upper_lip[-1]
+    gap = max(1, mouth * 1.4)
+    paint_gap(vase, (x, y), gap)
+    vase.line([(x - 2.8, y + gap + 1), (x + 1.2, y + gap + 1)], 2.4, INK)
+    vase.line([(x - 2.4, y + gap + 0.7), (x + 1.2, y + gap + 0.5)], 1.7, colors.skin)
+    moustache = curve(_MOUSTACHE)
+    vase.line(moustache, (2.4, 5, 5.4, 4.4, 2), INK)
+    vase.line(moustache, (1.2, 3, 3.4, 2.6, 0.6), colors.hair)
+    vase.hair_line(moustache[8:-8], colors.shine)
+
+
+# ── Worn on the head ─────────────────────────────────────────────────────────
+
+def paint_headdress(vase: Vase, colors: Paints, look: Look) -> None:
+    """The wreath or headband a person wears."""
     if look.wreath:
-        wreath(board)
+        _wreath(vase)
+    if look.headband and look.hair_style not in _OWN_BAND:
+        _strip(vase, colors, ((67.8, 23.8), (57, 27.4), (45, 29.6), (33, 30), (22.4, 28.6)))
+
+
+def _strip(vase: Vase, colors: Paints, way: Points) -> None:
+    """A woven band laid round the head."""
+    vase.line(curve(way), 5.8, INK)
+    vase.line(curve(way), 4, colors.band)
+    vase.hair_line(curve([(x, y - 1) for x, y in way]), colors.band_light)
+
+
+def _wreath(vase: Vase) -> None:
+    """Leaves in pairs on a twig, tips to the front."""
+    twig = curve(((23, 34), (33, 32), (43, 30.4), (53, 28.2), (61, 25.4), (67, 22)))
+    vase.line(twig, 1.6, INK)
+    leaves = []
+    for i in range(6):
+        k = 2 + i * 8
+        x, y = twig[k]
+        ahead = twig[min(k + 4, len(twig) - 1)]
+        along = math.atan2(ahead[1] - y, ahead[0] - x)
+        for side in (-1, 1):
+            leaves.append((x + (2 if side > 0 else 0), y, along + side * 0.56))
+    for x, y, a in leaves:
+        tip = x + math.cos(a) * 10, y + math.sin(a) * 10
+        mid = (x + tip[0]) / 2, (y + tip[1]) / 2
+        vase.line([(x, y), mid, tip], (1.6, 6, 1.6), INK)
+        vase.line([(x, y), mid, tip], (0.6, 4.2, 0.4), LEAF)
+        vase.hair_line([(x + math.cos(a) * 2, y + math.sin(a) * 2), mid], LEAF_LIGHT)

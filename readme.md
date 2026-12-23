@@ -5,8 +5,10 @@ of Kyrillos, armed with a stick, and rise to legend and beyond.
 Built with Python and pygame-ce; all art, music and sound are generated in code.
 
 <p align="center">
+  <img src="docs/title.png" width="49%" alt="Title screen: a boy with an olive branch on a cliff, the sun setting into the sea below a temple">
   <img src="docs/prologue.png" width="49%" alt="The prologue: a black-figure vase frieze of the Muse playing her lyre">
-  <img src="docs/village.png" width="49%" alt="Kallinos and Elder Theron in the shade of the plane tree by the village well">
+  <img src="docs/coast.png" width="49%" alt="Kallinos on the jetty of Kyrillos, beside the fisherman's hut and a boat with painted eyes">
+  <img src="docs/combat.png" width="49%" alt="A fight: Kallinos raises his olive branch against a very large frog">
 </p>
 
 ## Quick start
@@ -57,8 +59,9 @@ makes sure every data file and sprite loads.
 - **Tutorial:** the garden, Niko's disappearance, figs picked from the fig
   trees, the olive-wood branch, and a turn-based fight with the Vátrachos (a
   very large frog).
-- **The next morning:** Kallinos' house, Kyrillos village and the Temple of
-  Athena, with a first quest from Elder Theron.
+- **The next morning:** Kallinos' house, the village of Kyrillos from its olive
+  press down to the beach, and the painted Temple of Athena, with a first quest
+  from Elder Theron.
 - **Combat:** skills paid for with Menos (battle fury), status effects, enemies
   with their own moves, level ups.
 - **Music:** lyre, pipes and frame drum. The title theme is the Seikilos epitaph,

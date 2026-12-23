@@ -24,6 +24,10 @@ POPPY = Ramp((90, 34, 40), (134, 52, 48), (174, 78, 62), (202, 114, 88), (226, 1
 DAISY = Ramp((150, 130, 110), (196, 178, 150), (226, 214, 188), (242, 234, 214), (252, 248, 236))
 WOAD = Ramp((42, 46, 64), (60, 70, 90), (86, 100, 120), (120, 136, 148), (160, 172, 176))
 
+LIMEWASH = Ramp((126, 106, 102), (168, 150, 134), (204, 189, 162), (226, 213, 186), (242, 232, 210))
+ASH = Ramp((70, 62, 64), (104, 96, 94), (142, 134, 128), (180, 172, 162), (212, 206, 196))
+BARLEY = Ramp((110, 82, 48), (150, 118, 66), (190, 158, 92), (216, 190, 124), (238, 220, 164))
+
 # The paint is gone from his skin, but a brown shimmer is left in his hair and beard
 PAINTED_HAIR = Ramp((66, 46, 44), (100, 72, 60), (140, 108, 86), (172, 142, 114), (202, 178, 148))
 
@@ -241,3 +245,74 @@ def _goddess(pic: Picture, cx: float, base: float) -> None:
 def shrine_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
     """The base of the pillar."""
     return [(w * T // 2 - 12, h * T - 14, 24, 11)]
+
+
+EMBERS = ((255, 214, 128), (244, 150, 70), (196, 84, 48))
+ALTAR_SMOKE = (16, 8)               # where the smoke of the altar rises, in the sprite
+
+
+@cached
+def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
+    """The small limewashed block in the yard where the family gives the gods their share."""
+    pic = Picture(w * T, h * T)
+    seed = ("altar", variant)
+    shape = pic.shape
+    dice = rng(*seed)
+    y, x = grid(shape)
+    foot, cx = shape[0] - 3, 16
+    grain = speckle(shape, "altar", *seed, stretch=(1, 2))
+    rough = fractal(shape, 5, "altar", *seed)
+    lime = light(1.8 * rough) - 0.03
+
+    # A plinth of fieldstone, the block, a slab with raised ends
+    blocks = lay_courses(cx - 12, cx + 12, foot - 5, foot + 1.5, (6, 10), *seed)
+    plinth = fit(shape, blocks, *seed)
+    color, body = stonework(plinth, *seed)
+    inside = (np.abs(x - cx) < 11.5) & (y > foot - 6)
+    pic.paint(inside, joints(shape, *seed))
+    pic.paint(inside & body, color)
+    block = (np.abs(x - cx) < 9 + 0.4 * np.sin(y)) & (y > foot - 18) & (y < foot - 4)
+    pic.paint(block, tones(lime - 0.14 - 0.012 * (x - cx) - 0.10 * (y > foot - 7), LIMEWASH, grain,
+                           0.04))
+    band = block & (np.abs(y - foot + 9.5) < 1.7) & (rough > 0.28)
+    pic.paint(band, tones(0.46 + 0.5 * (rough - 0.5), POPPY, grain, 0.06), 0.9)
+    bare = block & (fractal(shape, 7, "bare", *seed) > 0.70) & ~band
+    pic.paint(bare, tones(0.44 + 0.5 * (rough - 0.5), FIELDSTONES[1], grain, 0.06))
+    pic.shade(box(shape, cx - 10, foot - 18, 20, 3) & block, 0.36)
+    top = (np.abs(x - cx) < 11.4) & (y > foot - 27) & (y < foot - 19)
+    edge = (np.abs(x - cx) < 11.4) & (y >= foot - 19) & (y < foot - 16)
+    pic.paint(top, tones(lime + 0.05, LIMEWASH, grain, 0.04))
+    pic.paint(edge, tones(lime - 0.24, LIMEWASH, grain, 0.05))
+    for side in (-1, 1):                            # the raised ends keep the fire together
+        horn = box(shape, cx + side * 9.7 - 1.9, foot - 28.5, 3.8, 9.5)
+        pic.paint(horn, tones(lime + 0.08 - 0.12 * (side > 0), LIMEWASH, grain, 0.04))
+        pic.shade(box(shape, cx + side * 9.7 - 1.9, foot - 20, 3.8, 1.2), 0.2)
+
+    ash = (((x - cx) / 7) ** 2 + ((y - foot + 23.2) / 3.2) ** 2) + 0.7 * (rough - 0.5) < 1
+    pic.paint(ash, tones(0.42 + 0.7 * (rough - 0.5), ASH, speckle(shape, "ash", *seed), 0.14))
+    for _ in range(5):                              # charred sticks, embers in between
+        px, py = cx - 4 + 8 * dice.random(), foot - 24.5 + 2.6 * dice.random()
+        lean = 3.2 * (dice.random() - 0.5)
+        pic.paint(distance(shape, [(px - 2.4, py + lean * 0.4), (px + 2.4, py - lean * 0.4)]) < 0.7,
+                  (54, 40, 40))
+    for index, (dx, dy) in enumerate(((-2, -23), (1, -24), (2, -22), (-1, -22), (4, -23), (0, -23))):
+        greenery.dot(pic, cx + dx, foot + dy, EMBERS[index % 3])
+    halo = dome(shape, cx, foot - 23, 7.5, 4.2)
+    pic.color = np.where((halo > 0)[..., None], pic.color + halo[..., None] * np.array((34, 14, 2)),
+                         pic.color)
+
+    # Barley and a cup of wine for the first libation
+    for stalk in range(5):
+        bx = cx + 5 + stalk * 0.9
+        for step in range(5):
+            greenery.dot(pic, round(bx + step * 0.7), foot - 17 - step + stalk // 2,
+                         greenery.ramp_color(BARLEY, 0.35 + 0.12 * step + 0.05 * stalk))
+    pottery.vessel(pic, cx - 9, foot - 16.4, ((0, 1.3), (1, 1.2), (2.6, 2.6), (4.4, 3.0)),
+                   pottery.TERRACOTTA, *seed, fill=(88, 34, 48))
+    pic.outline(0.5, 0.18)
+    return pic.surface()
+
+
+def household_altar_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """The plinth."""
+    return [(4, h * T - 14, 24, 11)]

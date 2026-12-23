@@ -43,18 +43,21 @@ def _rope(pic: Picture, points: list[tuple[float, float]]) -> None:
 
 @cached
 def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
-    """A carved wellhead on a round step, with a pulley between two posts."""
+    """A carved wellhead on a round step; the ropes of generations have sawn into its rim.
+
+    Water is drawn by hand: a coil of rope lies ready, two hydriai wait to be filled.
+    """
     pic = Picture(w * T, h * T)
     seed = ("well", variant)
     shape = pic.shape
     y, x = grid(shape)
-    cx, cy = pic.shape[1] / 2, h * T - 17
+    cx, cy = pic.shape[1] / 2, h * T - 18
 
-    # The step: slabs laid in a ring, wet where the bucket is set down
-    angle = np.arctan2((y - cy) * 2.2, x - cx)
-    rim = 1 + 0.05 * (noise((1, 64), (1, 5), "ring", *seed)[0][
+    # The step: slabs laid in a ring, dark where water is spilled every day
+    angle = np.arctan2((y - cy) * 2.1, x - cx)
+    rim = 1 + 0.06 * (noise((1, 64), (1, 5), "ring", *seed)[0][
         ((angle + np.pi) / (2 * np.pi) * 62).astype(int)] - 0.5)
-    step_top = ((x - cx) / (29.5 * rim)) ** 2 + ((y - cy) / (13 * rim)) ** 2 < 1
+    step_top = ((x - cx) / (29.5 * rim)) ** 2 + ((y - cy) / (13.5 * rim)) ** 2 < 1
     step_face = np.zeros(shape, bool)
     for drop in range(1, 5):
         step_face[drop:] |= step_top[:-drop]
@@ -66,63 +69,71 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     grain = speckle(shape, "step", *seed, stretch=(1, 2))
     pic.paint(step_face, tones(stone - 0.30, FIELDSTONES[2], grain, 0.05))
     pic.paint(step_top, tones(stone + 0.02, FIELDSTONES[2], grain, 0.05))
-    reach = np.hypot(x - cx, (y - cy) * 2.2)
+    reach = np.hypot(x - cx, (y - cy) * 2.1)
     pic.shade((step_top | step_face) & (into > 0.5 - 0.7 / (reach * 0.698 + 1)), 0.42)
     lip = step_top & ~_moved_up(step_top)
     pic.color = np.where(lip[..., None], mix(pic.color, FIELDSTONES[2].glow, 0.4), pic.color)
-    puddle = _ellipse(pic, cx + 15, cy + 7, 11, 4.5) & (noise(shape, 5, "wet", *seed) > 0.32)
-    pic.shade(puddle & (step_top | step_face), 0.42, WET)
-    glint = puddle & step_top & (noise(shape, (1.5, 6), "glint", *seed) > 0.74)
-    pic.paint(glint, (176, 188, 196), 0.7)
-    pic.shade(_ellipse(pic, cx + 3, cy + 1, 21, 9.5) & step_top, 0.36)
+    splash = 1.25 - np.hypot((x - cx - 5) / 25, (y - cy - 3) / 13) \
+        + 1.1 * (noise(shape, 5, "wet", *seed) - 0.5)
+    pic.shade((step_top | step_face) & (splash > 0.15), 0.30, WET)
+    pic.shade((step_top | step_face) & (splash > 0.42), 0.22, WET)
+    glint = (splash > 0.42) & step_top & (noise(shape, (1.5, 6), "glint", *seed) > 0.72)
+    pic.paint(glint, (160, 172, 180), 0.6)
+    pic.shade(_ellipse(pic, cx + 2, cy + 1.5, 21.5, 10) & step_top, 0.34)
 
-    # Posts stand on the step beside the wellhead, the beam rests in their forks
-    for side in (-1, 1):
-        px = cx + side * 23
-        pic.shade(_ellipse(pic, px + 2, cy + 1, 5, 2.4) & pic.mask, 0.4)
-        joinery.pole(pic, [(px, cy + 1, 2.7), (px - side * 1.0, cy - 22, 2.3),
-                           (px - side * 1.5, 7, 2.1)], "post", side, *seed)
-        joinery.pole(pic, [(px - side * 1.5, 11, 1.8), (px + side * 2.4, 3, 1.4)], "fork", side,
-                     *seed)
-    joinery.pole(pic, [(cx - 27, 8.5, 2.2), (cx, 7.5, 2.0), (cx + 28, 8, 2.3)], "beam", *seed)
-
-    # The wellhead, one block of limestone; ropes have sawn grooves into its rim
-    top, tall = cy - 19, 20
-    pottery.vessel(pic, cx, cy + 1, ((0, 18), (2.5, 18), (3.5, 16.4), (13, 15.8), (14.5, 17.6),
-                                     (tall, 18.2)), CARVED, *seed, mouth=False, tilt=0.42,
-                   bright=-0.09)
-    damp = (fractal(shape, 5, "moss", *seed) + 0.03 * (y - cy) > 0.66) & (y > top + 9) \
-        & (np.abs(x - cx) < 18) & (y < cy + 7)
-    pic.color = np.where((damp & pic.mask)[..., None], mix(pic.color, (112, 112, 74), 0.4),
-                         pic.color)
-    mouth_y = top
-    ring = _ellipse(pic, cx, mouth_y, 18.4, 7.8)
-    hole = _ellipse(pic, cx, mouth_y + 0.4, 13.2, 5.2)
-    worn = light(1.6 * fractal(shape, 5, "rim", *seed)) + 0.06
+    # The wellhead, one block of limestone with a moulding below its rim
+    tall = 25
+    mouth_y = cy + 2 - tall
+    pottery.vessel(pic, cx, cy + 2, ((0, 19.4), (3, 19.4), (4.5, 17.6), (17, 16.8), (18.5, 18.4),
+                                     (20, 19.2), (tall, 19.6)), CARVED, *seed, mouth=False,
+                   tilt=0.42, bright=-0.09)
+    drum = (np.abs(x - cx) < 19) & (y > mouth_y + 8) & (y < cy + 10) & pic.mask
+    damp = drum & (fractal(shape, 5, "moss", *seed) + 0.03 * (y - cy) > 0.66)
+    pic.color = np.where(damp[..., None], mix(pic.color, (112, 112, 74), 0.4), pic.color)
+    runs = drum & (noise(shape, (30, 2.6), "runs", *seed) > 0.66) & (y < cy + 4)
+    pic.shade(runs, 0.16, WET)
+    crack = [(cx + 9, mouth_y + 7), (cx + 11, mouth_y + 14), (cx + 8.5, mouth_y + 19),
+             (cx + 10, cy + 6)]
+    pic.shade((distance(shape, crack) < 0.6) & drum, 0.4)
+    ring = _ellipse(pic, cx, mouth_y, 19.8, 8.4)
+    hole = _ellipse(pic, cx, mouth_y + 0.5, 13.8, 5.4)
+    worn = light(1.8 * fractal(shape, 5, "rim", *seed)) + 0.05 - 0.004 * (x - cx)
     pic.paint(ring, tones(worn, CARVED, speckle(shape, "rim", *seed), 0.05))
     depth = np.clip((y - mouth_y + 5) / 10, 0, 1)
     pic.paint(hole, tones(0.75 - 0.75 * depth, Ramp((22, 20, 32), (34, 30, 42), (56, 48, 54),
                                                   (92, 80, 76), (120, 106, 96))))
     pic.shade(hole & (x < cx - 6) & (y > mouth_y - 3), 0.4)
-    for groove in (-5, -1, 6):
+    for groove, deep in ((-9, 3.2), (-6, 4.6), (-2, 5.4), (1.5, 3.6), (8, 4.4)):
+        inner = mouth_y + 0.5 + 5.4 * np.sqrt(1 - (groove / 13.8) ** 2)
         gx = cx + groove
-        cut = (np.abs(x - gx) < 1.1) & (y > mouth_y + 4) & (y < mouth_y + 10.5) & ~hole
-        pic.shade(cut, 0.36)
-        pic.color[int(mouth_y + 9), int(gx + 1)] = CARVED.glow
+        cut = (np.abs(x - gx) < 1.1) & (y > inner - 1) & (y < inner + 1.6 + deep)
+        pic.paint(cut & (x < gx + 0.2), CARVED.deep, 0.75)
+        pic.paint(cut & (x >= gx + 0.2), CARVED.light, 0.35)
+    # The rope hangs down one of the grooves, its coil lies on the rim
+    _rope(pic, [(cx - 13, mouth_y - 1.5), (cx - 9, mouth_y - 0.5), (cx - 6.5, mouth_y + 2),
+                (cx - 6, mouth_y + 5)])
+    _coil(pic, cx - 13.5, mouth_y + 0.5)
 
-    # Pulley, rope and the wooden bucket over the dark
-    wheel = _ellipse(pic, cx + 1, 13, 4.6, 5)
-    pic.paint(wheel, tones(0.62 - 0.05 * (x - cx) - 0.05 * (y - 13), joinery.OLD_TIMBER,
-                           speckle(shape, "wheel"), 0.08))
-    pic.shade(wheel & ~_ellipse(pic, cx + 1, 13, 3.4, 3.8), 0.4)
-    pic.paint(_ellipse(pic, cx + 1, 13, 1.2, 1.3), joinery.STUD.dark)
-    pic.paint(box(shape, cx, 8, 2, 4), joinery.OLD_TIMBER.dark)
-    _rope(pic, [(cx - 3.6, 13), (cx - 3.4, mouth_y - 9)])
-    _rope(pic, [(cx + 5.4, 13), (cx + 8, mouth_y - 4), (cx + 15, mouth_y + 1),
-                (cx + 17.5, mouth_y + 5), (cx + 18.4, mouth_y + 12)])
-    _bucket(pic, cx - 3.5, mouth_y + 2)
+    # Women set their jars down where the stone is flat
+    pic.shade(_ellipse(pic, 50, h * T - 7.5, 9, 3.4) & pic.mask, 0.34)
+    pottery.hydria(pic, 56, h * T - 9, 23, *seed)
+    pottery.hydria(pic, 44.5, h * T - 4, 19, *seed, colors=pottery.BUFF)
     pic.outline(0.5, 0.2)
     return pic.surface()
+
+
+def _coil(pic: Picture, cx: float, cy: float) -> None:
+    """A coil of rope: loose turns lying on each other around a dark middle."""
+    y, x = grid(pic.shape)
+    pic.shade(_ellipse(pic, cx + 1, cy + 1.6, 8.4, 4.4) & pic.mask, 0.45)
+    for rx, ry, lift in ((7.6, 3.8, 0.0), (6.8, 3.3, 1.4), (5.6, 2.6, 2.4)):
+        away = np.sqrt(((x - cx) / rx) ** 2 + ((y - cy + lift) / ry) ** 2)
+        strand = (away > 0.66) & (away < 1)
+        twist = ((x + 2 * y) % 4) < 1.4
+        pic.paint(strand, tones(0.70 - 0.035 * (x - cx) - 0.20 * twist - 0.05 * (y - cy + lift),
+                                ROPE))
+        pic.shade((away > 1) & (away < 1.22) & (y > cy - lift) & pic.mask, 0.34)
+    pic.shade(_ellipse(pic, cx, cy - 2.2, 3.4, 1.5), 0.62)
 
 
 def _moved_up(mask: Array) -> Array:
@@ -132,25 +143,9 @@ def _moved_up(mask: Array) -> Array:
     return moved
 
 
-def _bucket(pic: Picture, cx: float, base: float) -> None:
-    """A stave bucket with two hoops, hanging by its bow."""
-    y, x = grid(pic.shape)
-    bow = distance(pic.shape, [(cx - 4, base - 8), (cx, base - 12), (cx + 4, base - 8)])
-    pic.paint(bow < 0.7, ROPE.dark)
-    half = 4.2 + 0.11 * (base - y)
-    side = (np.abs(x - cx) < half) & (y > base - 8) & (
-        y < base + 1.2 * np.sqrt(np.clip(1 - ((x - cx) / 5) ** 2, 0, 1)))
-    staves = 0.52 - 0.075 * (x - cx) + 0.12 * ((np.floor(x - cx) % 3) == 0)
-    hoop = (np.abs(y - base + 2) < 0.9) | (np.abs(y - base + 6) < 0.8)
-    pic.paint(side, tones(staves - 0.2 * hoop, joinery.TIMBER, speckle(pic.shape, "staves"), 0.08))
-    pic.paint(_ellipse(pic, cx, base - 8, 5.3, 2.0), joinery.TIMBER.light)
-    pic.paint(_ellipse(pic, cx, base - 7.8, 4.2, 1.3), (62, 74, 92))
-    pic.paint(_ellipse(pic, cx - 1, base - 8, 1.8, 0.7), (150, 168, 180))
-
-
 def well_footprint(w: int, h: int) -> Rects:
     """The step."""
-    return [(4, h * T - 28, w * T - 8, 22)]
+    return [(4, h * T - 29, w * T - 8, 24)]
 
 
 # ── Seats and wood ───────────────────────────────────────────────────────────

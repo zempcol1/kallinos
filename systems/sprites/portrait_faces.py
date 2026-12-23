@@ -5,14 +5,16 @@ from __future__ import annotations
 from systems.sprites.looks import Look
 from systems.sprites.pixel_art import lerp
 from systems.sprites.portrait_brush import INK, Point, Points, Vase, curve, rim
+from systems.sprites.portrait_eyes import EYES
 from systems.sprites.portrait_paints import WHITE, Paints
-from systems.sprites.portrait_profiles import EYES, Face, Mood
+from systems.sprites.portrait_profiles import Face, Mood
 
 _SKULL = ((41, 48), (30, 42), (28, 28), (36, 17), (50, 12))     # closes a face behind the ear
 _EAR = ((41.4, 45), (38, 43.8), (35.6, 46.6), (36.2, 51.4), (38.4, 56), (41.2, 56), (42.8, 51.6),
         (43.2, 47.6), (41.4, 45))
 _EAR_FOLD = ((41.8, 47.8), (38.8, 47.2), (38.4, 50), (40.6, 51.6), (39.6, 54))
 _FRECKLES = ((61, 49), (63.4, 47.6), (65.4, 49.6), (59, 47))
+_SLIP = (226, 196, 158)                 # clay, dried on the skin
 _GAP = 1.4              # pixels between the lips per step of the mouth
 _CHIN = 0.5             # pixels the chin sinks per step
 _WEDGE = 4.6            # how far the open mouth reaches back from the lips
@@ -37,16 +39,19 @@ def paint_face(vase: Vase, look: Look, colors: Paints, face: Face, mood: Mood, m
     last = len(face.lower_lip) - 1      # the lower lip makes room, the chin hardly moves
     lip = [(x, y + gap + (chin_drop(mouth) - gap) * i / last)
            for i, (x, y) in enumerate(face.lower_lip)]
-    contour = [*face.brow, *face.upper_lip, *([corner] if mouth else []), *lip, *jaw]
+    contour = [*face.forehead, *face.nose, *face.upper_lip, *([corner] if mouth else []), *lip,
+               *jaw]
     vase.fill(curve([*contour, *_SKULL]), colors.skin)
     vase.line(curve(jaw[1:]), (0.6, 1.2, 1.5, 1.5, 1.2), INK)
     _eye(vase, colors, face, mood, lids)
-    x, y = face.brow[-1]                # the wing of the nose
+    x, y = face.nose[-1]                # the wing of the nose
     vase.line(curve([(x + 1, y - 1.2), (x - 0.8, y - 1.4), (x - 2.2, y - 3), (x - 1.5, y - 5)]),
               (0.8, 1.2, 0.8), INK)
     if look.freckles:
         for spot in _FRECKLES:
             vase.speck(spot, colors.muscle)
+    if look.mark in MARKS:
+        MARKS[look.mark](vase, colors)
     if look.bearded:
         return                          # the beard brings its own lips
     ends = len(face.smile) - 1
@@ -55,6 +60,24 @@ def paint_face(vase: Vase, look: Look, colors: Paints, face: Face, mood: Mood, m
              for i, (x, y) in enumerate(face.smile)]
     paint_gap(vase, corner, gap)
     vase.hair_line(curve([(corner[0] + 0.6, corner[1] - 0.4), *smile]), INK)
+
+
+def _clay(vase: Vase, colors: Paints) -> None:
+    """A smear of wet clay that a potter wiped over his cheek."""
+    vase.line(curve([(51, 51.4), (54.6, 49.8), (58.6, 50.6)]), (1.6, 3.4, 1.2), _SLIP)
+    vase.line([(53, 54.4), (56.4, 53.4)], (1.4, 1), _SLIP)
+
+
+def _scar(vase: Vase, colors: Paints) -> None:
+    vase.hair_line([(54, 49.4), (57.4, 52.6), (59.6, 57)], colors.muscle)
+    vase.hair_line([(55, 52.6), (57.4, 51)], colors.muscle)
+
+
+def _mole(vase: Vase, colors: Paints) -> None:
+    vase.dot((60.6, 56), 1.8, INK)
+
+
+MARKS = {"clay": _clay, "scar": _scar, "mole": _mole}
 
 
 def paint_gap(vase: Vase, corner: Point, gap: float) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pygame
@@ -18,11 +19,15 @@ from systems.sprites import (
 )
 from systems.sprites.battle_poses import READY, STRIKE, STRUCK, WEAPONS
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
+from systems.sprites.coiffures import BEARDS as MAP_BEARDS
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.pixel_art import from_grid
+from systems.sprites.portrait_beards import BEARDS
 from systems.sprites.portrait_dress import OUTFITS
+from systems.sprites.portrait_faces import MARKS
 from systems.sprites.portrait_hair import HAIR
+from systems.sprites.portrait_profiles import NOSES, face_of
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS
@@ -92,6 +97,16 @@ def test_outfits_on_the_map(outfit):
     assert len(sizes) == 1
 
 
+def test_the_jar_stands_on_top_of_the_figure():
+    bare = Look(tunic=(200, 120, 80), outfit="peplos", hair_style="braid", headband=(200, 160, 80))
+    carrying = replace(bare, carries="hydria")
+    for direction in DIRECTIONS:
+        sizes = {character(carrying, direction, frame).get_size()
+                 for frame in range(WALK_FRAMES + 1)}
+        assert len(sizes) == 1 and sizes.pop()[1] > character(bare, direction).get_height()
+        assert character(carrying, direction).get_bounding_rect().top > 0
+
+
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
     assert has_pixels(character_shadow())
@@ -128,8 +143,34 @@ def test_portraits_wear_everything(outfit, hair_style, bearded):
     assert _fills_its_frame(portrait(look))
 
 
+@pytest.mark.parametrize("cut", sorted(BEARDS))
+@pytest.mark.parametrize("nose", sorted(NOSES))
+@pytest.mark.parametrize("age", (30, 58, 75))
+def test_portraits_of_bearded_men(cut, nose, age):
+    look = Look(tunic=(80, 130, 200), age=age, nose=nose, bearded=True, beard=cut, burly=True)
+    assert _fills_its_frame(portrait(look))
+    assert has_pixels(character(look))
+
+
+def test_every_age_has_a_profile_of_its_own():
+    for outfit, ages in (("chiton", (12, 15, 20, 35, 60, 75)), ("peplos", (10, 15, 28, 45, 70))):
+        faces = {face_of(Look(tunic=(80, 130, 200), outfit=outfit, age=age)) for age in ages}
+        assert len(faces) == len(ages)
+
+
+def test_people_have_known_features_and_a_face_of_their_own():
+    faces = {}
+    for name, look in _speakers().items():
+        assert look.hair_style in HAIR and look.outfit in OUTFITS and look.beard in BEARDS, name
+        assert look.nose in ("", *NOSES) and look.mark in ("", *MARKS), name
+        assert look.carries in ("", "hydria"), name
+        faces.setdefault((face_of(look), look.hair_style, look.bearded and look.beard), name)
+    assert len(faces) == len(_speakers())
+
+
 def test_portraits_know_every_style_of_the_map_sprites():
     assert set(HAIR) == set(HAIR_STYLES)
+    assert set(BEARDS) == set(MAP_BEARDS)
     assert set(OUTFITS) == set(GARMENTS)
 
 

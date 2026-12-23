@@ -15,14 +15,18 @@ from typing import NamedTuple
 import numpy as np
 import pygame
 
+from systems.sprites import coiffures
+from systems.sprites.coiffures import HAIR
 from systems.sprites.looks import Look
 from systems.sprites.mannequin import FACINGS, Half, Mannequin, Mark, Spot
 from systems.sprites.palette import BRONZE, FOLIAGE, LINEN, ramp
-from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import Color, cached, lerp
 
 DIRECTIONS = tuple(FACINGS)
+HAIR_STYLES = tuple(HAIR)
 SIZE = (32, 48)
+_HEADROOM = {"bun": 4, "hydria": 17}    # px on top of that, for what towers over a head
 WALK_FRAMES = 6         # one step with each leg; frame 0 is standing, 1-6 are the walk
 
 _HEAD = 34.4            # height of the middle of the head
@@ -33,7 +37,9 @@ _STRIDE = 5.2           # how far a foot reaches to the front and back
 _EYE = (46, 26, 30)
 _LONG, _LONG_REACH = ("peplos", "himation"), 0.74
 _FACE_LIFT = 0.13        # faces catch a little more light, so they read from afar
+_BURLY = 1.12            # how much wider than others the burly are
 _OLIVE_WOOD = (186, 156, 108)
+_CLAY, _GLAZE = (190, 112, 68), (84, 52, 46)
 _STAFF = 25.5            # how tall a walking staff is: below the face
 _SHADOW = (26, 20, 40)
 _SHADOW_REACH = (0.68, -0.36)       # where a px of height throws its shadow, as in ``terrain``
@@ -222,6 +228,12 @@ def _with_staff(model: Mannequin, pose: _Pose) -> _Pose:
                          hands=(pose.hands[0], hand))
 
 
+def _steadying(pose: _Pose) -> _Pose:
+    """The left hand goes up to what is carried on the head."""
+    return pose._replace(elbows=((10.2, 0.8, 30.4 + pose.rise), pose.elbows[1]),
+                         hands=((7.8, 1.8, 39.6 + pose.rise), pose.hands[1]))
+
+
 def _peplos(model: Mannequin, look: Look, pose: _Pose) -> None:
     """A woman's heavy dress to the feet; its upper edge is folded over to the hip."""
     _torso(model, "cloth", pose.rise, 0.4)
@@ -271,206 +283,25 @@ GARMENTS: dict[str, Callable[[Mannequin, Look, _Pose], None]] = {
 }
 
 
-# ── Hair ─────────────────────────────────────────────────────────────────────
-# The hairline runs from the forehead down to the nape
-
-_PART = (0.0, -0.56, 0.83)
-_BAND = (0.0, -0.3, 0.954)      # a band is tied less steeply
-
-
-def _above(front: float, up: float, z: float, slope: Spot = _PART) -> Half:
-    """What lies above the hairline through a point of the forehead (from the head's middle)."""
-    return (*slope, slope[1] * front + slope[2] * (z + up))
-
-
-def _below(front: float, up: float, z: float, slope: Spot = _PART) -> Half:
-    a, b, c, off = _above(front, up, z, slope)
-    return (-a, -b, -c, -off)
-
-
-def _cap(model: Mannequin, z: float, grow: float, front: float = 6.2, up: float = 3.0) -> None:
-    model.bead("hair", (0, -0.7, z + 0.9), (6.6 + grow, 6.6 + grow, 6.7 + grow),
-               keep=(_above(front, up, z),))
-
-
-def _locks(model: Mannequin, z: float, locks: tuple[tuple[float, ...], ...]) -> None:
-    """Lumps of hair at (turn, height) in degrees on the skull, with radius and lift."""
-    for turn, height, radius, lift, *out in locks:
-        distance = 6.2 + (out[0] if out else 0)
-        t, h = math.radians(turn), math.radians(height)
-        model.bead("hair", (math.sin(t) * math.cos(h) * distance,
-                            -0.7 + math.cos(t) * math.cos(h) * distance,
-                            z + 0.9 + math.sin(h) * distance), radius, lift)
-
-
-def _band(model: Mannequin, z: float, pose: _Pose, knot: bool) -> None:
-    model.bead("band", (0, -0.5, z + 0.7), (7.3, 7.6, 7.4),
-               keep=(_above(6.4, 2.2, z, _BAND), _below(6.4, 4.3, z, _BAND)))
-    if knot:
-        for side, drop in ((1.6, 2.0), (-1.2, 3.4)):
-            model.limb("band", [(side * 0.3, -7.6, z - 0.4, 1.2),
-                                (side + 0.7 * pose.sway, -8.8, z - 0.8 - drop, 0.8)], 0.05 * side)
-
-
-def _strands(model: Mannequin, z: float, strands: tuple[tuple[float, ...], ...]) -> None:
-    """Locks that lie on the skull: from (turn, height) to (turn, height), in degrees."""
-    for turn, height, end_turn, end_height, radius, lift in strands:
-        points = []
-        for share, thick, away in ((0, 0.8, 0.2), (0.45, 1, 0.9), (0.8, 0.72, 0.9), (1, 0.4, 1.4)):
-            t = math.radians(turn + (end_turn - turn) * share)
-            h = math.radians(height + (end_height - height) * share)
-            distance = 6.3 + away
-            points.append((math.sin(t) * math.cos(h) * distance,
-                           -0.7 + math.cos(t) * math.cos(h) * distance,
-                           z + 0.9 + math.sin(h) * distance, radius * thick))
-        model.limb("hair", points, lift)
-
-
-def _tips(model: Mannequin, z: float, tips: tuple[tuple[float, ...], ...]) -> None:
-    """Pointed tufts that stand off from the skull at (turn, height), bent by (turn, height)."""
-    for turn, height, long, bend_turn, bend_height, lift in tips:
-        points = []
-        for share, radius in ((0, 2.3), (0.5, 1.6), (1, 0.55)):
-            t = math.radians(turn + bend_turn * share)
-            h = math.radians(height + bend_height * share)
-            distance = 5.8 + (long + 0.8) * share
-            points.append((math.sin(t) * math.cos(h) * distance,
-                           -0.7 + math.cos(t) * math.cos(h) * distance,
-                           z + 0.9 + math.sin(h) * distance, radius))
-        model.limb("hair", points, lift)
-
-
-def _tousled(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """A thick mop pushed up by the headband, its tufts standing out on all sides."""
-    _cap(model, z, 0.5)
-    _strands(model, z, (
-        (170, 70, 176, -14, 2.4, -0.06), (150, 60, 138, -8, 2.4, 0.05),
-        (-150, 60, -148, -12, 2.4, 0.07), (110, 60, 112, 0, 2.4, -0.05),
-        (-110, 60, -118, -2, 2.4, 0.05), (90, 60, 84, 8, 2.4, 0.06), (-90, 62, -88, 6, 2.4, -0.04),
-        (60, 60, 58, 24, 2.4, -0.05), (-50, 62, -62, 22, 2.4, 0.06), (120, 74, 26, 34, 2.4, 0.03),
-        (-120, 78, -34, 32, 2.4, -0.03), (150, 80, -6, 36, 2.4, 0.08)))
-    _tips(model, z, (
-        (82, 14, 3.4, 10, -16, 0.02), (-84, 10, 3.2, -8, -14, 0.06), (118, -4, 3.0, 8, -14, -0.05),
-        (-124, -8, 3.2, -6, -12, 0.05), (160, -14, 2.6, 4, -10, 0.0),
-        (-164, -16, 2.4, -8, -10, 0.06),
-        (76, 40, 3.2, 14, -8, 0.08), (-70, 38, 3.4, -16, -2, 0.1), (176, 22, 3.4, 6, -10, 0.07),
-        (140, 36, 3.2, 10, 0, -0.03), (-142, 34, 3.4, -10, 4, 0.08), (30, 62, 3.0, 24, -4, 0.05),
-        (-28, 66, 3.4, -40, 6, 0.1), (178, 62, 3.2, 10, -12, 0.05), (4, 46, 2.2, 30, -6, 0.1),
-        (60, 80, 3.6, 40, -14, 0.08), (-90, 76, 3.0, 0, -8, 0.03),
-        (-24, 40, 2.0, -24, -10, 0.04), (38, 38, 2.0, 20, -10, -0.02)))
-    if look.headband:
-        _band(model, z, pose, True)
-    # One lock got away
-    model.limb("hair", [(-0.4, 6.2, z + 6, 1.6), (-1.4, 7.5, z + 4.2, 1.2),
-                        (-0.8, 7.7, z + 2.6, 0.7)], 0.16)
-
-
-def _short(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """Combed to one side."""
-    _cap(model, z, 0.5, up=3.2)
-    for i, (turn, height) in enumerate(((-30, 34), (-5, 40), (22, 42), (48, 36), (75, 24),
-                                        (-60, 28), (-88, 14), (100, 8))):
-        _locks(model, z, ((turn, height, 2.5, 0.05 if i % 2 else -0.04, 0.3),))
-    _locks(model, z, ((180, -20, 2.6, 0, 0.2), (150, -14, 2.6, 0.05, 0.2),
-                      (-150, -14, 2.6, -0.04, 0.2)))
-    if look.headband:
-        _band(model, z, pose, True)
-
-
-def _curly(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """Curls all over, wider than the face."""
-    _cap(model, z, 0.6)
-    for row, (height, count) in enumerate(((-24, 9), (0, 12), (24, 12), (48, 9), (72, 5))):
-        for i in range(count):
-            turn = 360 * (i + 0.5 * (row % 2)) / count
-            front = abs((turn + 180) % 360 - 180)
-            if (height < 0 and front < 105) or (height < 20 and front < 62):
-                continue
-            _locks(model, z, ((turn, height, 2.1, 0.1 if (i + row) % 2 else -0.06, 1.3),))
-    if look.headband:
-        _band(model, z, pose, True)
-
-
-def _bun(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """Parted in the middle, swept up and back into a knot."""
-    _cap(model, z, 0.5, up=4.8)
-    for side in (1, -1):
-        model.limb("hair", [(side * 1.2, 5.6, z + 5.2, 1.5), (side * 4.4, 4.8, z + 3.2, 1.7),
-                            (side * 6.4, 2.0, z + 0.4, 1.8), (side * 6.4, -1.6, z - 0.6, 1.9),
-                            (side * 4.6, -5.4, z + 1.0, 2.0)], 0.06 * side)
-        model.limb("hair", [(side * 5.6, -3.4, z - 2.6, 2.0), (side * 2, -6, z - 2.6, 2.2)])
-        model.limb("hair", [(side * 1.4, 3, z + 7, 1.6), (side * 4.2, -1, z + 5.4, 1.8),
-                            (side * 3, -5.4, z + 3.6, 1.8)], -0.05 * side)
-    model.bead("hair", (0, -7.4, z + 4.2), (3.4, 3.2, 3.2), 0.04)
-    model.bead("hair", (0.6, -8.6, z + 5.0), (2.0, 2.0, 1.8), 0.12)
-    if look.headband:
-        slope = (0.0, 0.5, 0.87)
-        off = slope[1] * 1.0 + slope[2] * (z + 7.4)
-        model.bead("band", (0, -0.7, z + 0.9), (7.4, 7.4, 7.5),
-                   keep=((0, 0.97, 0.24, 0.24 * (z + 7) - 0.6), (0, -0.97, -0.24,
-                                                               -0.24 * (z + 7) - 1.0)))
-
-
-def _elder(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """A bald crown; long white hair at the sides and the back."""
-    for side in (1, -1):
-        model.limb("hair", [(side * 6.3, 0.2, z + 1.8, 1.4), (side * 6.6, -2.2, z - 1.0, 2.0),
-                            (side * 5.4, -4.0, z - 5.0, 1.8)], 0.05 * side - 0.06)
-    for i, turn in enumerate((110, 135, 160, 185, 210, 235, 250)):
-        t = math.radians(turn)
-        model.limb("hair", [(math.sin(t) * 6.4, math.cos(t) * 6.4, z + 1.8, 1.9),
-                            (math.sin(t) * 6.6, math.cos(t) * 6.6 - 0.3, z - 2.4, 2.2),
-                            (math.sin(t) * 5.0, math.cos(t) * 5.4 - 0.4, z - 6.8, 1.7)],
-                   0.07 if i % 2 else -0.05)
-
-
-HAIR: dict[str, Callable[[Mannequin, Look, _Pose, float], None]] = {
-    "short": _short, "tousled": _tousled, "curly": _curly, "elder": _elder, "bun": _bun,
-}
-HAIR_STYLES = tuple(HAIR)
-
-
-def _wreath(model: Mannequin, z: float) -> None:
-    """Laurel leaves around the head, pointing to the forehead."""
-    for i in range(18):
-        turn = 2 * math.pi * i / 18
-        l, f = math.sin(turn) * 6.9, math.cos(turn) * 7.0
-        model.bead("leaf", (l, f, z + 3.2 + 0.18 * f + (0.7 if i % 2 else -0.4)),
-                   (1.5, 1.5, 1.0), 0.12 if i % 2 else -0.08)
-
-
-def _beard(model: Mannequin, z: float) -> None:
-    """A long beard over the chest, moustache and all; the cheeks stay bare."""
-    for l, f, u, r, lift in ((0, 4.8, -5.2, 3.2, 0.06), (2.8, 3.9, -5.0, 2.5, 0.04),
-                             (-2.8, 3.9, -5.0, 2.5, 0.1), (1.3, 5.2, -7.6, 2.7, 0.02),
-                             (-1.3, 5.2, -7.8, 2.7, 0.1), (0, 5.6, -10.4, 2.0, 0.04),
-                             (0.3, 5.8, -12.4, 1.1, 0.04), (5.0, 1.8, -3.6, 1.7, -0.02),
-                             (-5.0, 1.8, -3.6, 1.7, 0.04)):
-        model.bead("hair", (l, f, z + u), r, lift)
-    for side in (1, -1):
-        model.limb("hair", [(side * 0.4, 7.2, z - 3.5, 1.0), (side * 3.0, 6.0, z - 4.9, 0.9)],
-                   0.2)
-
-
 # ── The whole person ─────────────────────────────────────────────────────────
 
 @cached
 def _inks(look: Look) -> dict[str, Color]:
-    skin, hair = skin_tones(look.skin), hair_tones(look.hair)
+    skin, hair = skin_tones(look.skin), hair_of(look)
     return {"brow": lerp(hair.dark, skin.shade, 0.35), "wool": hair.tip, "mouth": skin.shade}
 
 
 @cached
 def _ramps(look: Look) -> dict[str, tuple[Color, ...]]:
     """The tones of every material on this person, dark to light."""
-    skin, hair = skin_tones(look.skin), hair_tones(look.hair)
+    skin, hair = skin_tones(look.skin), hair_of(look)
     trim = cloth_tones(look.trim) if look.trim else cloth_tones(cloth_tones(look.tunic).dark)
     return {
         "skin": (skin.deep, skin.shade, skin.half, skin.mid, skin.light, skin.glow),
         "hair": (hair.gap, hair.dark, hair.mid, hair.light, hair.shine),
         "cloth": cloth_tones(look.tunic), "hem": trim, "linen": LINEN,
         "belt": ramp(look.belt), "sandal": ramp(look.sandal), "leaf": FOLIAGE[:4],
-        "staff": ramp(_OLIVE_WOOD),
+        "staff": ramp(_OLIVE_WOOD), "jar": ramp(_CLAY), "glaze": ramp(_GLAZE), "pad": LINEN,
         "band": cloth_tones(look.headband or look.hair)[:4],
     }
 
@@ -481,15 +312,22 @@ def character(look: Look, direction: str = "down", frame: int = 0) -> pygame.Sur
     pose = _pose(frame, _LONG_REACH if look.outfit in _LONG else 1.0)
     z = _HEAD + pose.rise
     model = Mannequin()
+    if look.carries:
+        pose = _steadying(pose)
     _legs(model, look, pose)
     GARMENTS[look.outfit](model, look, pose)
+    if look.burly:
+        model.widen(_BURLY)
     _head(model, look, pose.rise)
-    HAIR[look.hair_style](model, look, pose, z)
+    HAIR[look.hair_style](model, look, pose.sway, z)
     if look.bearded:
-        _beard(model, z)
+        coiffures.beard(model, look.beard, z)
     if look.wreath:
-        _wreath(model, z)
-    pic = model.render(direction, SIZE, _ramps(look))
+        coiffures.wreath(model, z)
+    if look.carries:
+        coiffures.hydria(model, z)
+    room = max(_HEADROOM.get(look.hair_style, 0), _HEADROOM.get(look.carries, 0))
+    pic = model.render(direction, (SIZE[0], SIZE[1] + room), _ramps(look))
     contour(pic)
     return pic.surface()
 

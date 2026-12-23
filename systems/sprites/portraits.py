@@ -14,10 +14,11 @@ import pygame
 
 from systems.sprites.looks import Look
 from systems.sprites.pixel_art import cached
+from systems.sprites.portrait_beards import paint_beard
 from systems.sprites.portrait_brush import GROUND, SHEEN, Vase
 from systems.sprites.portrait_dress import paint_body, paint_earring, paint_staff
 from systems.sprites.portrait_faces import paint_ear, paint_face
-from systems.sprites.portrait_hair import HAIR, paint_beard, paint_headdress
+from systems.sprites.portrait_hair import HAIR, paint_headdress
 from systems.sprites.portrait_paints import paints
 from systems.sprites.portrait_profiles import MOODS, Mood, face_of
 
@@ -54,10 +55,10 @@ def portrait(look: Look, mouth: int = 0, lids: int = 0, mood: str | None = None)
     vase.place = face.place
     paint_face(vase, look, colors, face, feeling, mouth, lids)
     if look.bearded:
-        paint_beard(vase, colors, face, mouth)
+        paint_beard(vase, colors, face, look.beard, mouth)
     HAIR.get(look.hair_style, HAIR["short"])(vase, colors, look)
     paint_ear(vase, colors)
-    if look.outfit == "peplos":
+    if look.woman and look.years > 11:
         paint_earring(vase)
     paint_headdress(vase, colors, look)
     if look.staff:

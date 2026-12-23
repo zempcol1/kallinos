@@ -6,11 +6,13 @@ from typing import NamedTuple
 
 import numpy as np
 
+from systems.sprites.looks import Look
 from systems.sprites.paint import Picture, mix
 from systems.sprites.pixel_art import Color, cached, lerp
 
 CONTOUR = (56, 30, 26)            # the line around people
 _WHITE_HAIR = 480                   # hair brighter than this (r + g + b) is white
+_GREY = (206, 198, 188)
 
 
 class Skin(NamedTuple):
@@ -69,6 +71,16 @@ def hair_tones(hair: Color) -> Hair:
     return Hair(gap=lerp(hair, (28, 14, 30), 0.78), dark=lerp(hair, (30, 14, 34), 0.36),
                 mid=lerp(hair, sun, 0.07 * strength), light=lerp(hair, sun, 0.28 * strength),
                 shine=lerp(hair, sun, 0.53 * strength), tip=lerp(hair, sun, 0.76 * strength))
+
+
+@cached
+def hair_of(look: Look) -> Hair:
+    """The tones of a person's hair; age puts grey into its lights first."""
+    tones = hair_tones(look.hair)
+    if is_white(look.hair) or not look.greying:
+        return tones
+    shares = (0, 0.05, 0.14, 0.32, 0.8, 0.85)
+    return Hair(*(lerp(tone, _GREY, share * look.greying) for tone, share in zip(tones, shares)))
 
 
 @cached

@@ -21,8 +21,8 @@ _SLEEVES = (((22, 88), (18, 92.6), (17, 100), (17, _BOTTOM)),
 
 def _shoulders(vase: Vase, colors: Paints, slim: float) -> None:
     """The bare neck and shoulders under the clothes."""
-    vase.fill(curve([(37 + slim, 54), (37 + slim, 68), (35.6 + slim, 78), (29, 84.4), (19, 87.6),
-                     (12, 91.6), (8, 100), (7, _BOTTOM), (7, _BOTTOM), (87, _BOTTOM),
+    vase.fill(curve([(42, 50), (38 + slim * 0.5, 58), (37 + slim, 68), (35.6 + slim, 78),
+                     (29, 84.4), (19, 87.6), (12, 91.6), (8, 100), (7, _BOTTOM), (7, _BOTTOM), (87, _BOTTOM),
                      (87, _BOTTOM), (86, 100), (81, 91.6), (74, 87.8), (65, 86),
                      (57 - slim * 0.6, 82.4), (55 - slim, 76), (56.4 - slim, 60)]), colors.skin)
     vase.line(curve([(50 - slim, 77), (49 - slim, 81), (47, 85.4)]), (0.8, 1.2, 0.8),

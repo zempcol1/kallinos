@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from systems.sprites.looks import Look
-from systems.sprites.people_tones import hair_tones, is_white
+from systems.sprites.people_tones import hair_of, is_white
 from systems.sprites.pixel_art import Color, cached, lerp
 from systems.sprites.portrait_brush import INK
 
@@ -49,7 +49,7 @@ def paints(look: Look) -> Paints:
     tint = tuple(max(0, min(255, clay + own - usual))
                  for clay, own, usual in zip(CLAY, look.skin, _USUAL_SKIN))
     skin = lerp(tint, look.skin, 0.1)
-    tones = hair_tones(look.hair)
+    tones = hair_of(look)
     if is_white(look.hair):
         hair, lock, shine, edge = (240, 234, 220), (160, 134, 120), (206, 192, 178), INK
     else:

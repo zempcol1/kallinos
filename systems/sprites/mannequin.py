@@ -13,7 +13,7 @@ feels them. The view is the map's: from the front and a little from above.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -75,6 +75,14 @@ class Mannequin:
             for i in range(count + 1):
                 l, f, u, r = (a + (b - a) * i / count for a, b in zip(start, end))
                 self.bead(material, (l, f, u), r, lift)
+
+    def widen(self, share: float) -> None:
+        """Make everything modelled so far that much broader, from side to side."""
+        self.centers = [(l * share, f, u) for l, f, u in self.centers]
+        self.radii = [(l * share, f, u) for l, f, u in self.radii]
+        self.cuts = {bead: tuple((l / share, f, u, least) for l, f, u, least in halves)
+                     for bead, halves in self.cuts.items()}
+        self.marks = [replace(mark, at=(mark.at[0] * share, *mark.at[1:])) for mark in self.marks]
 
     # ── Seen from outside ────────────────────────────────────────────────────
 

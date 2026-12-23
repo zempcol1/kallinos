@@ -96,6 +96,10 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
 
 
+def _is_whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _is_tile(value: object) -> bool:
     return isinstance(value, list) and len(value) == 2 and all(map(_is_number, value))
 
@@ -160,10 +164,9 @@ VALUE = _expect("true/false, a number or text", lambda v: isinstance(v, (bool, i
 SWITCH = _expect("true or false", lambda v: isinstance(v, bool))
 NUMBER = _expect("a number", _is_number)
 DURATION = _expect("ms above 0", lambda v: _is_number(v) and v > 0)
-AMOUNT = _expect("a whole number", lambda v: isinstance(v, int) and not isinstance(v, bool))
-COUNT = _expect("a whole number above 0", lambda v: isinstance(v, int) and v > 0)
-HEALING = _expect('a whole number or "full"',
-                  lambda v: v == "full" or isinstance(v, int) and not isinstance(v, bool))
+AMOUNT = _expect("a whole number", _is_whole)
+COUNT = _expect("a whole number above 0", lambda v: _is_whole(v) and v > 0)
+HEALING = _expect('a whole number or "full"', lambda v: v == "full" or _is_whole(v))
 COLOR = _expect("[r, g, b]", lambda v: isinstance(v, list) and len(v) == 3)
 TILE = _expect("a tile [x, y]", _is_tile)
 PATH = _expect("a list of tiles [x, y]", _is_list_of(_is_tile))

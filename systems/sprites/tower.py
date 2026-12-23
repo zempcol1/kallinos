@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls
+from systems.sprites import joinery, pottery, roofing, walls
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, grid, light, noise, rng, speckle, tones,
@@ -173,7 +174,7 @@ def _dove(pic: Picture, x: float, y: float, rows: tuple[str, ...], flip: bool) -
     for down, row in enumerate(rows):
         for across, mark in enumerate(reversed(row) if flip else row):
             if mark != ".":
-                greenery.dot(pic, int(x) + across, int(y) + down, DOVE[mark])
+                dot(pic, int(x) + across, int(y) + down, DOVE[mark])
 
 
 def _finial(pic: Picture, x: float, y: float, *seed: object) -> None:
@@ -199,8 +200,8 @@ def _shield(pic: Picture, cx: float, cy: float, radius: float, *seed: object) ->
     for row, marks in enumerate(_OWL):
         for column, mark in enumerate(marks):
             if mark != ".":
-                greenery.dot(pic, int(cx) - 5 + column, int(cy) - 6 + row,
-                             {"w": (236, 214, 164), "l": (206, 172, 114), "e": (50, 30, 34)}[mark])
+                dot(pic, int(cx) - 5 + column, int(cy) - 6 + row,
+                    {"w": (236, 214, 164), "l": (206, 172, 114), "e": (50, 30, 34)}[mark])
 
 
 # Athena's owl looks at everybody who comes to the door
@@ -217,8 +218,8 @@ def _spear(pic: Picture, x: int, base: int, *seed: object) -> None:
     for down, row in enumerate(point):
         for across, mark in enumerate(row):
             if mark != ".":
-                greenery.dot(pic, x + 2 + across, top + down,
-                             {"g": BRONZE.glow, "l": BRONZE.light, "d": BRONZE.dark}[mark])
+                dot(pic, x + 2 + across, top + down,
+                    {"g": BRONZE.glow, "l": BRONZE.light, "d": BRONZE.dark}[mark])
 
 
 def tower_footprint(w: int, h: int) -> Rects:

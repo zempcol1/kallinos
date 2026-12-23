@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls
+from systems.sprites import joinery, pottery, roofing, walls
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
@@ -271,7 +272,7 @@ def _fire_mouth(pic: Picture, cx: float, base: float, *seed: object) -> None:
     for _ in range(26):
         ex, ey = cx + 11 * (dice.random() - 0.5), base - 1 - 7 * dice.random() ** 1.8
         heat = int(np.clip((base - ey) / 2.4 + 1.2 * (dice.random() - 0.3), 0, 3))
-        greenery.dot(pic, int(ex), int(ey), EMBER[heat])
+        dot(pic, int(ex), int(ey), EMBER[heat])
     glow = np.clip(1 - np.hypot((x - cx) / 9, (y - base + 1) / 13), 0, 1)
     pic.color = np.where(hole[..., None], mix(pic.color, (206, 96, 48), 0.55 * glow), pic.color)
     for dx, rx, ry in ((-9.5, 4.6, 8), (9.5, 4.4, 7.4)):

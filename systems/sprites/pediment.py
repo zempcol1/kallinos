@@ -15,6 +15,7 @@ from systems.sprites import greenery, roofing
 from systems.sprites.doric import (
     BLUE, GREEN, LIMESTONE, OCHRE, RED, STUCCO, bare, cuts, weathered,
 )
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Array, Picture, box, dome, fractal, grid, light, limb, mix, noise, polygon, rng,
     speckle, tones,
@@ -110,7 +111,7 @@ def _verge_end(pic: Picture, x: float, y: float, side: int, index: int) -> None:
     """An antefix at the long eave, seen from its edge."""
     bump = dome(pic.shape, x, y - 2, 2.6, 4.6, 2.6)
     pic.mould(bump, TERRACOTTA, -0.06 - 0.14 * (side > 0))
-    greenery.dot(pic, int(x), int(y - 2), RED.mid if index % 2 else BLUE.dark)
+    dot(pic, int(x), int(y - 2), RED.mid if index % 2 else BLUE.dark)
 
 
 def _ridge(pic: Picture, gable: Gable, *seed: object) -> None:
@@ -211,8 +212,8 @@ def _serpents(pic: Picture, gable: Gable, floor: float) -> None:
         head_x, head_y, _ = points[-1]
         head = dome(pic.shape, head_x - side * 1.8, head_y - 0.5, 3.0, 2.0, 2)
         pic.mould(head, OCHRE, 0.05, above=0.2)
-        greenery.dot(pic, int(head_x - side * 2), int(head_y - 1), GLAZE.deep)
-        greenery.dot(pic, int(head_x - side * 5), int(head_y), RED.mid)
+        dot(pic, int(head_x - side * 2), int(head_y - 1), GLAZE.deep)
+        dot(pic, int(head_x - side * 5), int(head_y), RED.mid)
 
 
 # The face of the owl: big eyes in pale rings, a short beak. a-e are plumage, dark to light
@@ -269,7 +270,7 @@ def owl(pic: Picture, cx: float, base: float, *seed: object, small: bool = False
         leg = box(shape, cx + side * 3.4 * k - 1.5, base - 3.5 * k, 3, 3.5 * k)
         pic.paint(leg, tones(0.62 - 0.1 * side, OCHRE, shape=shape))
         for toe in (-2, 0, 2):
-            greenery.dot(pic, int(cx + side * 3.4 * k + toe), int(base), OCHRE.dark)
+            dot(pic, int(cx + side * 3.4 * k + toe), int(base), OCHRE.dark)
     palette = {"b": PLUMAGE.dark, "c": PLUMAGE.mid, "d": PLUMAGE.light, "e": PLUMAGE.glow,
                "y": (214, 162, 78), "k": GLAZE.deep, "w": (246, 238, 214), "o": (120, 76, 52)}
     wide = len(face[0])
@@ -278,7 +279,7 @@ def owl(pic: Picture, cx: float, base: float, *seed: object, small: bool = False
         for column, mark in enumerate(marks):
             if mark != ".":
                 shade = 1 - 0.012 * max(0, column - wide / 2)
-                greenery.dot(pic, left + column, top + row, tuple(c * shade for c in palette[mark]))
+                dot(pic, left + column, top + row, tuple(c * shade for c in palette[mark]))
 
 
 def _raking(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
@@ -341,7 +342,7 @@ def palmette(pic: Picture, cx: float, base: float, tall: float, *seed: object) -
         scroll = dome(shape, *eye, tall * 0.17, tall * 0.17, tall * 0.13)
         whole.mould(scroll, TERRACOTTA, 0.02, grain)
         whole.shade(np.abs(away - tall * 0.09) < 0.7, 0.42)
-        greenery.dot(whole, int(eye[0]), int(eye[1]), RED.mid)
+        dot(whole, int(eye[0]), int(eye[1]), RED.mid)
     knob = dome(shape, *heart, 2.6, 2.6, 2.4)
     whole.mould(knob, OCHRE)
     whole.outline(0.62, 0.34)
@@ -386,7 +387,7 @@ def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, hair: Ramp 
     for x, y, color in ((18.6, 4.4, GLAZE.deep), (19.2, 6.8, RED.dark), (18.4, 6.8, RED.mid),
                         (20.4, 5.4, STUCCO.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
         (px, py, _), = place((x, y, 0))
-        greenery.dot(whole, int(px), int(py), color)
+        dot(whole, int(px), int(py), color)
     whole.outline(0.6, 0.3)
     left, top = round(cx - box_w / 2), round(base - box_h + 1)
     solid = whole.mask[:, ::-1] if flip else whole.mask
@@ -508,8 +509,8 @@ def entablature(pic: Picture, left: float, right: float, foot: float, middles: l
     for middle in middles:                              # little red bars with six drops
         pic.paint(box(shape, middle - 6.5, beam_top, 13, 1.6), tones(tone - 0.05, RED, grain, 0.05))
         for drop in range(6):
-            greenery.dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 2), STUCCO.glow)
-            greenery.dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 3), STUCCO.dark)
+            dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 2), STUCCO.glow)
+            dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 3), STUCCO.dark)
 
     # The cornice: slanting blue plates in its shade, a plain edge, its top side seen from above
     out, soffit = 8, frieze_top - 3

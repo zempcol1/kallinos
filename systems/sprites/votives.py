@@ -13,6 +13,7 @@ from systems.sprites.doric import (
     BLUE, LAUREL, LIMESTONE, OCHRE, RED, STUCCO, bare, column, dressed, fillet, hanging, swag,
     weathered,
 )
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, limb, mix, noise, rng, speckle,
     tones,
@@ -132,7 +133,7 @@ def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
         away = np.hypot(x - sx, y - table + 1.5)
         groove = np.abs((away - angle / (2 * np.pi) * 2.6) % 2.6 - 1.3) < 0.55
         pic.paint((disc > 0) & groove & (away > 1.4) & (away < 6), RED.dark, 0.75)
-        greenery.dot(pic, int(sx), int(table - 1.5), OCHRE.light)
+        dot(pic, int(sx), int(table - 1.5), OCHRE.light)
     bare(pic, body | edge, 0.78, *seed, cell=6)
 
     # A hill of ash, charred wood in it, embers that never quite go out
@@ -156,12 +157,12 @@ def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
         pic.paint(stick < 0.95, tones(0.18 + 0.4 * (y < py) + 0.05 * index % 2, CHAR, shape=shape))
     for index in range(34):
         reach, turn = dice.random() ** 0.6, 6.28 * dice.random()
-        greenery.dot(pic, int(cx - 1 + 11 * reach * np.cos(turn)),
-                     int(table - 7.5 + 3.4 * reach * np.sin(turn)), EMBERS[index % 3])
+        dot(pic, int(cx - 1 + 11 * reach * np.cos(turn)),
+            int(table - 7.5 + 3.4 * reach * np.sin(turn)), EMBERS[index % 3])
     pic.color = pic.color + pit[..., None] * np.array((46, 18, 2))
     for bx, by in ((cx + 15, table - 5), (cx + 11, table - 9.5), (cx - 19, table - 4)):   # bones
         for dx in range(4):
-            greenery.dot(pic, int(bx) + dx, int(by) - (dx > 1), BONE.glow if dx % 3 else BONE.light)
+            dot(pic, int(bx) + dx, int(by) - (dx > 1), BONE.glow if dx % 3 else BONE.light)
 
     # Ribbons, a garland and the skull of the ox
     middle = crown + 11
@@ -215,8 +216,8 @@ def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> object:
         while lx < cx + 7.5 - 3 * (line == 2):
             for dy in range(2):
                 if dice.random() < 0.8:
-                    greenery.dot(pic, int(lx), int(face + 2.5 + line * 3) + dy, RED.dark
-                                 if dice.random() < 0.7 else MARBLE.dark)
+                    dot(pic, int(lx), int(face + 2.5 + line * 3) + dy, RED.dark
+                        if dice.random() < 0.7 else MARBLE.dark)
             lx += 1.5 + 1.2 * (dice.random() < 0.6)
 
     stone = pic.color.copy()
@@ -284,7 +285,7 @@ def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> object:
             pic.mould(scroll, STUCCO, 0.04 - 0.08 * side, grain, above=0)
             away = np.hypot(x - sx, y - sy)
             pic.shade((np.abs(away - 2.2) < 0.55) & (scroll > 0), 0.45, (110, 40, 40))
-            greenery.dot(pic, int(sx), int(sy), OCHRE.light)
+            dot(pic, int(sx), int(sy), OCHRE.light)
         pic.paint(box(shape, cx - 9.5, top - 2, 19, 2),
                   tones(0.80, STUCCO, grain, 0.05, shape=shape))
         pic.paint(box(shape, cx - 5, top + 2, 10, 1), RED.mid, 0.8)
@@ -371,8 +372,8 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
     first, second = ((RED, BLUE), (BLUE, OCHRE), (OCHRE, RED))[variant % 3]
     ground = _plinth(pic, cx, foot, ((12, 6, 5), (8.5, 2, 3)), *seed) - 0.5
     for index in range(6):                              # her name, or the giver's
-        greenery.dot(pic, int(cx - 7 + index * 2.6), int(foot - 4), RED.dark)
-        greenery.dot(pic, int(cx - 7 + index * 2.6), int(foot - 3), RED.dark)
+        dot(pic, int(cx - 7 + index * 2.6), int(foot - 4), RED.dark)
+        dot(pic, int(cx - 7 + index * 2.6), int(foot - 3), RED.dark)
     neck = ground - 33
 
     # The long dress: folds that fan out from the hand that gathers it
@@ -409,7 +410,7 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
         pic.mould(arm, _PARIAN, bright, grain, 0.04)
     fruit = dome(shape, cx - 2.4, neck + 12.4, 2.4, 2.4, 2.2)
     pic.mould(fruit, RED, 0.02, above=0.2)
-    greenery.dot(pic, int(cx - 2.4), int(neck + 9.6), RED.dark)
+    dot(pic, int(cx - 2.4), int(neck + 9.6), RED.dark)
 
     # Hair in long locks over the shoulders, a painted crown
     head = neck - 11
@@ -419,7 +420,7 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
         lock = limb(shape, [(cx + dx * 0.95, head + 7, 1.3), (cx + dx * 0.9, neck + 8, 1.0)])
         waves = 0.18 * (np.floor(y) % 3 == 0)
         pic.mould(lock, FADED_HAIR, -0.02 - waves, above=0.3)
-    skin = [greenery.ramp_color(_PARIAN, tone / 8 - 0.06) for tone in range(9)]
+    skin = [ramp_color(_PARIAN, tone / 8 - 0.06) for tone in range(9)]
     for row, marks in enumerate(_MAIDEN):
         for column_, mark in enumerate(marks):
             if mark == ".":
@@ -427,7 +428,7 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
             color = skin[int(mark)] if mark.isdigit() else \
                 {"k": (92, 70, 64), "e": (158, 130, 112), "b": (172, 146, 120),
                  "r": (186, 124, 102), "p": (220, 184, 156)}[mark]
-            greenery.dot(pic, int(cx) - 6 + column_, int(head) + 1 + row, color)
+            dot(pic, int(cx) - 6 + column_, int(head) + 1 + row, color)
     fringe = limb(shape, [(cx - 5, head + 2.4, 1.2), (cx, head + 0.8, 1.5),
                           (cx + 5, head + 2.4, 1.2)])
     pic.mould(fringe, FADED_HAIR, 0.02 - 0.14 * (np.floor(x) % 2 == 0), above=0.3)

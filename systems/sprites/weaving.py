@@ -11,7 +11,8 @@ from collections.abc import Sequence
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery
+from systems.sprites import joinery
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
 )
@@ -121,18 +122,18 @@ def _owl(pic: Picture, cx: int, top: int, end: Array, value: Array) -> None:
             px, py = cx - len(half) + column, top + row
             if mark != "." and py < end[px] - 0.5:
                 bright = value[py, px] + 0.05 * ((px + py) % 2) + (0.14 if mark in "w" else 0)
-                greenery.dot(pic, px, py, greenery.ramp_color(dyes[mark], bright))
+                dot(pic, px, py, ramp_color(dyes[mark], bright))
 
 
 def _sprig(pic: Picture, x: int, y: int) -> None:
     """The olive twig beside Athena's owl."""
     for step in range(12):
-        greenery.dot(pic, x + step // 4, y + step, OLIVE.dark)
+        dot(pic, x + step // 4, y + step, OLIVE.dark)
         if step % 3 == 0:
             for side in (-1, 1):
                 for reach in (1, 2):
-                    greenery.dot(pic, x + step // 4 + side * reach, y + step - reach,
-                                 OLIVE.mid if side < 0 else OLIVE.dark)
+                    dot(pic, x + step // 4 + side * reach, y + step - reach,
+                        OLIVE.mid if side < 0 else OLIVE.dark)
 
 
 @cached
@@ -203,13 +204,13 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
                      "rod", py, *seed)
     for tie in range(int(x0) + 3, int(x1) - 1, 4):          # the heddles that lift the threads
         for dy, tone in ((-2, 0.75), (-1, 0.9), (0, 0.7), (1, 0.5)):
-            greenery.dot(pic, tie, int(foot - 32 + dy), greenery.ramp_color(FLEECE, tone))
+            dot(pic, tie, int(foot - 32 + dy), ramp_color(FLEECE, tone))
     pic.shade(box(shape, x0, top + 3, x1 - x0, 3), 0.4)
     joinery.pole(pic, [(left - 6, top + 0.6, 3.1), (right + 6, top - 0.4, 3.1)], "beam", *seed,
                  colors=joinery.SMOKED)
     for tie in range(int(x0) + 2, int(x1), 5):              # the cloth is sewn to the beam
         for dy, tone in ((-2, 0.9), (-1, 0.95), (0, 0.8), (1, 0.6), (2, 0.4)):
-            greenery.dot(pic, tie + (dy < 0), int(top + dy), greenery.ramp_color(FLEECE, tone))
+            dot(pic, tie + (dy < 0), int(top + dy), ramp_color(FLEECE, tone))
     for px in (left, right):                                # rope around the crossings
         for turn in range(3):
             line = [(px - 3.4, top + 1 - turn * 1.8), (px + 3.4, top - 1 - turn * 1.8 + 2)]
@@ -340,9 +341,9 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
             reach = 3 + 2.5 * dice.random()
             for step in range(int(reach) + 1):
                 px = edge + out * step + pull[row, 0] + skew[row, 0]
-                greenery.dot(pic, round(px - 0.5), round(row + sag[int(edge) - (out > 0)]
-                                                         + (dice.random() - 0.5) * step * 0.4),
-                             greenery.ramp_color(FLEECE, 0.62 - 0.12 * step * (out > 0)))
+                dot(pic, round(px - 0.5), round(row + sag[int(edge) - (out > 0)]
+                                                + (dice.random() - 0.5) * step * 0.4),
+                    ramp_color(FLEECE, 0.62 - 0.12 * step * (out > 0)))
     waves = 1.8 * fractal(shape, (16, 22), "waves", *seed)
     value = light(waves) - 0.08
     stripes = [*ends, *((long - b, long - a, kind, dye) for a, b, kind, dye in ends)]

@@ -12,7 +12,8 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, wares
+from systems.sprites import joinery, pottery, wares
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Array, Picture, box, distance, fractal, grid, light, noise, rng, speckle, tones,
 )
@@ -258,7 +259,7 @@ def _plate(pic: Picture, cx: float, base: float, r: float, *seed: object) -> Non
     for j, row in enumerate(hare):
         for i, mark in enumerate(row):
             if mark == "d":
-                greenery.dot(pic, int(cx) - 4 + i, int(cy) - 2 + j, pottery.SLIP)
+                dot(pic, int(cx) - 4 + i, int(cy) - 2 + j, pottery.SLIP)
 
 
 def _cup(pic: Picture, cx: float, base: float, r: float, *seed: object) -> None:
@@ -282,9 +283,9 @@ def _lamp(pic: Picture, cx: float, base: float) -> None:
     body = (((x - cx) / 3.4) ** 2 + ((y - base + 1.8) / 2.0) ** 2 < 1) \
         | ((np.abs(y - base + 2.2) < 1.1) & (x < cx) & (x > cx - 5.4))
     pic.paint(body, tones(0.58 - 0.05 * (x - cx) - 0.10 * (y - base + 2), pottery.TERRACOTTA))
-    greenery.dot(pic, int(cx), int(base - 3), pottery.SLIP)
-    greenery.dot(pic, int(cx) + 1, int(base - 3), pottery.SLIP)
-    greenery.dot(pic, int(cx - 4.4), int(base - 3), pottery.SLIP)
+    dot(pic, int(cx), int(base - 3), pottery.SLIP)
+    dot(pic, int(cx) + 1, int(base - 3), pottery.SLIP)
+    dot(pic, int(cx - 4.4), int(base - 3), pottery.SLIP)
 
 
 def _catch(pic: Picture, left: float, right: float, back: float, front: float,

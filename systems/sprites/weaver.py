@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls
+from systems.sprites import joinery, pottery, roofing, walls
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
@@ -155,7 +156,7 @@ def _wool_line(pic: Picture, left: int, right: int, top: int, foot: int, *seed: 
         joinery.pole(pic, [(px, foot, 1.8), (px + 0.6, top - 5, 1.4)], "line", px, *seed)
     for px in range(left, right):
         along = (px - left) / (right - left)
-        greenery.dot(pic, px, round(top + 5 * np.sin(np.pi * along)), (112, 86, 62))
+        dot(pic, px, round(top + 5 * np.sin(np.pi * along)), (112, 86, 62))
     place, index = left + 7.5, 0
     while place < right - 5:
         along = (place - left) / (right - left)

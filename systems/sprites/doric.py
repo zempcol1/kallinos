@@ -12,6 +12,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from systems.sprites import greenery
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     AMBIENT, SUN, Array, Picture, distance, fractal, grid, light, mix, noise, rng, speckle,
     tones,
@@ -206,7 +207,7 @@ def swag(pic: Picture, points: Sequence[tuple[float, float]], *seed: object, thi
         px, py = np.interp(at, lengths, line[:, 0]), np.interp(at, lengths, line[:, 1])
         kind = BLOOMS[index % 2]
         greenery.leaves(pic, [(px, py, 0.6)], (greenery.ROUND_LEAF,), kind, index, *seed, shade=0.3)
-        greenery.dot(pic, round(px), round(py), (214, 168, 78) if index % 2 == 0 else (54, 26, 34))
+        dot(pic, round(px), round(py), (214, 168, 78) if index % 2 == 0 else (54, 26, 34))
 
 
 def hanging(x0: float, x1: float, y: float, sag: float, count: int = 9

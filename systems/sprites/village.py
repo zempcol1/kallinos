@@ -12,8 +12,9 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites import crops, greenery, joinery, pottery, wares
+from systems.sprites import crops, joinery, pottery, wares
 from systems.sprites.foliage import Leaves
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, ellipse, fractal, grid, light, limb, mix, noise, picture_of, rng,
@@ -324,8 +325,8 @@ def beehives(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame
         way, a, b = math.tau * (frame / HIVE_FRAMES + dice.random()), *dice.integers(1, 3, 2)
         x = width * (0.1 + 0.8 * dice.random()) + 6 * math.sin(a * way)
         y = height * (0.14 + 0.5 * dice.random()) + 4 * math.sin(b * way + 2)
-        greenery.dot(pic, int(x), int(y), BEE[0])
-        greenery.dot(pic, int(x) + (1 if math.cos(way) < 0 else -1), int(y), BEE[1])
+        dot(pic, int(x), int(y), BEE[0])
+        dot(pic, int(x) + (1 if math.cos(way) < 0 else -1), int(y), BEE[1])
     return pic.surface()
 
 
@@ -449,7 +450,7 @@ def notice_board(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     for j, line in enumerate(_GOAT):                # the one they are looking for
         for i, mark in enumerate(line):
             if mark == "k":
-                greenery.dot(pic, right - 17 + i, low - 11 + j, (112, 62, 48))
+                dot(pic, right - 17 + i, low - 11 + j, (112, 62, 48))
     joinery.beam(pic, left - 2, low - 1, right - left + 4, 3, "ledge", *seed, bright=0.06)
     for px in (left - 1, right - 2):
         joinery.beam(pic, px, top, 3, low - top, "frame", *seed, colors=joinery.OLD_TIMBER)
@@ -551,7 +552,7 @@ def _wheel(pic: Picture, cx: float, cy: float, r: float, *seed: object) -> None:
     pic.shade(rim & (joint < 0.06), 0.5)            # the rim is made of three pieces
     pic.shade((away < 3.6) & (away > 2.6), 0.4)
     pic.paint(away < 2.8, tones(0.70 - 0.08 * (x - cx + y - cy), joinery.LOG_OLD))
-    greenery.dot(pic, int(cx), int(cy), joinery.TIMBER.deep)
+    dot(pic, int(cx), int(cy), joinery.TIMBER.deep)
 
 
 def _hurdle(pic: Picture, left: float, right: float, top: float, foot: float,

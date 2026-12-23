@@ -16,6 +16,7 @@ from systems.sprites.doric import (
     BLUE, LAUREL, OCHRE, RED, STUCCO, column as doric_column, fillet, hanging, swag,
 )
 from systems.sprites.fireside import FLAME, flames
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, ellipse, fractal, grid, light, limb, noise, polygon, rng,
     speckle, tones,
@@ -55,7 +56,7 @@ def _drawing(pic: Picture, rows: tuple[str, ...], left: float, top: float,
     for row, marks in enumerate(rows):
         for column_, mark in enumerate(marks):
             if mark != ".":
-                greenery.dot(pic, left + column_, top + row, colors[mark])
+                dot(pic, left + column_, top + row, colors[mark])
 
 
 # ── The hall ─────────────────────────────────────────────────────────────────
@@ -186,7 +187,7 @@ def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> object:
         pic.mould(scroll, MARBLE, -0.02 - 0.05 * side, grain, above=0.2)
         away = np.hypot(x - fx, y - front - 8)
         pic.paint((np.abs(away - 2.7) < 0.6), RED.mid, 0.75)
-        greenery.dot(pic, fx, front + 8, GOLD.light)
+        dot(pic, fx, front + 8, GOLD.light)
         for toe in (-4, 0, 4):
             pic.mould(dome(shape, fx + toe, foot - 1.6, 2.7, 2.2, 2), MARBLE, 0.02 - 0.05 * side,
                       above=0.2)
@@ -227,15 +228,15 @@ def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> object:
                    handles=((1, 13, 18.4, 1.4),), grip=1.0)
     pottery.vessel(pic, cx + 6, front - 2, ((0, 3.4), (1.4, 6.0), (3, 7.6), (3.8, 7.8)), BRONZE,
                    *seed, fill=(172, 150, 60), tilt=0.36, bright=0.08)
-    greenery.dot(pic, cx + 4, front - 6, (228, 212, 136))
+    dot(pic, cx + 4, front - 6, (228, 212, 136))
     pottery.vessel(pic, cx + 27, front - 4, ((0, 4.5), (1.2, 9.2), (2, 10.4)), pottery.TERRACOTTA,
                    *seed, tilt=0.36)
     for dx, dy in ((-5, 0), (1, 0.6), (6, -0.4), (-2, -3.2), (3.6, -3.4)):
         wares.loaf(pic, cx + 27 + dx, front - 5 + dy, 3.6, 4.4, *seed, cuts=False)
-        greenery.dot(pic, cx + 26 + dx, front - 8.6 + dy, SAFFRON.glow)
+        dot(pic, cx + 26 + dx, front - 8.6 + dy, SAFFRON.glow)
     for dx, dy in ((15.6, -9.4), (19.4, -10.4)):
         wares.fruit(pic, cx + dx, front + dy, 2.6, RED, 0.04)
-        greenery.dot(pic, cx + dx, front + dy - 3, RED.dark)
+        dot(pic, cx + dx, front + dy - 3, RED.dark)
     swag(pic, hanging(cx - 24, cx + 24, front + 4, 7, 11), *seed, thick=1.9, blooms=4,
          shadow=(1, 3))
     for dx in (-24, 24):
@@ -414,7 +415,7 @@ def _tablets(pic: Picture, cx: float, *seed: object) -> None:
         nail = (left + wide / 2, top - 4 - 3 * (index == 0))
         for end in (left + 4, left + wide - 4):         # it hangs on a cord
             pic.paint(distance(shape, [(end, top + 1), nail]) < 0.55, WOOD.mid)
-        greenery.dot(pic, *nail, BRONZE.light)
+        dot(pic, *nail, BRONZE.light)
         _throw(pic, board, 2, 3)
         value = 0.58 + 0.22 * (fractal(shape, (4, 12), "board", index, *seed) - 0.5)
         pic.paint(board, tones(value - 0.06, WOOD, grain, 0.08))
@@ -428,7 +429,7 @@ def _tablets(pic: Picture, cx: float, *seed: object) -> None:
             for column_, mark in enumerate(marks):
                 if mark != ".":
                     px = left + 4 + column_
-                    greenery.dot(pic, px, top + 4 + row + round(lean * (px - left)), ink[mark])
+                    dot(pic, px, top + 4 + row + round(lean * (px - left)), ink[mark])
 
 
 def _oar(pic: Picture, cx: float, *seed: object) -> None:
@@ -508,7 +509,7 @@ def peplos_stand(w: int = 1, h: int = 2, variant: int = 0) -> object:
     for row in range(int(foot - 22), int(foot - 9)):
         for column_, mark in enumerate(_WEAVE[row % len(_WEAVE)]):
             if mark == "#" and strip[row, int(cx) - 2 + column_]:
-                greenery.dot(pic, int(cx) - 2 + column_, row, SAFFRON.glow)
+                dot(pic, int(cx) - 2 + column_, row, SAFFRON.glow)
     for side in (-1, 1):                                # pins at the shoulders
         pic.mould(dome(shape, cx + side * 9, top + 3.4, 2.0, 2.0, 1.8), GOLD, 0.1, above=0.1)
     pic.outline(0.5, 0.16)
@@ -600,15 +601,15 @@ def offering_chest(w: int = 1, h: int = 1, variant: int = 0) -> object:
         pic.paint(strap, tones(light(curve) * (y < front) + 0.5 * (y >= front), BRONZE, grain,
                                0.07))
         for ny in (front - 7, front + 4, front + 10):
-            greenery.dot(pic, cx + bx - 0.5, ny, BRONZE.glow)
+            dot(pic, cx + bx - 0.5, ny, BRONZE.glow)
     pic.paint(box(shape, cx - 3.5, front - 6.6, 7, 1.6), CHAR.deep)
     pic.paint(box(shape, cx - 3.5, front - 7.6, 7, 1), BRONZE.light)
     pic.mould(dome(shape, cx, front + 4.4, 3.0, 3.4, 2.4), BRONZE, 0.06, grain, above=0.2)
-    greenery.dot(pic, cx, front + 4.6, CHAR.deep)
-    greenery.dot(pic, cx, front + 5.6, CHAR.deep)
+    dot(pic, cx, front + 4.6, CHAR.deep)
+    dot(pic, cx, front + 5.6, CHAR.deep)
     for px, py in ((cx + 5, front - 3.4), (cx - 7, front - 5), (cx + 4, front - 8)):  # coins
         pic.paint(ellipse(shape, px, py, 1.7, 1.1), MARBLE.light)
-        greenery.dot(pic, px + 0.6, py + 0.6, CHAR.light)
+        dot(pic, px + 0.6, py + 0.6, CHAR.light)
     for px, own in ((cx - half + 2, 0), (cx + half - 2, 1)):
         pic.paint(box(shape, px - 2, foot - 2, 4, 2), tones(0.3 - 0.05 * own, WOOD, shape=shape))
     pic.outline(0.5, 0.18)

@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery
+from systems.sprites import joinery, pottery
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Picture, blur, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
@@ -66,7 +67,7 @@ def flames(pic: Picture, cx: float, base: float, wide: float, tall: float, frame
         px = cx + (dice.random() - 0.5) * wide * 0.9 + 2 * np.sin(6 * life + dice.random() * 6)
         py = base - tall * (0.55 + 0.75 * life)
         if life < 0.8:
-            greenery.dot(pic, round(px), round(py), FLAME[3 - int(life * 4)])
+            dot(pic, round(px), round(py), FLAME[3 - int(life * 4)])
 
 
 def _warm(pic: Picture, cx: float, cy: float, rx: float, ry: float, strength: float = 1) -> None:
@@ -255,7 +256,7 @@ def _stand(w: int, h: int, variant: int) -> Picture:
     nose = distance(shape, [(cx - 2, top - 0.6), (cx - 6.4, top - 2)])
     pic.paint(nose < 1.4, tones(0.66, pottery.TERRACOTTA, shape=shape))
     pic.paint(lamp > 0, tones(light(lamp) + 0.04, pottery.TERRACOTTA))
-    greenery.dot(pic, int(cx + 1), int(top - 2), COAL.deep)
+    dot(pic, int(cx + 1), int(top - 2), COAL.deep)
     pic.outline(0.45, 0.16)
     return pic
 

@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, roofing, walls
+from systems.sprites import joinery, roofing, walls
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Array, Picture, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
@@ -71,7 +72,7 @@ def strokes(pic: Picture, count: int, where: Array, brightness: Array, *seed: ob
         for step in range(int(3 + 4 * dice.random())):
             ix, iy = int(px + step * np.cos(angle)), int(py + step * np.sin(angle) * 0.8)
             if 0 <= iy < pic.shape[0] and 0 <= ix < pic.shape[1] and pic.alpha[iy, ix] > 0.5:
-                greenery.dot(pic, ix, iy, greenery.ramp_color(HAY, brightness[iy, ix] + tone))
+                dot(pic, ix, iy, ramp_color(HAY, brightness[iy, ix] + tone))
 
 
 def _straw(pic: Picture, ground: Array, *seed: object) -> None:
@@ -119,7 +120,7 @@ def _manger(pic: Picture, x: int, base: int, w: int, *seed: object) -> None:
     for index in range(9):                      # some hangs over the rim
         hx = x + 6 + index * (w - 12) / 8
         for step in range(int(2 + 4 * rng("over", index, *seed).random())):
-            greenery.dot(pic, int(hx), top + 2 + step, greenery.ramp_color(HAY, 0.62 - 0.06 * step))
+            dot(pic, int(hx), top + 2 + step, ramp_color(HAY, 0.62 - 0.06 * step))
 
 
 def _harness(pic: Picture, x: int, y: int, *seed: object) -> None:
@@ -133,8 +134,8 @@ def _harness(pic: Picture, x: int, y: int, *seed: object) -> None:
     pic.paint(near < 0.95, tones(light(strap) + 0.04, LEATHER))
     joinery.beam(pic, x - 2, y - 2, 5, 3, "peg", *seed)
     for dx, dy in ((-5, 9), (1, 18), (3, 9)):
-        greenery.dot(pic, x + dx, y + dy, (206, 170, 104))
-        greenery.dot(pic, x + dx, y + dy + 1, (140, 104, 62))
+        dot(pic, x + dx, y + dy, (206, 170, 104))
+        dot(pic, x + dx, y + dy + 1, (140, 104, 62))
 
 
 def hay_fork(pic: Picture, x: int, base: int, *seed: object) -> None:

@@ -15,6 +15,7 @@ from systems.sprites.doric import (
     BLUE, HONEY, LIMESTONE, OCHRE, RED, STUCCO, bare, column, cuts, dressed, fillet,
     hanging, swag, weathered,
 )
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng,
@@ -235,8 +236,7 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         for column_, mark in enumerate(marks):
             if mark != ".":
                 far = 1.06 - 0.010 * abs(row - 8)
-                greenery.dot(pic, left + column_, head + row,
-                             tuple(c * far for c in palette[mark]))
+                dot(pic, left + column_, head + row, tuple(c * far for c in palette[mark]))
     for side in (-1, 1):                                # oil lamps on stands
         lx = cx + side * 10.5
         halo = dome(shape, lx, stand - 13, 8, 10) * inside
@@ -244,7 +244,7 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         pic.paint(box(shape, lx - 0.6, stand - 9, 1.2, 14), GILT.dark)
         pic.paint(box(shape, lx - 2, stand - 10, 4, 1.4), GILT.light)
         for up, color in ((11, (255, 236, 170)), (12, (255, 214, 120)), (13, (240, 150, 70))):
-            greenery.dot(pic, int(lx), int(stand - up), color)
+            dot(pic, int(lx), int(stand - up), color)
 
     # The two leaves, swung inwards: we see them slanting away
     for side in (-1, 1):
@@ -264,11 +264,11 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
             for reach in (3.4, 6.4):
                 sx = edge - side * reach
                 sy_here = int(sy - 0.45 * reach)
-                greenery.dot(pic, int(sx), sy_here, BRONZE.glow)
-                greenery.dot(pic, int(sx), sy_here + 1, BRONZE.deep)
+                dot(pic, int(sx), sy_here, BRONZE.glow)
+                dot(pic, int(sx), sy_here + 1, BRONZE.deep)
         if side > 0:
             for dx, dy, tone in ((0, 0, "glow"), (-1, 1, "light"), (1, 1, "mid"), (0, 2, "dark")):
-                greenery.dot(pic, int(edge - 5 + dx), int(sill - 40 + dy), getattr(GILT, tone))
+                dot(pic, int(edge - 5 + dx), int(sill - 40 + dy), getattr(GILT, tone))
 
     # The frame: jambs and a lintel with rosettes
     for side in (-1, 1):
@@ -281,8 +281,8 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
                                                                        shape=shape))
     for index in range(7):
         for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            greenery.dot(pic, int(cx - 21 + 7 * index) + dx, int(top - 5) + dy,
-                         OCHRE.light if dx or dy else RED.deep)
+            dot(pic, int(cx - 21 + 7 * index) + dx, int(top - 5) + dy,
+                OCHRE.light if dx or dy else RED.deep)
     pic.shade(inside & (y < top + 3), 0.5)
 
 
@@ -299,8 +299,8 @@ def _dedications(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         pic.paint(away < r - 3, tones(light(bowl) - 0.02, paint, grain, 0.05), 0.85)
         for angle in np.linspace(0, 2 * np.pi, 7)[:-1]:         # a whirling star
             for reach in np.linspace(1, r - 4, 7):
-                greenery.dot(pic, int(sx + np.cos(angle + reach * 0.16) * reach),
-                             int(sy + np.sin(angle + reach * 0.16) * reach), OCHRE.glow)
+                dot(pic, int(sx + np.cos(angle + reach * 0.16) * reach),
+                    int(sy + np.sin(angle + reach * 0.16) * reach), OCHRE.glow)
     # A wreath of the last winner, dry by now
     ring = [(cx - 113 + 8.5 * np.cos(a), sill - 56 + 9 * np.sin(a))
             for a in np.linspace(-1.3, 4.4, 16)]
@@ -316,7 +316,7 @@ def _dedications(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         for dy in range(9):
             wide = 1 if dy < 3 else 2
             for dx in range(wide):
-                greenery.dot(pic, px + dx, by + 5 + dy, paint.mid if dy > 2 else joinery.BARK.dark)
+                dot(pic, px + dx, by + 5 + dy, paint.mid if dy > 2 else joinery.BARK.dark)
 
 
 def _column_shade(pic: Picture, x: float, foot: float) -> None:

@@ -10,6 +10,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery, household, joinery, pottery, roofing, walls
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Picture, box, fractal, grid, light, mix, noise, rng, speckle, tones,
@@ -167,11 +168,11 @@ def _harvest_bough(pic: Picture, cx: float, cy: float, *seed: object) -> None:
     greenery.leaves(pic, spots, (greenery.SMALL_LEAF, greenery.TINY_LEAF), LAUREL, *seed)
     for step, color in enumerate((WOOL_RED, WOOL_WHITE) * 3):            # the wool round it
         for along in range(4):
-            greenery.dot(pic, round(cx - 5 + 1.4 * step + along * 0.8),
-                         round(cy + 9 - 4 * step - along * 0.5), color)
+            dot(pic, round(cx - 5 + 1.4 * step + along * 0.8),
+                round(cy + 9 - 4 * step - along * 0.5), color)
     for dx, dy, color in ((-7, 3, FIG), (-6, 4, FIG), (5, -1, CAKE), (6, -1, CAKE), (5, 0, CAKE),
                           (1, 9, FIG), (1, 10, FIG), (-3, -7, CAKE), (-4, -7, CAKE)):
-        greenery.dot(pic, round(cx + dx), round(cy + dy), color)
+        dot(pic, round(cx + dx), round(cy + dy), color)
 
 
 def _street_pillar(pic: Picture, cx: int, base: int, *seed: object) -> None:
@@ -196,7 +197,7 @@ def _street_pillar(pic: Picture, cx: int, base: int, *seed: object) -> None:
     greenery.leaves(pic, spots, (greenery.SMALL_LEAF, greenery.TINY_LEAF), LAUREL, "pillar", *seed)
     for dx, dy, color in ((-4, -25, (232, 214, 184)), (0, -22, (182, 76, 64)),
                           (5, -13, (182, 76, 64)), (6, -12, (150, 58, 52))):
-        greenery.dot(pic, cx + dx, base + dy, color)
+        dot(pic, cx + dx, base + dy, color)
 
 
 def gabled_footprint(w: int, h: int) -> Rects:

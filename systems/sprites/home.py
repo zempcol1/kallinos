@@ -9,8 +9,9 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery
+from systems.sprites import joinery, pottery
 from systems.sprites.joinery import DOOR_WOOD, LOG_OLD, REED, SMOKED, STUD, WICKER
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
@@ -120,8 +121,8 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
         pic.paint(cap > 0, tones(light(cap) + 0.04, SMOKED))
     for _ in range(4):                          # straw that has worked its way out
         px, py = left + 5 + dice.random() * (2 * half - 10), foot - 5 + 3 * dice.random()
-        greenery.dot(pic, int(px), int(py), STRAW.light)
-        greenery.dot(pic, int(px) + 1, int(py), STRAW.mid)
+        dot(pic, int(px), int(py), STRAW.light)
+        dot(pic, int(px) + 1, int(py), STRAW.mid)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -373,9 +374,9 @@ def _garlic(pic: Picture, x: int, y: int, *seed: object) -> None:
             bulb = dome(pic.shape, cx, cy, 2.1, 1.9, 2)
             pic.paint(bulb > 0, tones(light(bulb) + 0.10 * (dice.random() - 0.5) - 0.05 * side,
                                       GARLIC))
-        greenery.dot(pic, x, y + 3 + step * 3, (150, 128, 92))
+        dot(pic, x, y + 3 + step * 3, (150, 128, 92))
     for dx, dy in ((-1, 0), (0, 1), (1, 0), (2, 2)):        # the dry stalks at its end
-        greenery.dot(pic, x + dx, y + 14 + dy, STRAW.mid)
+        dot(pic, x + dx, y + 14 + dy, STRAW.mid)
 
 
 def _herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
@@ -385,11 +386,10 @@ def _herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
         lean, length = (blade - 4) * 0.9, 8 + 4 * dice.random()
         for step in range(int(length)):
             along = step / length
-            greenery.dot(pic, round(x + lean * along ** 1.3), y + step,
-                         greenery.ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10
-                                             * (blade < 4)))
+            dot(pic, round(x + lean * along ** 1.3), y + step,
+                ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10 * (blade < 4)))
     for dx in (-1, 0, 1):
-        greenery.dot(pic, x + dx, y + 2, REED.light)
+        dot(pic, x + dx, y + 2, REED.light)
 
 
 def shelf_footprint(w: int, h: int) -> Rects:
@@ -429,13 +429,13 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
                        *seed, fill=(70, 70, 44), tilt=0.42)
         for dx, dy, color in ((-2, -5, OLIVE.light), (1, -5, GLAZED.light), (3, -4, OLIVE.mid),
                               (-3, -4, GLAZED.mid), (0, -4, OLIVE.light), (0, -6, OLIVE.mid)):
-            greenery.dot(pic, 34 + dx, 18 + dy, color)
+            dot(pic, 34 + dx, 18 + dy, color)
         pottery.vessel(pic, 49, 17.5, ((0, 2.4), (2, 3.2), (4.5, 4.4), (7.6, 4.8)), TERRACOTTA,
                        "cup", *seed, handles=((-1, 4, 7, 1.8), (1, 4, 7, 1.8)), fill=(96, 40, 50),
                        bands=((4.6, 6.8, "line", pottery.SLIP),), worn=0.1, tilt=0.42)
         for px, py in ((26, 17), (28, 12), (24, 18)):       # crumbs and an olive stone
-            greenery.dot(pic, px, py, CRUST.glow)
-        greenery.dot(pic, 41, 18, GLAZED.dark)
+            dot(pic, px, py, CRUST.glow)
+        dot(pic, 41, 18, GLAZED.dark)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -661,7 +661,7 @@ def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
     heap = dome(shape, cx - 3, foot - 0.2, 7.0, 3.2, 3.0) * (y < foot + 2)
     pic.paint(heap > 0.2, tones(light(heap) - 0.02, FLEECE, grain, 0.03))
     for px, dy in ((4, 2), (24, 1), (21, 2), (28, -1), (18, 3)):        # flour and husks
-        greenery.dot(pic, px, int(foot + dy), FLEECE.mid)
+        dot(pic, px, int(foot + dy), FLEECE.mid)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -706,13 +706,12 @@ def toys(w: int = 1, h: int = 1, variant: int = 0) -> object:
     for row, marks in enumerate(_HORSE):
         for column, mark in enumerate(marks):
             if mark != ".":
-                color = paints.get(mark) or greenery.ramp_color(TERRACOTTA, int(mark) / 7)
-                greenery.dot(pic, left + column, top + row, color)
+                color = paints.get(mark) or ramp_color(TERRACOTTA, int(mark) / 7)
+                dot(pic, left + column, top + row, color)
     dice = rng(*seed)
     for px, py in ((23, h * T - 8), (27, h * T - 5), (22, h * T - 4)):      # knucklebones
         for dx, dy, tone in ((0, 0, 0.9), (1, 0, 0.7), (2, 0, 0.8), (0, 1, 0.5), (2, 1, 0.35)):
-            greenery.dot(pic, px + dx, py + dy,
-                         greenery.ramp_color(FLEECE, tone - 0.1 * dice.random()))
+            dot(pic, px + dx, py + dy, ramp_color(FLEECE, tone - 0.1 * dice.random()))
     pic.outline(0.4, 0.14)
     return pic.surface()
 

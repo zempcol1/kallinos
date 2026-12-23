@@ -15,6 +15,7 @@ import numpy as np
 from systems.sprites import greenery
 from systems.sprites.foliage import Leaves
 from systems.sprites.joinery import REED, WICKER
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Picture, distance, dome, ellipse, fractal, grid, light, limb, noise, rng, speckle, tones,
 )
@@ -247,8 +248,8 @@ def fish(pic: Picture, x: float, y: float, length: float, angle: float = 0.0,
     pic.shade(where & (np.abs(along - 0.25) < 0.7 / length) & (np.abs(side) < 0.8), 0.32)
     ex, ey = x + 0.13 * length * cos + 0.05 * length * sin, \
         y + 0.13 * length * sin - 0.05 * length * cos
-    greenery.dot(pic, int(ex), int(ey), (28, 24, 34))
-    greenery.dot(pic, int(ex) + (1 if cos >= 0 else -1), int(ey), colors.glow)
+    dot(pic, int(ex), int(ey), (28, 24, 34))
+    dot(pic, int(ex) + (1 if cos >= 0 else -1), int(ey), colors.glow)
 
 
 def octopus(pic: Picture, x: float, top: float, length: float, *seed: object) -> None:
@@ -272,7 +273,7 @@ def octopus(pic: Picture, x: float, top: float, length: float, *seed: object) ->
     pic.paint(head > 0.6, tones(light(head) - 0.04, OCTOPUS,
                                 speckle(pic.shape, "octopus", *seed), 0.08))
     for dx in (-2, 1):
-        greenery.dot(pic, int(x + dx), int(top + 4), (40, 26, 36))
+        dot(pic, int(x + dx), int(top + 4), (40, 26, 36))
 
 
 def sponge(pic: Picture, cx: float, cy: float, rx: float, ry: float, *seed: object) -> None:

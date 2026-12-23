@@ -49,12 +49,13 @@ class Stamps(NamedTuple):
 @lru_cache(maxsize=None)
 def _stamps(shape: str, length: float) -> Stamps:
     """The leaves of one shape and length (px), turned in every direction (0 = right, clockwise)."""
-    rows = [_stamp(shape, length, math.tau * turn / TURNS) for turn in range(TURNS)]
-    longest = max(len(row[0]) for row in rows)
-    padded = [np.array([np.pad(row[i], (0, longest - len(row[i]))) for row in rows])
-              for i in range(4)]
-    used = np.arange(longest) < np.array([[len(row[0])] for row in rows])
-    return Stamps(padded[0], padded[1], padded[2], padded[3].astype(bool), used)
+    leaves = [_stamp(shape, length, math.tau * turn / TURNS) for turn in range(TURNS)]
+    sizes = np.array([len(down) for down, *_ in leaves])
+    used = np.arange(sizes.max()) < sizes[:, None]
+    rows = [np.zeros(used.shape, kind) for kind in (int, int, float, bool)]
+    for row, parts in zip(rows, zip(*leaves)):
+        row[used] = np.concatenate(parts)
+    return Stamps(*rows, used)
 
 
 def _stamp(shape: str, length: float, angle: float) -> tuple[Array, Array, Array, Array]:
@@ -65,9 +66,11 @@ def _stamp(shape: str, length: float, angle: float) -> tuple[Array, Array, Array
     inside = np.zeros(x.shape, bool)
     for lean, long, wide in LEAF_SHAPES[shape]:
         a = angle + lean
-        along = np.clip((x * math.cos(a) + y * math.sin(a)) / (length * long), 0, 1)
+        along = (x * math.cos(a) + y * math.sin(a)) / (length * long)
         across = np.abs(y * math.cos(a) - x * math.sin(a)) / length
-        inside |= across < wide * 2.6 * along ** 0.6 * (1 - along) ** 0.75
+        near = (along > 0) & (along < 1) & (across < wide * 1.04)       # it is never wider
+        along, across = along[near], across[near]
+        inside[near] |= across < wide * 2.6 * along ** 0.6 * (1 - along) ** 0.75
     mask = inside.reshape(size, _DETAIL, size, _DETAIL).mean(axis=(1, 3)) > 0.42
     under = np.zeros_like(mask)
     under[1:, 1:] = mask[:-1, 1:] | mask[1:, :-1] | mask[:-1, :-1]

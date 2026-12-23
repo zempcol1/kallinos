@@ -1,9 +1,9 @@
 """Plays the game's sound: short effects, one music track and the soundscape of the place.
 
 The sounds themselves are computed in ``systems.sound``. Effects are rendered at startup.
-Tracks and soundscapes take longer, so a background thread renders them and ``update``
-turns them into playable sounds on the main thread; one asked for before it is ready starts
-as soon as it is.
+Jingles, tracks and soundscapes take longer, so a background thread renders them and
+``update`` turns them into playable sounds on the main thread; a loop asked for before it is
+ready starts as soon as it is.
 
 If no audio device is available, everything here quietly does nothing.
 """
@@ -11,11 +11,12 @@ If no audio device is available, everything here quietly does nothing.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 
 import pygame
 
 import settings as s
-from systems.sound import music, soundscapes, synth
+from systems.sound import jingles, music, soundscapes, synth
 from systems.sound.effects import effects
 
 TRACK_NAMES = tuple(music.TRACKS)
@@ -57,11 +58,14 @@ class _Loop:
 
 
 class Audio:
-    """All game sound: ``play`` for effects, ``play_music`` and ``play_soundscape`` for loops."""
+    """All game sound: ``play`` for effects and jingles, ``play_music`` and ``play_soundscape``
+    for loops. The music steps back while a jingle plays."""
 
     MUSIC_FADE_MS = 1200
     SOUNDSCAPE_FADE_MS = 1600
     MUSIC_CHANNEL, SOUNDSCAPE_CHANNEL = 0, 1
+    DUCKED = 0.25               # what is left of the music under a jingle
+    DUCK_MS, UNDUCK_MS = 120, 1200
 
     def __init__(self, enabled: bool = True) -> None:
         self.enabled = enabled and pygame.mixer.get_init() is not None
@@ -69,7 +73,8 @@ class Audio:
         self._music_level = 1.0     # the player's volume settings, 0–1
         self._effects_level = 1.0
         self._effects: dict[str, pygame.mixer.Sound] = {}
-        self._rendered: list[tuple[_Loop, str, bytes]] = []
+        self._rendered: list[tuple[Callable[[str, pygame.mixer.Sound], None], str, bytes]] = []
+        self._jingle = (0, 0)       # pygame ticks when the last jingle began and ends
         if not self.enabled:
             return
         try:
@@ -81,37 +86,58 @@ class Audio:
         except pygame.error:
             self.enabled = False
             return
-        threading.Thread(target=self._render_loops, daemon=True).start()
+        threading.Thread(target=self._render_long_sounds, daemon=True).start()
 
-    def _render_loops(self) -> None:
-        """Background thread: compute every loop (raw bytes only, no pygame calls).
+    def _render_long_sounds(self) -> None:
+        """Background thread: compute loops and jingles (raw bytes only, no pygame calls).
 
         What the title screen needs comes first.
         """
-        for name in sorted(TRACK_NAMES, key=lambda name: name != "title"):
-            self._rendered.append((self._music, name, music.render(name)))
-            if name == "title":
-                self._rendered.append((self._soundscape, "sea", soundscapes.render("sea")))
+        def track(name: str) -> None:
+            self._rendered.append((self._music.add, name, music.render(name)))
+
+        def soundscape(name: str) -> None:
+            self._rendered.append((self._soundscape.add, name, soundscapes.render(name)))
+
+        track("title")
+        soundscape("sea")
+        for name in jingles.JINGLES:
+            self._rendered.append((self._effects.__setitem__, name,
+                                   synth.to_bytes(jingles.render(name))))
+        for name in TRACK_NAMES:
+            if name != "title":
+                track(name)
         for name in SOUNDSCAPE_NAMES:
             if name != "sea":
-                self._rendered.append((self._soundscape, name, soundscapes.render(name)))
+                soundscape(name)
 
     def update(self) -> None:
-        """Main thread, once per frame: adopt rendered loops, start the wanted ones."""
+        """Main thread, once per frame: adopt rendered sounds, start the wanted loops."""
         if not self.enabled:
             return
         if self._rendered:
-            loop, name, samples = self._rendered.pop(0)
-            loop.add(name, pygame.mixer.Sound(buffer=samples))
+            adopt, name, samples = self._rendered.pop(0)
+            adopt(name, pygame.mixer.Sound(buffer=samples))
         audible = not self.muted
-        self._music.update(s.MUSIC_VOLUME * self._music_level * audible)
+        self._music.update(s.MUSIC_VOLUME * self._music_level * self._room_for_jingle() * audible)
         self._soundscape.update(s.SOUNDSCAPE_VOLUME * self._effects_level * audible)
 
+    def _room_for_jingle(self) -> float:
+        """How loud the music is just now: it makes way for a jingle and comes back after it."""
+        began, ends = self._jingle
+        now = pygame.time.get_ticks()
+        gone = min(1.0, (now - began) / self.DUCK_MS,
+                   (ends + self.UNDUCK_MS - now) / self.UNDUCK_MS)
+        return 1 - (1 - self.DUCKED) * max(0.0, gone)
+
     def play(self, name: str, volume: float = 1.0) -> None:
-        """Play a sound effect by name."""
+        """Play a sound effect or a jingle by name."""
         if not self.enabled or self.muted or name not in self._effects:
             return
         sound = self._effects[name]
+        if name in jingles.JINGLES:
+            now = pygame.time.get_ticks()
+            self._jingle = (now, now + round(1000 * sound.get_length()))
         sound.set_volume(s.SFX_VOLUME * self._effects_level * volume)
         sound.play()
 

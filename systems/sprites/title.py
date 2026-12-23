@@ -11,7 +11,6 @@ glows on its left side, the olive on the left is dark with a burning rim on its 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np

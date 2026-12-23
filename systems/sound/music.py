@@ -27,7 +27,7 @@ _DRONE_FADE = 2.0           # seconds of crossfade at the loop seam
 _DRONE_VOLUME = 0.05
 _LYRE_VOLUME = 0.2          # the accompaniment
 _BASS_VOLUME = 0.42
-_DRUM_VOLUMES = {"D": 0.5, "t": 0.16, "k": 0.07}
+DRUM_VOLUMES = {"D": 0.5, "t": 0.16, "k": 0.07}
 
 # Hoson zes, phainou... in the notes of the stone, a fourth below the usual transcription
 _SEIKILOS = ("E4:0.5 B4:1 B4:1.5 G#4:0.5 A4:0.5 B4:0.5 A4:1.5 "
@@ -137,7 +137,7 @@ def _aulos(pitch: float, seconds: float) -> Samples:
 INSTRUMENTS = {"lyre": _lyre, "harp": _harp, "bass": _bass, "syrinx": _syrinx, "aulos": _aulos}
 
 
-def _drums() -> dict[str, Samples]:
+def drums() -> dict[str, Samples]:
     return {
         "D": sequence((tone(80, 0.3, SINE, 0.004, 0.1, glide=-0.3), 0),
                       (normalize(noise(0.05, 700, 0.012, "skin"), 0.2), 0)),
@@ -174,7 +174,7 @@ def render(name: str) -> bytes:
     player = _Player(60 / track["bpm"], len(chords) * bar_beats)
 
     step = track.get("step", 0.5)
-    drums = _drums()
+    kit = drums()
     for bar, chord in enumerate(chords):
         start = bar * bar_beats
         strings = chord.split()
@@ -190,8 +190,8 @@ def render(name: str) -> bytes:
                 player.play("harp", up_and_down[i % len(up_and_down)], step, start + i * step,
                             _LYRE_VOLUME)
         for i, letter in enumerate(track.get("drums", "")):
-            if letter in drums:
-                player.add(drums[letter], start + i / 2, _DRUM_VOLUMES[letter])
+            if letter in kit:
+                player.add(kit[letter], start + i / 2, DRUM_VOLUMES[letter])
 
     for instrument, volume, voice in track["voices"]:
         at = 0.0

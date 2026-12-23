@@ -52,7 +52,7 @@ class TitleCard(State):
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.stop_music()
-        self.game.audio.play("chime")
+        self.game.audio.play("chapter")
         self._params = params or {}
         self._timer = 0.0
 

@@ -7,10 +7,11 @@ import operator
 
 import pytest
 
-from systems.sound import music, soundscapes, synth
+from systems.sound import jingles, music, soundscapes, synth
 from systems.sound.effects import effects
 
 BRIGHTEST = 1700        # Hz, where the energy of a sound may sit on average
+LONGEST_JINGLE = 6      # seconds, with its echo
 LOUDEST = 0.6
 
 
@@ -21,12 +22,30 @@ def brightness(samples: list[float]) -> float:
     return synth.RATE / math.pi * math.asin(min(1.0, ratio / 2))
 
 
+def assert_kind(name: str, samples: list[float]) -> None:
+    peak = max(map(abs, samples))
+    assert peak <= LOUDEST, name
+    assert brightness(samples) < BRIGHTEST, name
+    assert max(abs(samples[0]), abs(samples[-1])) < 0.02 * peak, f"{name} clicks"
+
+
 def test_effects_are_kind_to_the_ears():
     for name, samples in effects().items():
-        peak = max(map(abs, samples))
-        assert peak <= LOUDEST, name
-        assert brightness(samples) < BRIGHTEST, name
-        assert max(abs(samples[0]), abs(samples[-1])) < 0.02 * peak, f"{name} clicks"
+        assert_kind(name, samples)
+
+
+@pytest.mark.parametrize("name", jingles.JINGLES)
+def test_jingles_are_short_and_kind_to_the_ears(name):
+    samples = jingles.render(name)
+    assert_kind(name, samples)
+    assert len(samples) < LONGEST_JINGLE * synth.RATE
+    assert all(200 < synth.freq(note) < 700 for _, _, voice in jingles.JINGLES[name]["voices"]
+               for note, _ in music.notes(voice) if note != "-")
+
+
+def test_no_two_events_sound_the_same():
+    tunes = [str(jingle["voices"]) for jingle in jingles.JINGLES.values()]
+    assert len(set(tunes)) == len(tunes) and not effects().keys() & jingles.JINGLES.keys()
 
 
 @pytest.mark.parametrize("name", music.TRACKS)

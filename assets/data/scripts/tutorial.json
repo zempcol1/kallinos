@@ -56,7 +56,7 @@
         ["Doros", "Brave. Stupid, but brave.", "laughing"]
       ]},
 
-      {"play_sfx": "chime"},
+      {"play_sfx": "shimmer"},
       {"shimmer": "athenas_olive", "ms": 2000},
       "fade_out",
       {"title_card": "Chapter I", "subtitle": "A Morning in Kyrillos",

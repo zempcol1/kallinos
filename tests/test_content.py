@@ -21,6 +21,7 @@ from systems.conditions import validate
 from systems.inventory_system import ITEM_TYPES
 from systems.map_system import TileMap
 from systems.sound.effects import effects
+from systems.sound.jingles import JINGLES
 from systems.sprites import OBJECT_TYPES
 from systems.sprites.backdrops import PLACES
 from systems.sprites.battle_poses import WEAPONS
@@ -32,7 +33,7 @@ from systems.terrain import KINDS
 MAP_NAMES = sorted(name[:-len(".json")]
                    for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
                    if name.endswith(".json"))
-sound_effects = functools.cache(effects)
+sound_effects = functools.cache(lambda: {*effects(), *JINGLES})
 
 
 def test_start_map_exists():
@@ -136,7 +137,7 @@ def test_map_references(map_name):
 def test_story_scripts_are_valid(map_name):
     """Loading checks every command: names of people, items, enemies, labels, maps..."""
     story = load_story(map_name)
-    sounds = sound_effects().keys()
+    sounds = sound_effects()
     for name, program in story.programs.items():
         assert set(program.values("play_sfx")) <= sounds, name
 

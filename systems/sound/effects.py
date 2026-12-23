@@ -1,4 +1,4 @@
-"""The short sounds, by name: menus, voices, steps, fights, fanfares.
+"""The short sounds, by name: menus, voices, steps, fights, gains. (Tunes are in ``jingles``.)
 
 They are played on the instruments of the music (muted lyre strings, reed, frame drum), so
 a menu click and a melody belong to the same world.
@@ -12,6 +12,7 @@ from systems.sound.synth import (
 )
 
 _CEILING = 2600          # Hz; effects have their sharp top taken off above this
+TALLY = "B3 C#4 E4 F#4 G#4 B4 C#5 E5"       # in the key of the victory jingle
 
 
 def _string(note: str, seconds: float = 0.16, cutoff: float = 1100) -> Samples:
@@ -67,14 +68,12 @@ def effects() -> dict[str, Samples]:
         "status": (sequence((tone(330, 0.2, REED, 0.02, 0.09, glide=-0.3), 0),
                             (tone(262, 0.24, REED, 0.02, 0.1, glide=-0.3), 0.12)), 0.2),
         "croak": (croak, 0.34),
-        # Fanfares: a strummed lyre over the frame drum
-        "victory": (room(sequence((_strum("D4 F#4 A4 D5", 0.11, 1.0), 0), (_drum(82), 0),
-                                  (_strum("D3 A3 D4 F#4 A4", 0.025, 1.8, 0.998), 0.52),
-                                  (_drum(82), 0.52))), 0.36),
-        "level_up": (room(sequence((_strum("G3 B3 D4 G4 B4", 0.09, 0.9), 0),
-                                   (_strum("G3 D4 G4 B4 D5", 0.03, 2.0, 0.998), 0.55),
-                                   (_drum(82), 0.55))), 0.36),
         "defeat": (room(_strum("A3 F3 E3", 0.42, 1.6, 0.998)), 0.38),
+        # Gains: a coin on the palm; ``tally_0`` to ``tally_7`` climb with a bar that fills
+        "coin": (sequence((_string("B4", 0.12, 1500), 0), (_string("E5", 0.18, 1500), 0.05)),
+                 0.15),
+        **{f"tally_{step}": (_string(note, 0.18, 1300), 0.13)
+           for step, note in enumerate(TALLY.split())},
     }
     return {name: normalize(fade_edges(lowpass(samples, _CEILING)), volume)
             for name, (samples, volume) in sounds.items()}

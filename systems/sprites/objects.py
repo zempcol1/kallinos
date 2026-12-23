@@ -9,6 +9,7 @@ import pygame
 
 import settings as s
 from systems.sprites import (
+    animals,
     dwellings,
     furniture,
     house,
@@ -121,6 +122,8 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                               village.arbor_shadow, see_through=True),
     "market_stall": ObjectType(village.market_stall, SORTED, village.stall_footprint,
                                village.stall_shadow, see_through=True),
+    "donkey": ObjectType(animals.donkey, SORTED, animals.donkey_footprint, pixel=1, foot=None,
+                         frames=animals.DONKEY_FRAMES, frame_ms=animals.DONKEY_FRAME_MS),
     # Interiors: home
     "doorway": ObjectType(furniture.doorway),
     "rug": ObjectType(furniture.rug),

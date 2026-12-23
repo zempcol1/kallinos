@@ -1,0 +1,41 @@
+{
+  "starts": [
+    {
+      "name": "Garden: the beginning",
+      "map": "tutorial"
+    },
+    {
+      "name": "Garden: before the boulder",
+      "map": "tutorial", "at": [19.6, 12.4, "right"],
+      "flags": ["once:tutorial:intro", "niko_vanished",
+                "taken:tutorial:olive_branch@18.4,12.4"],
+      "items": ["olive_branch"]
+    },
+    {
+      "name": "Fight: the Vátrachos",
+      "map": "tutorial", "at": [19.6, 12.4, "right"],
+      "then": [{"start_combat": "vatrachos"}]
+    },
+    {
+      "name": "Home: the next morning",
+      "map": "kallinos_house", "spawn": "bed",
+      "flags": ["frog_beaten"],
+      "xp": 10
+    },
+    {
+      "name": "Village: off to the Elder",
+      "map": "village", "spawn": "kallinos_house",
+      "flags": ["once:kallinos_house:first_morning"]
+    },
+    {
+      "name": "Temple: the Elder waits",
+      "map": "temple", "spawn": "door",
+      "flags": ["theron_invited"]
+    },
+    {
+      "name": "Village: after the temple",
+      "map": "village", "spawn": "temple",
+      "flags": ["theron_told"]
+    }
+  ]
+}

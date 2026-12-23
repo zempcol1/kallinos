@@ -53,6 +53,7 @@ makes sure every data file and sprite loads.
 | Mouse             | Every menu: click; right click = back  |
 | M                 | Sound on / off                         |
 | F11               | Full screen on / off                   |
+| F1                | Start anywhere (debug, not in the exe) |
 
 ## What's playable
 

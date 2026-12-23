@@ -33,9 +33,7 @@ from systems.sprites.status_icons import STATUS_ICONS
 from systems.terrain import KINDS
 from ui.battle_motions import MOTIONS, motion_name
 
-MAP_NAMES = sorted(name[:-len(".json")]
-                   for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
-                   if name.endswith(".json"))
+MAP_NAMES = content.map_names()
 sound_effects = functools.cache(lambda: {*effects(), *JINGLES})
 
 
@@ -115,10 +113,14 @@ def test_combat_tables():
             assert len(status["tick"]) == 2, status_id
         assert all(len(status.get(key, ("", ""))) == 2 for key in ("start", "end")), status_id
     assert all(hasattr(Player(0, 0), stat) for stat in rules["levels"]["stats"])
-    since, tall = zip(*rules["levels"]["stature"])
+    stages = rules["levels"]["stages"]
+    since, ages, tall = zip(*((stage["level"], stage["age"], stage["stature"])
+                              for stage in stages))
     assert since[0] == 1 and since[-1] <= rules["levels"]["max"]
-    assert list(since) == sorted(set(since))
-    assert list(tall) == sorted(set(tall)), "he never shrinks, and every step shows"
+    for rising in (since, ages, tall):          # he never shrinks, and every stage shows
+        assert list(rising) == sorted(set(rising))
+    assert len(stages) <= 3, "growing up is rare, so that it is an event"
+    assert all(stage["said"] for stage in stages[1:])
 
 
 def test_the_first_level_comes_early():

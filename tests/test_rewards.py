@@ -40,14 +40,16 @@ def test_xp_bars_follow_the_levels():
     assert [level_up.level for level_up in gained] == [2] and player.xp == 5
 
 
-def test_he_grows_with_his_levels():
+def test_he_grows_up_in_stages():
     player = Player(0, 0)
-    boy = player.stature
-    needed = sum(progression.xp_to_next(level) for level in range(1, 9))
-    gained = progression.gain_xp(player, needed)
-    assert player.level == 9 and player.stature > boy
-    assert any(level_up.taller for level_up in gained)
-    assert not all(level_up.taller for level_up in gained)
+    boy = player.stature, player.look
+    for stage in progression.stages()[1:]:
+        while player.level < stage["level"] - 1:
+            assert not progression.gain_xp(player, player.xp_to_next - player.xp)[0].grown
+        assert (player.stature, player.look) == boy
+        assert progression.gain_xp(player, player.xp_to_next)[0].grown == stage["said"]
+        assert player.stature > boy[0] and player.look != boy[1]
+        boy = player.stature, player.look
 
 
 def test_the_tally_climbs_with_the_bar(audio, canvas):
@@ -93,7 +95,7 @@ def test_nothing_gained_is_fine(audio, canvas):
 def test_a_level_card_names_what_has_grown(audio, canvas):
     skill = next(iter(content.skills()))
     stats = {"attack": (3, 4), "max_hp": (20, 25)}
-    card = LevelCard(LevelUp(2, stats, [skill], taller=True), audio.play)
+    card = LevelCard(LevelUp(2, stats, [skill], grown="You are no longer a boy."), audio.play)
     play_out(card, canvas)
     assert len(audio.played) == 4
 

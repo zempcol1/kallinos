@@ -78,6 +78,7 @@ class Exploration(State):
         self._step_frame = 0
         self._toasts = Toasts(game.audio.play)
         self._finds: list[Find] = []    # just found, on their way into the bag
+        self._then: list = []           # script commands to play on arrival (trying things out)
         self._quests = QuestLog(game.session)
         self._fade = ScreenFade()
 
@@ -102,7 +103,7 @@ class Exploration(State):
         self._camera.follow(self.player.x, self.player.y)
         traveled = map_name != session.current_map
         session.checkpoint(map_name, spawn_name)
-        if traveled:
+        if traveled and not session.trial:
             self.game.save_game(save.AUTO)
 
         self._npcs = [NPC.from_data(nd) for nd in self.tile_map.npc_data]
@@ -117,6 +118,7 @@ class Exploration(State):
         self._step_frame = 0
         self._toasts.clear()
         self._finds = []
+        self._then = params.get("then", [])
         self._quests = QuestLog(session)
         self.set_music(self.tile_map.music)
         self.game.audio.play_soundscape(self.tile_map.soundscape)
@@ -167,6 +169,8 @@ class Exploration(State):
             self.show_toast(self.tile_map.intro_toast)
         session.set_flag(visited)
         self._script.on_start()
+        if self._then:
+            self.run_script(self._then)
 
     # ── Helpers for map scripts and interactables ────────────────────────────
 
@@ -233,8 +237,7 @@ class Exploration(State):
             grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
                                for stat, (old, new) in level_up.stats.items())
             self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
-                            heading="You stand a little taller" if level_up.taller
-                            else "You have grown")
+                            heading=level_up.grown or "You are getting stronger")
             for skill_id in level_up.skills:
                 self.show_toast(f"New skill: {content.skills()[skill_id]['name']}")
 

@@ -5,6 +5,7 @@ import sys
 import pygame
 
 import settings as s
+from game import starts
 from game.display import open_window, toggle_fullscreen
 from game.session import GameSession
 from game.state_machine import StateMachine
@@ -12,6 +13,7 @@ from states.main_menu import MainMenu
 from states.exploration import Exploration
 from states.dialogue import Dialogue
 from states.combat import Combat
+from states.debug_menu import DebugMenu
 from states.game_over import GameOver
 from states.pause_menu import PauseMenu
 from states.prologue import Prologue
@@ -55,6 +57,7 @@ class Game:
         self.state_machine.register("title_card", TitleCard(self))
         self.state_machine.register("prologue", Prologue(self))
         self.state_machine.register("pause_menu", PauseMenu(self))
+        self.state_machine.register("debug_menu", DebugMenu(self))
 
         # Start on the main menu
         self.state_machine.push("main_menu")
@@ -70,7 +73,7 @@ class Game:
 
     def step(self, events: list[pygame.event.Event], dt: float) -> None:
         """One frame: events → update → render (no flip, so it also runs headless)."""
-        # Global keys: quit, mute, full screen
+        # Global keys: quit, mute, full screen, start anywhere
         for event in events:
             if event.type == pygame.QUIT:
                 self.quit()
@@ -79,6 +82,8 @@ class Game:
                 self.audio.toggle_mute()
             if event.type == pygame.KEYDOWN and event.key in controls.FULLSCREEN:
                 toggle_fullscreen()
+            if s.DEBUG and controls.pressed(event, controls.DEBUG):
+                self._toggle_debug_menu()
 
         state = self.state_machine.current
         if state is None:
@@ -103,6 +108,17 @@ class Game:
         self.session = GameSession(s.START_MAP)
         self.state_machine.change("prologue", {
             "next_state": "exploration", "next_params": {"map": s.START_MAP}})
+
+    def start_at(self, index: int, level: int = 1) -> None:
+        """Begin at a point of the story (see ``game/starts.py``), whatever is on screen now."""
+        self.session = starts.session_at(index, level)
+        self.state_machine.restart("exploration", starts.arrival(index, self.session))
+
+    def _toggle_debug_menu(self) -> None:
+        if isinstance(self.state_machine.current, DebugMenu):
+            self.state_machine.pop()
+        else:
+            self.state_machine.push("debug_menu")
 
     # ── Saves and preferences ────────────────────────────────────────────────
 

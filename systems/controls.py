@@ -21,6 +21,7 @@ CANCEL = (pygame.K_ESCAPE,)
 BACK = (*CANCEL, pygame.K_BACKSPACE)                      # one step back inside menus
 MUTE = (pygame.K_m,)
 FULLSCREEN = (pygame.K_F11,)
+DEBUG = (pygame.K_F1,)                                    # start anywhere (settings.DEBUG)
 
 CLICK = pygame.BUTTON_LEFT              # choose what is under the pointer, or go on
 CLICK_BACK = pygame.BUTTON_RIGHT        # what BACK does inside menus

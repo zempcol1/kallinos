@@ -1,8 +1,9 @@
 """Levels: the XP curve, how stats and the hero himself grow, which skills come with a level.
 
-The numbers live in ``combat.json`` ("levels"; its ``stature`` lists from which level on he is
-how tall, as a share of a grown-up) and ``skills.json`` (each
-skill's ``level``; skills without one are taught by the story).
+The numbers live in ``combat.json`` ("levels") and ``skills.json`` (each skill's ``level``; skills
+without one are taught by the story). ``stages`` of combat.json are the stages of his life, with
+the ``level`` each begins at: his ``age`` (the portrait), his ``stature`` as a share of a grown-up
+(the figure on the map) and what is ``said`` when he gets there. Few and big, so it is an event.
 """
 
 from __future__ import annotations
@@ -20,13 +21,13 @@ if TYPE_CHECKING:
 class LevelUp:
     """One level gained: ``stats`` maps a stat to its (old, new) value.
 
-    ``taller`` tells that he has grown so much that it shows on the map.
+    ``grown`` is what is said if a new stage of his life begins with it: that one can be seen.
     """
 
     level: int
     stats: dict[str, tuple[int, int]] = field(default_factory=dict)
     skills: list[str] = field(default_factory=list)
-    taller: bool = False
+    grown: str = ""
 
 
 @dataclass(frozen=True)
@@ -55,10 +56,14 @@ def skills_at(level: int) -> list[str]:
             if skill.get("level") == level]
 
 
-def stature(level: int) -> float:
-    """How tall the hero is at a level, as a share of a grown-up."""
-    steps = content.combat_rules()["levels"]["stature"]
-    return max(tall for since, tall in steps if level >= since)
+def stages() -> list[dict]:
+    """The stages of the hero's life, from the boy on."""
+    return content.combat_rules()["levels"]["stages"]
+
+
+def stage(level: int) -> dict:
+    """The stage of his life the hero is in at a level."""
+    return [entry for entry in stages() if level >= entry["level"]][-1]
 
 
 def xp_bars(player: Player, amount: int) -> list[XpBar]:
@@ -98,5 +103,6 @@ def _level_up(player: Player) -> LevelUp:
             changes[stat] = (old, old + gain)
     player.hp = player.max_hp
     learned = [skill_id for skill_id in skills_at(player.level) if player.learn_skill(skill_id)]
+    begins = stage(player.level)
     return LevelUp(player.level, changes, learned,
-                   taller=stature(player.level) > stature(player.level - 1))
+                   grown=begins["said"] if begins["level"] == player.level else "")

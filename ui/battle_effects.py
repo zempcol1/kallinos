@@ -25,16 +25,15 @@ Spot = tuple[float, float]
 _SPREAD = 0.618                 # golden-ratio step: even, without a pattern
 
 
-def paint_ahead() -> None:
-    """Paint every picture that the effects use."""
+def paint_ahead(swing: tuple[int, int]) -> None:
+    """Paint every picture that the effects use; ``swing`` are the measures of his widest one."""
     for paint, steps in ((dust_cloud, CLOUD_STEPS), (dust_clump, CLUMPS),
                          (kicked_dust, KICK_STEPS), (voice_arc, ARC_STEPS)):
         for step in range(steps):
             paint(step)
     for step in range(len(TRAIL_STEPS)):
-        for reach in SwingTrail.REACH.values():
-            for beside in (False, True):
-                swing_trail(step, reach, beside)
+        for beside in (False, True):
+            swing_trail(step, *swing, beside)
 
 
 class Effect:
@@ -97,16 +96,15 @@ class SwingTrail(Effect):
     """The sickle behind the end of a weapon that is swung all around: half of it, see below."""
 
     LIFE_MS = 180
-    REACH = {True: 176, False: 96}      # with a weapon, with bare fists
 
-    def __init__(self, born: float, side: str, armed: bool, beside: bool) -> None:
+    def __init__(self, born: float, side: str, beside: bool) -> None:
         super().__init__(born)
-        self._side, self._reach, self._beside = side, self.REACH[armed], beside
+        self._side, self._beside = side, beside
         self.below = not beside
 
     def draw(self, surface: pygame.Surface, stage: BattleStage) -> None:
         step = int((stage.time - self.born) / self.LIFE_MS * len(TRAIL_STEPS))
-        trail = swing_trail(step, self._reach, self._beside)
+        trail = swing_trail(step, *stage.swing(), self._beside)
         surface.blit(trail, trail.get_rect(midbottom=stage.stands_at(self._side)))
 
 

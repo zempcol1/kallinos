@@ -1,8 +1,9 @@
 """Modelling a big figure (a fighter, a creature) part by part.
 
 A :class:`Space` says where points lie: ``(x, up)`` in px from the middle of the lower
-edge, where the figure stands. A :class:`Model` is the picture: every part is a height
-field of rounded limbs, painted over what is there in a few flat tones of the map's light.
+edge, where the figure stands (or in its own measure, if the space has a ``scale``). A
+:class:`Model` is the picture: every part is a height field of rounded limbs, painted over
+what is there in a few flat tones of the map's light.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from systems.sprites.paint import Array, Picture, light, limbs, mix, polygon, tones
+from systems.sprites.paint import Array, Picture, dome, light, limbs, mix, polygon, tones
 from systems.sprites.palette import smooth
 from systems.sprites.pixel_art import Color
 
@@ -30,6 +31,8 @@ class Space(NamedTuple):
     height: int
     sole: int = 2                   # px kept free below the ground line, for the contour
     middle: int | None = None       # px from the left edge to where the figure stands
+    scale: Spot = (1.0, 1.0)        # px across and px up that one step of the figure takes...
+    shift: Spot = (0.0, 0.0)        # ...counted from this point
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -38,11 +41,24 @@ class Space(NamedTuple):
     def at(self, x: float, up: float) -> Spot:
         """A point of the figure on the canvas."""
         middle = self.width / 2 if self.middle is None else self.middle
-        return middle + x, self.height - self.sole - up
+        return (middle + self.shift[0] + x * self.scale[0],
+                self.height - self.sole - self.shift[1] - up * self.scale[1])
+
+    def around(self, spot: Spot, scale: float) -> Space:
+        """The same canvas in another scale; only this point of the figure stays where it is."""
+        shift = [moved + at * (old - scale)
+                 for moved, at, old in zip(self.shift, spot, self.scale)]
+        return self._replace(scale=(scale, scale), shift=tuple(shift))
 
     def form(self, *paths: Path) -> Array:
         """Rounded limbs grown together, as a height field."""
-        return limbs(self.shape, [[(*self.at(x, up), r) for x, up, r in path] for path in paths])
+        return limbs(self.shape, [[(*self.at(x, up), r * self.scale[0]) for x, up, r in path]
+                                  for path in paths])
+
+    def dome(self, spot: Spot, wide: float, high: float, rise: float = 1.0) -> Array:
+        """Something round, as a height field."""
+        return dome(self.shape, *self.at(*spot), wide * self.scale[0], high * self.scale[1],
+                    rise * self.scale[0])
 
     def outline(self, spots: Sequence[Spot], samples: int = 6) -> Array:
         """The inside of a smooth closed curve through these spots."""
@@ -69,6 +85,14 @@ class Model:
         return self.space.form(*paths)
 
     @contextmanager
+    def scaled(self, spot: Spot, scale: float) -> Iterator[None]:
+        """Go on in another scale around a spot: a head, or a thing in somebody's hand."""
+        space = self.space
+        self.space = space.around(spot, scale)
+        yield
+        self.space = space
+
+    @contextmanager
     def part(self, middle: Spot, width: int, height: int) -> Iterator[None]:
         """Work only on a part of the picture around a spot, which is much quicker."""
         whole, space = self.pic, self.space
@@ -76,8 +100,9 @@ class Model:
         left = min(max(0, round(x - width / 2)), space.width - width)
         top = min(max(0, round(y - height / 2)), space.height - height)
         self.pic, *corner = whole.cut(left, top, width - 1, height - 1)
-        self.space = Space(width, height, height - space.height + space.sole + top,
-                           space.width // 2 - left)
+        self.space = space._replace(width=width, height=height,
+                                    sole=height - space.height + space.sole + top,
+                                    middle=space.width // 2 - left)
         yield
         whole.put(self.pic, *corner)
         self.pic, self.space = whole, space

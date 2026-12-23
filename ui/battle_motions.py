@@ -120,7 +120,7 @@ def sound(name: str, volume: float = 1.0) -> Cue:
 def trail(stage: BattleStage, side: str) -> None:
     """The sickle of a wide swing, partly behind his body."""
     for beside in (False, True):
-        stage.add(SwingTrail(stage.time, side, stage.armed(side), beside))
+        stage.add(SwingTrail(stage.time, side, beside))
 
 
 def kick_dust(aside: float = 0) -> Cue:
@@ -133,7 +133,7 @@ def kick_dust(aside: float = 0) -> Cue:
 def fling_dust(stage: BattleStage, side: str) -> None:
     """The handful leaves his hand and flies into the other one's face."""
     other = stage.other(side)
-    stage.add(FlungDust(stage.time, stage.spot(side, (82, 128)), stage.face(other)))
+    stage.add(FlungDust(stage.time, stage.spot(side, stage.grown((82, 128))), stage.face(other)))
 
 
 def flinch(stage: BattleStage, side: str) -> None:

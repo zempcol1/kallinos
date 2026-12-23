@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 import settings as s
+from entities.player import hero_look
 from systems.sprites import laurel
 from systems.sprites.status_icons import status_icon
 from ui.portraits import draw_portrait
@@ -33,7 +34,7 @@ LIST_ROWS = 4
 MESSAGE_BOTTOM = PLAYER_PANEL.top - 10
 HINT_BOTTOM = ENEMY_PANEL.top - 4
 BAR_HEIGHT = 10
-PLAYER_BAR_WIDTH = 118
+PLAYER_BAR_WIDTH = 106          # leaves room for "280/280"
 FACE_SIZE = 80                  # of the player's portrait
 CURSOR_SWAY_MS = 300
 STATUS_CHIP = (48, 28)            # a status icon with its turns, on a scrap of glaze
@@ -85,7 +86,7 @@ def draw_player_panel(surface: pygame.Surface, player: Player, level: int, side:
     draw_panel(surface, panel, ornate=True)
     frame = pygame.Rect(panel.x + PADDING - 8, 0, FACE_SIZE, FACE_SIZE)
     frame.centery = panel.centery
-    draw_portrait(surface, frame, player.look)
+    draw_portrait(surface, frame, hero_look(level))
 
     x = frame.right + 16
     draw_shadowed_text(surface, player.name, font(30), (x, panel.y + 18), s.COLOR_TITLE_GOLD)

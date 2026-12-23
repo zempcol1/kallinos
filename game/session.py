@@ -30,6 +30,7 @@ class GameSession:
         self.player = Player(0, 0)
         self.flags: dict[str, Flag] = {}
         self.play_time = 0.0                     # ms spent on the map
+        self.trial = False                       # just trying things out: never saved by itself
         self.current_map = start_map
         self.current_spawn: str | None = None    # None: the map's player_start
         self._checkpoint: dict = {}

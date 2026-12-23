@@ -63,6 +63,12 @@ def combat_rules() -> dict[str, dict]:
 
 
 @functools.cache
+def starts() -> list[dict]:
+    """The points of the story one can start from to try things out (see ``game/starts.py``)."""
+    return load_json("starts.json")["starts"]
+
+
+@functools.cache
 def prologue() -> dict:
     """The verses before a new game (one per picture of the frieze), its music and soundscape."""
     return load_json("prologue.json")
@@ -118,6 +124,12 @@ def _moved(water: dict, left: float, top: float) -> dict:
     """A piece of sea, seen from the corner of a section."""
     return {**water, "points": [[x - left, y - top] for x, y in water["points"]],
             "rocks": [[x - left, y - top, half] for x, y, half in water.get("rocks", ())]}
+
+
+def map_names() -> list[str]:
+    """Every map there is."""
+    files = os.listdir(os.path.join(s.DATA_DIR, "maps"))
+    return sorted(name.removesuffix(".json") for name in files if name.endswith(".json"))
 
 
 def has_map(name: str) -> bool:

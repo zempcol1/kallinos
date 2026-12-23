@@ -11,7 +11,11 @@
     "xp_first": 30,
     "xp_growth": 1.35,
     "stats": {"max_hp": 5, "attack": 0.8, "defense": 0.5, "speed": 0.4},
-    "stature": [[1, 0.84], [2, 0.88], [5, 0.92], [9, 0.96], [16, 1.0], [26, 1.04], [40, 1.08]]
+    "stages": [
+      {"level": 1, "age": 15, "stature": 0.72},
+      {"level": 11, "age": 19, "stature": 0.9, "said": "You are no longer a boy."},
+      {"level": 26, "age": 27, "stature": 1.06, "said": "Now others look up to you."}
+    ]
   },
   "statuses": {
     "poison": {

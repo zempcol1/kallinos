@@ -1,9 +1,10 @@
-"""Kallinos in a fight: about 170 px tall, seen half from behind, turned towards the enemy.
+"""Kallinos in a fight: 170 px tall as a boy, 220 px as a man, half from behind.
 
 He is drawn part by part from the back to the front, every part as a rounded form that
 takes the light of the map in a few flat tones. A :class:`_Stance` says where his joints
 are; everything else (muscles, folds, hair, the weapon in his fists) hangs on them. Points
-are ``(x, up)`` in px from the middle between his feet.
+are ``(x, up)`` in px from the middle between his feet, as the boy has them: a :class:`_Build`
+says how much of a man has become of him.
 
 His face is small and in profile, on purpose: it looks at the enemy, not at the player.
 """
@@ -29,12 +30,45 @@ from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_
 from systems.sprites.pixel_art import Color, cached
 from systems.sprites.trees import OLIVE_BARK, OLIVE_LEAF, OLIVE_SILVER
 
-_SPACE = Space(400, 252)        # the soles are in the middle of the lower edge
+_CANVAS = 400, 252              # px; the soles are in the middle of the lower edge
 READY, STRIKE, STRUCK, GUARD, CHEER = "ready", "strike", "struck", "guard", "cheer"
 _GRIP = 30                      # px from the grip: closer hands hold the weapon
+_NECK = -3, -12                 # from the middle of the head to where it sits on the neck
 _BODY = 200, 200                # what his body needs of the canvas, around his hips...
 _WEAPON = 160, 160              # ...and a weapon around its middle,
 _WEAPON_MIDDLE = 40             # so far from the hand towards the tip
+
+
+class _Build(NamedTuple):
+    """How grown-up a body is, compared with the measures of the stances."""
+
+    until: float                # years
+    wide: float                 # his limbs and his steps
+    tall: float
+    head: float                 # it hardly grows, so a man's looks smaller
+    brawn: float                # how much stronger yet his shoulders, arms and neck are
+    jaw: float                  # px his chin is longer
+
+
+_BUILDS = (_Build(16, 0.92, 0.92, 0.95, 1.0, 0.0), _Build(24, 1.06, 1.08, 0.99, 1.1, 0.8),
+           _Build(math.inf, 1.2, 1.24, 1.03, 1.26, 2.2))
+
+
+def _build(look: Look) -> _Build:
+    return next(build for build in _BUILDS if look.years <= build.until)
+
+
+def grown(look: Look, spot: Spot) -> Spot:
+    """Where a point of a stance is on this person: (px ahead, px up)."""
+    build = _build(look)
+    return spot[0] * build.wide, spot[1] * build.tall
+
+
+def _filled_out(stance: _Stance, brawn: float) -> _Stance:
+    """The same stance with broader shoulders; the arms come along, the hands stay."""
+    near, far = stance.shoulders
+    aside = (near[0] - far[0]) * (brawn - 1) / 2
+    return replace(stance, shoulders=((near[0] + aside, near[1]), (far[0] - aside, far[1])))
 
 
 @dataclass(frozen=True)
@@ -168,12 +202,12 @@ _STANCES = {
         pelvis=(-1, 86), chest=(1, 113), shoulders=((13, 121), (-10, 123)), head=(10, 152),
         near_leg=((22, 48), (12, 10), (32, 3)), far_leg=((-1, 44), (-24, 13), (-6, 3)),
         near_arm=((34, 108), (47, 126)), far_arm=((-31, 109), (-15, 93)),
-        weapon=((47, 126), 58)),
+        weapon=((51, 133), 58)),
     CHEER: _Stance(
         pelvis=(0, 87), chest=(1, 115), shoulders=((13, 124), (-11, 125)), head=(9, 154),
         near_leg=((21, 48), (12, 10), (32, 3)), far_leg=((-2, 45), (-24, 13), (-6, 3)),
         near_arm=((38, 125), (47, 146)), far_arm=((-30, 109), (-15, 93)),
-        weapon=((47, 146), 52), nod=-6, face="grin"),
+        weapon=((52, 152), 52), nod=-6, face="grin"),
 }
 
 POSES = tuple(_STANCES)
@@ -197,8 +231,11 @@ class _Figure(Model):
     """The picture being painted, with the tones of this person."""
 
     def __init__(self, look: Look) -> None:
-        super().__init__(_SPACE)
-        self.look = look
+        build = _build(look)
+        bigger = max(1.0, build.wide, build.tall)
+        width, height = (math.ceil(size * bigger / 2) * 2 for size in _CANVAS)
+        super().__init__(Space(width, height, scale=(build.wide, build.tall)))
+        self.look, self.build = look, build
         self.skin, self.cloth = skin_tones(look.skin), cloth_tones(look.tunic)
         self.hair = hair_tones(look.hair)
 
@@ -231,11 +268,12 @@ def _leg(figure: _Figure, stance: _Stance, near: bool) -> None:
 
 
 def _arm(figure: _Figure, shoulder: Spot, elbow: Spot, fist: Spot, dim: float) -> None:
-    """A thin boy's arm down to the wrist."""
+    """An arm down to the wrist: a boy's is thin."""
     upper = between(shoulder, elbow, 0.45)
     fore = between(elbow, fist, 0.3)
-    field = figure.form(((*shoulder, 7.6), (*upper, 6), (*elbow, 4.7)),
-                        ((*elbow, 4.9), (*fore, 5.2), (*fist, 3.5)))
+    more = figure.build.brawn
+    field = figure.form(((*shoulder, 7.6 * more), (*upper, 6 * more), (*elbow, 4.7)),
+                        ((*elbow, 4.9), (*fore, 5.2 * more), (*fist, 3.5)))
     figure.lay(field, figure.skin, dim=dim)
 
 
@@ -276,15 +314,16 @@ def _torso(figure: _Figure, stance: _Stance) -> Array:
     near, far = stance.shoulders
     waist = between(stance.pelvis, stance.chest, 0.46)
     nape = stance.head[0] - 5, stance.head[1] - 14
-    field = figure.form(((*stance.pelvis, 14.5), (*waist, 14), (*stance.chest, 16.5),
-                         (*between(near, far, 0.5), 12)),
+    more = figure.build.brawn
+    field = figure.form(((*stance.pelvis, 14.5), (*waist, 14), (*stance.chest, 16.5 * more),
+                         (*between(near, far, 0.5), 12 * more)),
                         ((near[0] - 1, near[1], 8.5), (*between(near, far, 0.6), 9.5),
                          (far[0] + 2, far[1] - 2, 8)))
     field = blur(field, 2) * (field > 0)
-    neck = figure.form(((*between(near, far, 0.42), 7.5), (*nape, 6.4),
+    neck = figure.form(((*between(near, far, 0.42), 7.5 * more), (*nape, 6.4 * more),
                         (nape[0] + 3, nape[1] + 6, 6.4)))
     figure.lay(neck, figure.skin, dim=0.12)
-    blade = dome(field.shape, *figure.at(near[0] - 9, near[1] - 12), 9, 12, 4)
+    blade = figure.space.dome((near[0] - 9, near[1] - 12), 9, 12, 4)
     inside = figure.lay(field + blur(blade, 1), figure.skin)
     spine = distance(field.shape, [figure.at(*between(near, far, 0.72)),
                                    figure.at(waist[0] - 6, waist[1])])
@@ -368,6 +407,15 @@ def _skirt(figure: _Figure, stance: _Stance, waist: Spot) -> None:
 _PROFILE = ((-15, 3), (-12, 14), (-2, 20), (9, 19), (16, 12), (18, 5), (17.4, 1.5), (18.6, -1.6),
             (21, -4.6), (20.6, -6.4), (17.8, -7.4), (18.2, -9.6), (17.4, -11.4), (17.2, -13.6),
             (14.8, -16.6), (10, -17.6), (3, -15), (-3, -10), (-8, -12), (-13, -6))
+_CHIN = -11                 # below it the profile gets longer with the years
+
+
+def _profile(jaw: float) -> list[Spot]:
+    """His profile with a chin that is ``jaw`` px longer and stands out a little more."""
+    return [(x + (0.45 if x > 9 else 0) * jaw * share, up - jaw * share) for x, up in _PROFILE
+            for share in (min(1.0, max(0.0, (_CHIN - up) / 3)),)]
+
+
 # Locks of hair: from (x, up) over (x, up) to the tip (x, up), and their thickness. They are
 # swept back to the nape, like those of his portrait
 _HAIR_BACK = (
@@ -419,7 +467,7 @@ def _head(figure: _Figure, stance: _Stance) -> None:
     way = np.arctan2(y - cy, x - cx) + 0.5 * (noise(shape, 26, "curl") - 0.5)
     strands = 0.6 * np.sin(way * 23) + 0.4 * np.sin(way * 41 + 1)
     strands = strands * np.clip(np.hypot(x - cx, y - cy) / 22 - 0.2, 0, 1)
-    mop = light(dome(shape, *figure.at(*on(-2, 14)), 36, 31, 25), 0.8) - 0.66
+    mop = light(figure.space.dome(on(-2, 14), 36, 31, 25), 0.8) - 0.66
     grain = 0.75 * mop + 0.09 * strands
 
     def locks(tufts: Sequence) -> None:
@@ -430,8 +478,8 @@ def _head(figure: _Figure, stance: _Stance) -> None:
     if figure.look.headband:
         _knot(figure, on, stance.sway)
     locks(_HAIR_BACK)
-    face = figure.space.outline([on(*spot) for spot in _PROFILE])
-    ball = dome(shape, *figure.at(*on(3, 0)), 25, 27, 22)
+    face = figure.space.outline([on(*spot) for spot in _profile(figure.build.jaw)])
+    ball = figure.space.dome(on(3, 0), 25, 27, 22)
     figure.lay(ball, figure.skin, where=face, relief=0.72, shadow=0.45, dim=-0.06)
     _features(figure, on, face, stance.face)
     whole = np.max([lock(*one) for one in _MOP], axis=0)
@@ -469,7 +517,7 @@ def _features(figure: _Figure, on: Callable[[float, float], Spot], face: Array,
     def stroke(points: Sequence[Spot], wide: float) -> Array:
         return (distance(shape, [figure.at(*on(*spot)) for spot in points]) < wide) & face
 
-    cheek = dome(shape, *figure.at(*on(10, -7.5)), 5, 3.4)
+    cheek = figure.space.dome(on(10, -7.5), 5, 3.4)
     pic.paint(face & (cheek > 0), (222, 130, 98), 0.3)
     figure.lay(figure.form(((*on(-3.4, -1), 4.2), (*on(-4, -5), 3.2))), skin, dim=-0.02, shadow=0.3)
     pic.shade(stroke(((-3.4, 0.4), (-2.6, -3), (-4, -5)), 0.9), 0.45, skin.deep)
@@ -564,14 +612,23 @@ class _Weapon(NamedTuple):
 WEAPONS = {"olive_branch": _Weapon(86, _olive_branch, _olive_leaves)}
 
 
-def reach(pose: str, weapon: str | None = None) -> Spot:
+_SWING_UP, _SWING_ROOM = 97, 8  # px: how high he swings; what of the weapon is beyond its middle
+
+
+def reach(look: Look, pose: str, weapon: str | None = None) -> Spot:
     """Where a blow in this pose touches the enemy, seen from his feet: (px ahead, px up)."""
     stance = _STANCES[pose]
     if weapon in WEAPONS:
         grip, angle = stance.weapon
-        return _along(grip, angle)(WEAPONS[weapon].reach, 0)
+        return _along(grown(look, grip), angle)(WEAPONS[weapon].reach, 0)
     x, up = max(stance.near_arm[1], stance.far_arm[1])
-    return x + 5, up
+    return grown(look, (x + 5, up))
+
+
+def swing(look: Look, weapon: str | None = None) -> tuple[int, int]:
+    """How far his widest swing goes, and how high: px from his feet."""
+    x, _ = reach(look, "sweep", weapon)
+    return round(x) + _SWING_ROOM, round(grown(look, (0, _SWING_UP))[1])
 
 
 @cached
@@ -581,23 +638,30 @@ def battle_pose(look: Look, pose: str = READY, weapon: str | None = None,
 
     His feet stand in the middle of the sprite's lower edge. ``breath`` fills his chest.
     """
-    stance = _breathing_in(_STANCES[pose]) if breath else _STANCES[pose]
     figure = _Figure(look)
+    stance = _filled_out(_STANCES[pose], figure.build.brawn)
+    if breath:
+        stance = _breathing_in(stance)
     (near, far), (held, angle) = stance.shoulders, stance.weapon
     (elbow, hand), far_hand = stance.near_arm, stance.far_arm[1]
     near_holds, far_holds = (math.dist(fist, held) < _GRIP for fist in (hand, far_hand))
     both_hands = near_holds and far_holds
     armed = WEAPONS.get(weapon)
-    here = (stance.pelvis[0], _BODY[1] / 2 - _SPACE.sole), *_BODY       # his body
+    here = ((stance.pelvis[0], _BODY[1] / 2 - figure.space.sole),       # his body
+            *(math.ceil(size * scale) for size, scale in zip(_BODY, figure.space.scale)))
     there = _along(held, angle)(_WEAPON_MIDDLE, 0), *_WEAPON            # his weapon
+
+    def wield(paint: Callable[[Model, Spot, float], None]) -> None:
+        """The weapon is as big as ever, whoever holds it."""
+        with figure.scaled(held, 1.0), figure.part(*there):
+            paint(figure, held, angle)
 
     with figure.part(*here):
         _leg(figure, stance, near=False)
         if not both_hands:
             _arm(figure, far, *stance.far_arm, dim=0.14)
     if armed and not near_holds:
-        with figure.part(*there):
-            armed.body(figure, held, angle)
+        wield(armed.body)
     with figure.part(*here):
         if not both_hands:
             _fist(figure, far_hand, angle if far_holds else 80, 0.12)
@@ -606,10 +670,11 @@ def battle_pose(look: Look, pose: str = READY, weapon: str | None = None,
             _arm(figure, (near[0] + 4, near[1] - 8), *stance.far_arm, dim=0.16)
         body = _torso(figure, stance)
         _exomis(figure, stance, body)
-        _head(figure, stance)
+        with figure.scaled((stance.head[0] + _NECK[0], stance.head[1] + _NECK[1]),
+                           figure.build.head):
+            _head(figure, stance)
     if armed and near_holds:
-        with figure.part(*there):
-            armed.body(figure, held, angle)
+        wield(armed.body)
     with figure.part(*here):
         if both_hands:
             _fist(figure, far_hand, angle, 0.1)
@@ -622,6 +687,5 @@ def battle_pose(look: Look, pose: str = READY, weapon: str | None = None,
             _fist(figure, hand, angle if near_holds else 60, 0.0)
     contour(figure.pic)
     if armed and armed.trim:
-        with figure.part(*there):
-            armed.trim(figure, held, angle)
+        wield(armed.trim)
     return figure.pic.surface()

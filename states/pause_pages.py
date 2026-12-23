@@ -138,7 +138,7 @@ class ItemsPage(NoticePage):
     ROWS = 6
     ROW_HEIGHT = 36
     DETAIL_HEIGHT = 142
-    PICTURE = 58                    # the niche around the chosen item's picture
+    PICTURE = 46                    # the niche around the chosen item's picture
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)

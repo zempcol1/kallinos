@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 
 import pygame
 
@@ -15,6 +15,7 @@ from systems.sprites import (
     furniture,
     house,
     joinery,
+    market,
     masonry,
     plants,
     sanctuary,
@@ -48,6 +49,7 @@ class ObjectType:
         footprint: ``(w, h) -> rects`` that block movement, added to the map's
             collisions automatically. For sorted objects the lowest footprint
             edge is the depth line: characters below it are drawn in front.
+        footprints: other footprints for some variants (a shut gate): ``{variant: function}``.
         shadow: ``(w, h, variant) -> [(kind, rect)]`` ground shadow shapes,
             kind ``"ellipse"`` or ``"rect"``. May reach outside the object.
         tiled: drawn tile by tile, each tile linking to same-type neighbours
@@ -84,6 +86,12 @@ class ObjectType:
     foot: str | None = "grass"
     height: int | None = None
     smoke: tuple[int, int] | None = None
+    footprints: Mapping[int, Callable[..., list[Rect]]] = field(default_factory=dict)
+
+    def blocked(self, geometry: tuple, variant: int = 0) -> list[Rect]:
+        """What of it blocks movement; ``geometry`` is ``(w, h)``, or ``(links,)`` if tiled."""
+        footprint = self.footprints.get(variant, self.footprint)
+        return footprint(*geometry) if footprint else []
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""
@@ -97,8 +105,7 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "temple": ObjectType(temple.temple, SORTED, temple.temple_footprint,
                          structures.building_shadow, see_through=True),
     "stone_wall": ObjectType(structures.stone_wall, shadow=structures.stone_wall_shadow),
-    "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
-                        structures.fence_shadow, tiled=True),
+    "fence": ObjectType(joinery.fence, SORTED, joinery.fence_footprint, tiled=True, pixel=1),
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
                             see_through=True, options=("door",), pixel=1, height=66,
                             smoke=dwellings.SMOKE),
@@ -106,16 +113,16 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,
                              tiled=True, pixel=1, height=16),
-    "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1),
+    "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1,
+                              footprints={1: joinery.shut_gate_footprint}),
+
     # Village
     "well": ObjectType(yard.well, SORTED, yard.well_footprint, pixel=1, height=24),
     "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1,
                                foot=None, height=16),
     "firewood": ObjectType(yard.firewood, SORTED, yard.stack_footprint, pixel=1, height=20),
     "amphorae": ObjectType(yard.amphorae, SORTED, yard.jars_footprint, pixel=1),
-    "sign": ObjectType(village.sign, SORTED, furniture.post_footprint, furniture.post_shadow),
-    "notice_board": ObjectType(village.notice_board, SORTED, furniture.base_footprint,
-                               structures.small_shadow),
+    "notice_board": ObjectType(village.notice_board, SORTED, village.board_footprint, pixel=1),
     "herm": ObjectType(shrines.herm, SORTED, shrines.shrine_footprint, pixel=1),
     "household_altar": ObjectType(shrines.household_altar, SORTED,
                                   shrines.household_altar_footprint, pixel=1, height=20,
@@ -125,21 +132,33 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "bronze_tripod": ObjectType(village.bronze_tripod, SORTED, furniture.post_footprint,
                                 furniture.post_shadow),
     "pithoi": ObjectType(yard.pithoi, SORTED, yard.pithoi_footprint, pixel=1),
-    "olive_press": ObjectType(village.olive_press, SORTED, furniture.base_footprint,
-                              structures.small_shadow),
-    "beehives": ObjectType(village.beehives, SORTED, furniture.base_footprint,
-                           structures.small_shadow),
+    "olive_press": ObjectType(village.olive_press, SORTED, village.press_footprint, pixel=1),
+    "beehives": ObjectType(village.beehives, SORTED, village.low_footprint, pixel=1,
+                           frames=village.HIVE_FRAMES, frame_ms=village.HIVE_FRAME_MS),
     "grape_arbor": ObjectType(village.grape_arbor, SORTED, village.arbor_footprint,
-                              village.arbor_shadow, see_through=True),
-    "market_stall": ObjectType(village.market_stall, SORTED, village.stall_footprint,
-                               village.stall_shadow, see_through=True),
+                              see_through=True, pixel=1),
+    "cart": ObjectType(village.cart, SORTED, village.cart_footprint, pixel=1),
+    "drying_rack": ObjectType(village.drying_rack, SORTED, village.low_footprint, pixel=1,
+                              foot=None),
+    "trough": ObjectType(village.trough, SORTED, village.low_footprint, pixel=1, height=12),
+    "baskets": ObjectType(village.baskets, SORTED, village.low_footprint, pixel=1, foot=None),
+    "market_stall": ObjectType(market.market_stall, SORTED, market.stall_footprint,
+                               see_through=True, pixel=1, foot=None),
     "donkey": ObjectType(animals.donkey, SORTED, animals.donkey_footprint, pixel=1, foot=None,
                          frames=animals.DONKEY_FRAMES, frame_ms=animals.DONKEY_FRAME_MS),
+    "goat": ObjectType(animals.goat, SORTED, animals.goat_footprint, pixel=1,
+                       frames=animals.GOAT_FRAMES, frame_ms=animals.GOAT_FRAME_MS),
+    "hens": ObjectType(animals.hens, SORTED, animals.hens_footprint, pixel=1, foot=None,
+                       frames=animals.HEN_FRAMES, frame_ms=animals.HEN_FRAME_MS),
+    "dog": ObjectType(animals.dog, SORTED, animals.small_animal_footprint, pixel=1, foot=None,
+                      frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
+    "cat": ObjectType(animals.cat, SORTED, animals.small_animal_footprint, pixel=1,
+                      frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
     # Interiors: home
     "rug": ObjectType(furniture.rug),
     "bed": ObjectType(furniture.bed, SORTED, furniture.full_footprint, furniture.floor_shadow),
-    "table": ObjectType(furniture.table, SORTED, furniture.full_footprint,
-                        furniture.floor_shadow),
+    "table": ObjectType(village.table, SORTED, village.low_footprint, pixel=1, foot=None,
+                        height=13),
     "stool": ObjectType(furniture.stool, SORTED, furniture.stool_footprint,
                         furniture.post_shadow),
     "hearth": ObjectType(furniture.hearth, SORTED, furniture.hearth_footprint,

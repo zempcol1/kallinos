@@ -1,9 +1,4 @@
-"""Built things in the village and the garden: terrace walls and fences.
-
-Walls are baked into the ground layer. Fences are drawn per tile (``fence_piece``) and
-connect to neighbouring fence tiles, so corners, ends and junctions get proper posts.
-Houses are in house.py, the temple in temple.py.
-"""
+"""The old terrace stone wall, and the shadows of things that are not on the pixel grid yet."""
 
 from __future__ import annotations
 
@@ -11,13 +6,10 @@ import pygame
 
 import settings as s
 from systems.sprites import details
-from systems.sprites.palette import (
-    FOLIAGE, INK, STONE, WOOD, Ramp, cast_shade, ramp, tone,
-)
-from systems.sprites.pixel_art import cached, canvas, lerp, outline, scale, seeded
+from systems.sprites.palette import FOLIAGE, STONE, Ramp, cast_shade, ramp, tone
+from systems.sprites.pixel_art import cached, canvas, lerp, scale, seeded
 
 T = s.TILE_SIZE
-FENCE = ramp((178, 150, 110))
 MOSS = (104, 122, 72)
 FIELDSTONES = (STONE, ramp((164, 142, 114)), ramp((148, 144, 134)), ramp((170, 154, 126)))
 
@@ -120,82 +112,6 @@ def stone_wall(w: int, h: int, variant: int = 0) -> pygame.Surface:
 def stone_wall_shadow(w: int, h: int, variant: int = 0) -> Shapes:
     pw, ph = w * T, h * T
     return [("rect", (2, ph, pw - 1, 3))]
-
-
-# ── Fences (connected per tile) ──────────────────────────────────────────────
-
-Links = tuple[bool, bool, bool, bool]   # (north, east, south, west) neighbours
-
-
-def _post(surf: pygame.Surface, heavy: bool) -> None:
-    if heavy:
-        # Corner and end posts: stout, with a pointed cap and a rope lashing
-        pygame.draw.rect(surf, FENCE.mid, (6, 3, 5, 11))
-        pygame.draw.line(surf, FENCE.light, (6, 3), (6, 13))
-        pygame.draw.line(surf, FENCE.dark, (9, 3), (9, 13))
-        pygame.draw.line(surf, FENCE.deep, (10, 3), (10, 13))
-        pygame.draw.line(surf, FENCE.glow, (7, 2), (9, 2))
-        surf.set_at((8, 1), FENCE.glow)
-        surf.set_at((7, 9), FENCE.dark)
-        for y, color in ((6, WOOD.dark), (7, WOOD.glow)):
-            pygame.draw.line(surf, color, (6, y), (10, y))
-    else:
-        pygame.draw.rect(surf, FENCE.mid, (7, 3, 3, 11))
-        pygame.draw.line(surf, FENCE.light, (7, 3), (7, 13))
-        pygame.draw.line(surf, FENCE.dark, (9, 3), (9, 13))
-        pygame.draw.line(surf, FENCE.glow, (7, 3), (9, 3))
-    left, right = (6, 10) if heavy else (7, 9)
-    pygame.draw.line(surf, FENCE.deep, (left, 13), (right, 13))
-
-
-@cached
-def fence_piece(links: Links, variant: int = 0) -> pygame.Surface:
-    """One fence tile: a post with rails toward each linked neighbour."""
-    surf = pygame.Surface((T, T), pygame.SRCALPHA)
-    north, east, south, west = links
-    horizontal, vertical = east or west, north or south
-
-    if vertical:
-        y0, y1 = (0 if north else 6), (T if south else 12)
-        pygame.draw.rect(surf, FENCE.mid, (7, y0, 3, y1 - y0))
-        pygame.draw.line(surf, FENCE.light, (7, y0), (7, y1 - 1))
-        pygame.draw.line(surf, FENCE.dark, (9, y0), (9, y1 - 1))
-    if horizontal:
-        x0, x1 = (0 if west else 8), (T if east else 9)
-        for rail_y in (5, 9):
-            pygame.draw.line(surf, FENCE.light, (x0, rail_y), (x1 - 1, rail_y))
-            pygame.draw.line(surf, FENCE.dark, (x0, rail_y + 1), (x1 - 1, rail_y + 1))
-            for x in (3, 12):                        # grain
-                if x0 <= x < x1:
-                    surf.set_at((x, rail_y), FENCE.mid)
-    straight = (horizontal and not vertical and east and west) or \
-        (vertical and not horizontal and north and south)
-    _post(surf, heavy=not straight)
-    return scale(outline(surf, INK))
-
-
-def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:
-    north, east, south, west = links
-    rects = [(6, 9, 5, 5)]
-    if east or west:
-        x0, x1 = (0 if west else 6), (T if east else 11)
-        rects.append((x0, 9, x1 - x0, 5))
-    if north or south:
-        y0, y1 = (0 if north else 9), (T if south else 14)
-        rects.append((6, y0, 5, y1 - y0))
-    return rects
-
-
-def fence_shadow(links: Links, variant: int = 0) -> Shapes:
-    north, east, south, west = links
-    shapes: Shapes = [("ellipse", (7, 12, 6, 3))]
-    if east or west:
-        x0, x1 = (1 if west else 9), (T + 1 if east else 10)
-        shapes.append(("rect", (x0, 13, x1 - x0, 2)))
-    if north or south:
-        y0, y1 = (1 if north else 9), (T + 1 if south else 14)
-        shapes.append(("rect", (10, y0, 2, y1 - y0)))
-    return shapes
 
 
 def small_shadow(w: int, h: int, variant: int = 0) -> Shapes:

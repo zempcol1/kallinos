@@ -78,6 +78,14 @@ def test_sorted_objects_become_props_with_footprints():
     assert all(footprint not in tile_map.collisions for footprint in bush.footprints)
 
 
+def test_a_shut_gate_blocks_the_way_an_open_one_does_not():
+    for variant, free in ((0, True), (1, False)):
+        tile_map = make_map(objects=[{"type": "wattle_gate", "x": 2, "y": 2, "w": 2, "h": 1,
+                                      "variant": variant}])
+        way = pygame.Rect(3 * T, 2 * T, T // 2, T)
+        assert (way.collidelist(tile_map.collisions) == -1) == free
+
+
 def test_fence_runs_split_into_linked_tiles():
     tile_map = make_map(objects=[{"type": "fence", "x": 1, "y": 3, "w": 3, "h": 1},
                                  {"type": "fence", "x": 1, "y": 3, "w": 1, "h": 2}])

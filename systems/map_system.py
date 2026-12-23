@@ -240,7 +240,7 @@ class TileMap:
             geometry = (links,) if kind.tiled else (obj["w"], obj["h"])
             px = kind.pixel
             footprints = [pygame.Rect(dest.x + x * px, dest.y + y * px, w * px, h * px)
-                          for x, y, w, h in (kind.footprint(*geometry) if kind.footprint else ())]
+                          for x, y, w, h in kind.blocked(geometry, variant)]
             if obj.get("solid", True):
                 self.collisions.extend(footprints)
             prop = None

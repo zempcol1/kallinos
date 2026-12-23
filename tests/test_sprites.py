@@ -33,14 +33,15 @@ OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (
                 "firewood": (2, 1), "donkey": (2, 2), "house": (7, 4), "temple": (7, 6),
                 "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3),
                 "cypress": (2, 4), "plane_tree": (7, 8), "aleppo_pine": (4, 5),
-                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1),
-                "notice_board": (2, 2), "rug": (3, 2), "bed": (1, 2),
-                "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),
-                "loom": (2, 2), "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2),
-                "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
+                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "notice_board": (2, 2),
+                "rug": (3, 2), "bed": (1, 2), "table": (2, 1), "stool": (1, 1), "hearth": (2, 2),
+                "shelf": (2, 2), "loom": (2, 2), "chest": (1, 1), "altar": (2, 2),
+                "brazier": (1, 2), "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
                 "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
-                "olive_press": (2, 2), "beehives": (2, 2), "grape_arbor": (3, 3),
-                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1)}
+                "olive_press": (3, 3), "beehives": (2, 2), "grape_arbor": (3, 3),
+                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1), "cart": (3, 2),
+                "drying_rack": (2, 1), "trough": (2, 1), "baskets": (1, 1), "goat": (2, 2),
+                "hens": (1, 1), "dog": (1, 1), "cat": (1, 1)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

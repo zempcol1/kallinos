@@ -16,7 +16,7 @@ import numpy as np
 import settings as s
 from systems.sprites import greenery
 from systems.sprites.paint import (
-    Array, Picture, Shape, box, dome, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
+    Array, Picture, Shape, dome, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -30,7 +30,6 @@ FIELDSTONES = (
     Ramp((68, 58, 58), (106, 95, 86), (146, 135, 117), (180, 169, 147), (212, 202, 178)),
 )
 JOINT = (70, 53, 50)
-MOSS = Ramp((56, 56, 38), (82, 84, 46), (112, 114, 60), (146, 144, 80), (180, 174, 110))
 
 Block = tuple[float, float, float, float, int]      # center x, y, half width, height; course
 

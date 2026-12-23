@@ -1,7 +1,7 @@
-"""What flies, rolls and flashes around the fighters: sparks, dust, trails, waves of sound.
+"""What flies and flashes around the fighters: sparks, dust, trails, a loud voice.
 
 Every effect is a small object that draws itself for ``LIFE_MS``; the stage keeps those that
-are alive. Those with ``ground`` lie under the fighters, the others in front of them.
+are alive. Those that are ``below`` lie under the fighters, the others in front of them.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ import pygame
 
 import settings as s
 from systems.sprites.battle_air import (
-    CLOUD_STEPS, CLUMPS, KICK_STEPS, RING_STEPS, TRAIL_STEPS, dust_clump, dust_cloud, kicked_dust,
-    ring_middle, sound_ring, swing_trail,
+    ARC_STEPS, CLOUD_STEPS, CLUMPS, KICK_STEPS, TRAIL_STEPS, dust_clump, dust_cloud, kicked_dust,
+    swing_trail, voice_arc,
 )
 from ui.effects import ease_out
 
@@ -28,19 +28,20 @@ _SPREAD = 0.618                 # golden-ratio step: even, without a pattern
 def paint_ahead() -> None:
     """Paint every picture that the effects use."""
     for paint, steps in ((dust_cloud, CLOUD_STEPS), (dust_clump, CLUMPS),
-                         (kicked_dust, KICK_STEPS), (sound_ring, RING_STEPS)):
+                         (kicked_dust, KICK_STEPS), (voice_arc, ARC_STEPS)):
         for step in range(steps):
             paint(step)
     for step in range(len(TRAIL_STEPS)):
         for reach in SwingTrail.REACH.values():
-            swing_trail(step, reach)
+            for beside in (False, True):
+                swing_trail(step, reach, beside)
 
 
 class Effect:
     """Something seen for a moment."""
 
     LIFE_MS = 300
-    ground = False
+    below = False
 
     def __init__(self, born: float) -> None:
         self.born = born
@@ -93,18 +94,19 @@ class Spark(Effect):
 
 
 class SwingTrail(Effect):
-    """The slim arc behind the end of a weapon that is swung all around."""
+    """The sickle behind the end of a weapon that is swung all around: half of it, see below."""
 
-    LIFE_MS = 200
-    REACH = {True: 168, False: 84}      # with a weapon, with bare fists
+    LIFE_MS = 180
+    REACH = {True: 176, False: 96}      # with a weapon, with bare fists
 
-    def __init__(self, born: float, side: str, armed: bool) -> None:
+    def __init__(self, born: float, side: str, armed: bool, beside: bool) -> None:
         super().__init__(born)
-        self._side, self._reach = side, self.REACH[armed]
+        self._side, self._reach, self._beside = side, self.REACH[armed], beside
+        self.below = not beside
 
     def draw(self, surface: pygame.Surface, stage: BattleStage) -> None:
         step = int((stage.time - self.born) / self.LIFE_MS * len(TRAIL_STEPS))
-        trail = swing_trail(step, self._reach)
+        trail = swing_trail(step, self._reach, self._beside)
         surface.blit(trail, trail.get_rect(midbottom=stage.stands_at(self._side)))
 
 
@@ -165,22 +167,20 @@ class FlungDust(Effect):
                                                     2, 1 + (i % 3 == 0)))
 
 
-class SoundRings(Effect):
-    """A voice so loud that it rolls over the ground to the left, wave after wave."""
+class Voice(Effect):
+    """A voice so loud that it can be seen: arc after arc leaves the open mouth to the left."""
 
-    ground = True
-    LIFE_MS = 1000
-    RINGS, GAP_MS, ROLL_MS = 3, 140, 700
+    below = True
+    ARCS, GAP_MS, WAY_MS = 4, 125, 430
+    LIFE_MS = (ARCS - 1) * GAP_MS + WAY_MS
 
-    def __init__(self, born: float, pos: Spot) -> None:
+    def __init__(self, born: float, mouth: Spot) -> None:
         super().__init__(born)
-        self._pos = pos
+        self._mouth = round(mouth[0]), round(mouth[1])
 
     def draw(self, surface: pygame.Surface, stage: BattleStage) -> None:
-        x, y = map(round, self._pos)
-        for number in range(self.RINGS):
-            t = (stage.time - self.born - number * self.GAP_MS) / self.ROLL_MS
+        for number in range(self.ARCS):
+            t = (stage.time - self.born - number * self.GAP_MS) / self.WAY_MS
             if 0 <= t < 1:
-                ring = sound_ring(int(t * RING_STEPS))
-                ahead, behind = ring_middle()
-                surface.blit(ring, (x - ahead, y - behind))
+                arc = voice_arc(int(t * ARC_STEPS))
+                surface.blit(arc, arc.get_rect(midright=self._mouth))

@@ -382,13 +382,19 @@ def _garden_wall(pic: Picture) -> None:
         greenery.caper(pic, x, top + 5, size, "garden")
 
 
-def _olive(pic: Picture) -> None:
-    """The great old olive that frames the fight, with its shade on the grass."""
+def _great_olive() -> Picture:
     tree = picture_of(olive_tree(12, 10, 0))
-    x, foot = _TREE
     height, width = tree.shape
     aside = np.abs(np.arange(width) - width / 2)
     settle_roots(tree, height - 2 - 5 * np.clip(aside / 118, 0, 1) ** 2)
+    return tree
+
+
+def _olive(pic: Picture) -> None:
+    """The great old olive that frames the fight, with its shade on the grass."""
+    tree = _great_olive()
+    x, foot = _TREE
+    height, width = tree.shape
     leaves = fractal(pic.shape, (7, 16), "tree shade", octaves=2)
     y, px = grid(pic.shape)
     pool = 1 - np.hypot((px - x - 70) / 260, (y - foot - 6) / 42)
@@ -439,6 +445,18 @@ def combat_backdrop(player_feet: tuple[int, int], enemy_feet: tuple[int, int],
                     place: str | None = None) -> pygame.Surface:
     """The view of a place (see :data:`PLACES`) with room where the fighters stand."""
     return PLACES[place or GARDEN]((player_feet, enemy_feet)).surface()
+
+
+@cached
+def in_front(place: str | None = None) -> tuple[pygame.Surface, tuple[int, int]] | None:
+    """What of a place stands nearer than the enemy, and its top left: he passes behind it."""
+    if (place or GARDEN) != GARDEN:
+        return None
+    tree = _great_olive()
+    y, x = grid(tree.shape)
+    twigs = fractal(tree.shape, (6, 9), "olive twigs", octaves=2)
+    tree.alpha[(x < 92 + 40 * twigs) & (y < tree.shape[0] - 86)] = 0    # these hang behind him
+    return tree.surface(), (_TREE[0] - tree.shape[1] // 2, _TREE[1] - tree.shape[0])
 
 
 # ── Shadows of the fighters ──────────────────────────────────────────────────

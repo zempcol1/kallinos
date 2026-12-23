@@ -14,6 +14,7 @@ from typing import NamedTuple
 import pygame
 
 from systems.sprites.frog import Frog, frog
+from systems.sprites.modelling import Spot
 from systems.sprites.pixel_art import cached
 
 IDLE, HURT, GUARD = "idle", "hurt", "guard"
@@ -26,6 +27,7 @@ class Creature(NamedTuple):
 
     draw: Callable[..., pygame.Surface]
     poses: dict[str, tuple]
+    reach: dict[str, Spot]      # where a blow in this pose touches: (px ahead, px up) of its feet
 
 
 _BLOWN_UP = Frog(swell=1.0, puff=1.3, head=(3, -2))
@@ -40,13 +42,14 @@ CREATURES: dict[str, Creature] = {
         GUARD: (_BLOWN_UP, _BLOWN_UP, _BLOWN_UP, Frog(swell=0.92, puff=1.1, head=(3, -2))),
         "squat": (Frog(sink=11, head=(-2, -3), tilt=4),),
         "leap": (Frog(leaping=True, head=(-6, 9), tilt=6),),
+        "hop": (Frog(leaping=True, gathered=True, head=(-4, 8), tilt=4),),
         "gape": (Frog(mouth="gaping", tilt=5, reach=4),),
         "lash": (Frog(mouth="gaping", reach=10, head=(0, 2), tongue=(-150, 34)),),
         "lash_out": (Frog(mouth="gaping", reach=12, head=(0, 2), tongue=(-250, 18)),),
         "swell": (Frog(swell=0.5, puff=0.8),),
         "croak": (Frog(mouth="wide", tilt=13, puff=0.8, head=(2, -2), eyes="shut"),),
         "croak_2": (Frog(mouth="wide", tilt=15, puff=1.2, head=(2, -2), eyes="shut"),),
-    }),
+    }, reach={"leap": (80, 40), "lash_out": (250, 18)}),
 }
 
 
@@ -59,6 +62,11 @@ def enemy_frames(enemy_id: str, pose: str = IDLE) -> int:
     """How many pictures of a pose loop."""
     creature = CREATURES.get(enemy_id)
     return len(creature.poses.get(pose, creature.poses[IDLE])) if creature else 1
+
+
+def enemy_reach(enemy_id: str, pose: str) -> Spot | None:
+    """Where its blow touches the other one in this pose, seen from its feet."""
+    return CREATURES[enemy_id].reach.get(pose) if enemy_id in CREATURES else None
 
 
 @cached

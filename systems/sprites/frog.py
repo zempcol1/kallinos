@@ -3,7 +3,8 @@
 He sits half turned towards Kallinos, who stands in front of him to the left. The far
 limbs come first, then the body, the folded hind leg, and last the head, which is all
 that moves while he waits: his throat breathes, now and then he blinks. To leap he
-squats and stretches; his tongue is painted over the finished frog, on a wider canvas.
+squats and stretches, on a short hop his legs stay half bent. His tongue is painted over
+the finished frog, on a wider canvas.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ class Frog:
     mouth: str = "closed"           # closed, gaping, wide, grimace
     tongue: Spot | None = None      # where the tip of the tongue is
     leaping: bool = False           # stretched out in the air
+    gathered: bool = False          # ...with his legs half drawn in: a short hop
 
 
 @functools.cache
@@ -155,12 +157,15 @@ def _hind_leg(model: Model, frog: Frog) -> None:
     _glints(model, thigh, inside)
 
 
-def _stretched_leg(model: Model, near: bool) -> None:
-    """A hind leg that has just kicked off: thigh, shank and foot in one long line."""
+def _leg_in_the_air(model: Model, near: bool, gathered: bool) -> None:
+    """A hind leg that has kicked off: one long line, or half bent, feeling for the ground."""
     aside, up, dim = (0, 0, 0.0) if near else (-13, 7, 0.16)
     hip, knee, heel, ball = ((x + aside, y + up)
-                             for x, y in ((45, 38), (75, 25), (100, 33), (115, 20)))
-    tips = [(ball[0] + x, ball[1] + y) for x, y in ((9, -15), (15, -12), (20, -7), (21, -1))]
+                             for x, y in (((42, 38), (57, 18), (81, 27), (86, 12)) if gathered else
+                                          ((45, 38), (75, 25), (100, 33), (115, 20))))
+    tips = [(ball[0] + x, ball[1] + y) for x, y in (
+        ((-4, -10), (3, -12), (10, -11), (15, -7)) if gathered else
+        ((9, -15), (15, -12), (20, -7), (21, -1)))]
     _toes(model, ball, tips, 3.2, dim + 0.04, web=True)
     model.lay(_form(((*heel, 5), (*ball, 4))), _BACK, dim=dim + 0.05)
     _hide(model, _form(((*knee, 7.6), (*between(knee, heel, 0.4), 7.4), (*heel, 4.8))), "shank",
@@ -178,6 +183,9 @@ def _fore_leg(model: Model, frog: Frog, near: bool) -> None:
     if frog.leaping:
         shoulder, elbow, wrist = (-24, 48), (-38, 34), (-58, 33)
         tips, dim = ((-73, 38), (-76, 32), (-74, 26), (-67, 22)), 0.0
+        if frog.gathered:
+            shoulder, elbow, wrist = (-22, 48), (-26, 31), (-42, 20)
+            tips = (-56, 14), (-52, 8), (-45, 5), (-36, 7)
         if not near:
             shoulder, elbow, wrist, *tips = ((x - 12, up + 8)
                                              for x, up in (shoulder, elbow, wrist, *tips))
@@ -364,11 +372,11 @@ def frog(pose: Frog) -> pygame.Surface:
     model = Model(_SPACE)
     model.fallen = _FALLEN
     if pose.leaping:
-        _stretched_leg(model, near=False)
+        _leg_in_the_air(model, False, pose.gathered)
     _fore_leg(model, pose, near=False)
     _body(model, pose)
     if pose.leaping:
-        _stretched_leg(model, near=True)
+        _leg_in_the_air(model, True, pose.gathered)
     else:
         _hind_leg(model, pose)
     skull, root = _head(model, pose)

@@ -80,7 +80,7 @@ class Combat(State):
         self._message_timer = 0.0           # ms a note in the menu phase stays up
         self._reward: Reward | None = None
         self._shown: Reveal | None = None   # the spoils or level card on screen
-        self._level = 1                     # as shown: the old one until the level-up card
+        self._level = 1                     # as shown: it rises with the bar of the spoils
 
     def enter(self, params: dict | None = None) -> None:
         params = params or {}
@@ -240,7 +240,7 @@ class Combat(State):
             sound = "miss"
         elif event.kind == "heal":
             stage.popup(side, f"+{event.amount}", stage.HEAL_COLOR)
-            stage.glow(side, stage.HEAL_COLOR)
+            stage.glow(side, stage.HEAL_GLOW)
             sound = "heal"
         elif event.kind == "guard":
             stage.glow(side, stage.GUARD_COLOR)
@@ -296,7 +296,6 @@ class Combat(State):
         self._phase = self.PHASE_LEVEL_UP
         self._stage.level_up(self._battle.views())
         self._shown = LevelCard(self._reward.level_ups[0], self.game.audio.play)
-        self._level = self._reward.level_ups[0].level
         self.game.audio.play("level_up")
 
     def _finish(self) -> None:
@@ -314,6 +313,8 @@ class Combat(State):
         self._stage.update(dt)
         if self._shown:
             self._shown.update(dt)
+        if self._phase == self.PHASE_VICTORY:
+            self._level = self._shown.level         # the name plate follows the bar
         self._message_timer = max(0.0, self._message_timer - dt)
         if self._phase == self.PHASE_INTRO and self._stage.intro_done:
             self._phase = self.PHASE_CHOOSE

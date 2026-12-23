@@ -12,7 +12,8 @@ from entities.enemy import Enemy
 from systems import content
 from systems.actions import Action, Move
 from systems.battle import ENEMY, PLAYER, Battle
-from systems.sprites import battle_pose, cast_shadow, creatures, enemy
+from systems.sprites import battle_pose, battle_poses, cast_shadow, creatures, enemy
+from systems.sprites.backdrops import in_front
 from systems.sprites.battle_poses import CHEER, GUARD, POSES, READY
 from systems.sprites.paint import Picture
 from ui import battle_effects, battle_stage
@@ -21,6 +22,7 @@ from ui.battle_motions import MOTIONS, Key, Motion, motion_for, motion_name
 FROG = "vatrachos"
 FRAME_MS = 16
 OFF_HOME = 1.0          # px that rounding may leave
+TOUCH_PX = 8            # a spark may be this far beside the body it flies from
 
 
 class Dice:
@@ -67,6 +69,18 @@ def everything_kallinos_does() -> dict:
             for skill_id, skill in content.skills().items()}
     return does | {"attack": Battle.attack, "defend": Battle.defend, "flee": Battle.flee,
                    "eat": lambda battle: battle.use_item(content.items()["figs"])}
+
+
+def body_on_screen(stage, side: str) -> pygame.Rect:
+    """Where the painted part of a fighter is now, his weapon left out."""
+    pose, turned = stage._pose(side)
+    picture = (enemy(FROG, 0, pose) if side == ENEMY
+               else battle_pose(stage._player.look, pose))
+    if turned:
+        picture = pygame.transform.flip(picture, True, False)
+    painted = picture.get_bounding_rect()
+    spot = picture.get_rect(midbottom=stage.stands_at(side))
+    return painted.move(spot.topleft)
 
 
 def is_home(stage, side: str) -> bool:
@@ -208,6 +222,54 @@ def test_a_blow_stops_both_for_a_moment_and_pushes_the_other_back(play, fight):
     assert is_home(stage, ENEMY)
 
 
+@pytest.mark.parametrize("side, name, weapon", (
+    (PLAYER, "strike", "olive_branch"), (PLAYER, "sweep", "olive_branch"),
+    (PLAYER, "jabs", "olive_branch"), (PLAYER, "strike", None), (PLAYER, "sweep", None),
+    (PLAYER, "jabs", None), (ENEMY, "lunge", None), (ENEMY, "lash", None)))
+def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon):
+    """At the tip of his weapon, at his fist, at its hands or its tongue: on the other's body."""
+    combat = fight(weapon=weapon)
+    stage, other = combat._stage, combat._stage.other(side)
+    motion = MOTIONS[name]
+    stage.act(side, motion)
+    stage.update(motion.lands[0] + 1)
+    pose, _ = stage._pose(side)
+    ahead, up = (battle_poses.reach(pose, weapon) if side == PLAYER
+                 else creatures.enemy_reach(FROG, pose))
+    x, y = stage.stands_at(side)
+    stage.land(side)
+    stage.hit(other, 1)
+    spark = stage._effects[-1]._pos
+    lift = motion.at(motion.lands[0]).up
+    assert math.dist(spark, (x + (ahead if side == PLAYER else -ahead), y - up - lift)) < 2
+    body = body_on_screen(stage, other)
+    assert body.inflate(2 * TOUCH_PX, 0).collidepoint(spark), (spark, body)
+
+
+@pytest.mark.parametrize("name", sorted(name for name, motion in MOTIONS.items()
+                                        if poses_of(motion) <= set(creatures.enemy_poses(FROG))))
+def test_the_frog_never_flies_with_folded_legs(play, fight, name):
+    combat = fight()
+    stage, foe = combat._stage, combat._stage.sides[ENEMY]
+    stage.act(ENEMY, MOTIONS[name])
+    for _ in range(MOTIONS[name].length // 10 + 20):
+        stage.update(10)
+        if stage._offset(foe)[2] > stage.AIR_PX:
+            assert stage._pose(ENEMY)[0] in ("leap", "hop")
+
+
+def test_the_beaten_frog_leaves_the_picture(play, fight):
+    combat = fight(hp=1)
+    stage = combat._stage
+    stage.defeat_enemy()
+    flights, high = 0, False
+    for _ in range(MOTIONS["hop_away"].length // 10 + 5):
+        stage.update(10)
+        up = stage._offset(stage.sides[ENEMY])[2] > stage.AIR_PX
+        flights, high = flights + (up and not high), up
+    assert flights == 3 and body_on_screen(stage, ENEMY).left >= 960
+
+
 @pytest.mark.parametrize("side", (PLAYER, ENEMY))
 def test_who_is_missed_has_hopped_out_of_the_way(play, fight, side):
     combat = fight([{"text": "It lunges!", "power": 1}], chance=0.99)
@@ -259,7 +321,7 @@ def test_the_winner_raises_his_weapon(play, fight):
 def test_nothing_is_painted_in_the_middle_of_a_fight(play, fight, monkeypatch):
     for paint in (battle_pose, cast_shadow, enemy, battle_stage._mirrored,
                   battle_effects.dust_cloud, battle_effects.dust_clump, battle_effects.kicked_dust,
-                  battle_effects.sound_ring, battle_effects.swing_trail):
+                  battle_effects.voice_arc, battle_effects.swing_trail, in_front):
         paint.cache_clear()
     combat = fight()
     stage, surface = combat._stage, pygame.Surface((960, 540))
@@ -290,8 +352,9 @@ def test_all_that_is_planned_can_be_seen():
     """The poses that are painted ahead are used, and no motion asks for others."""
     figure = battle_stage.BattleStage.PLAYER_FIGURE
     used = set().union(*map(poses_of, MOTIONS.values()))
-    assert set(POSES) <= used | {figure.rest, figure.hurt, figure.guard}
+    assert set(POSES) <= used | {figure.rest, figure.hurt, figure.guard, figure.air}
     for foe in creatures.CREATURES:
         figure = battle_stage.BattleStage.ENEMY_FIGURE
-        assert {figure.rest, figure.hurt, figure.guard} <= set(creatures.enemy_poses(foe))
+        assert {figure.rest, figure.hurt, figure.guard, figure.air} <= set(
+            creatures.enemy_poses(foe))
     assert len(motion_for(Action("", power=1, hits=4), PLAYER).lands) >= 4

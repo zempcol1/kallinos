@@ -66,6 +66,16 @@ def test_everything_gained_is_shown_and_heard(audio, canvas):
     assert lasted < 4500
 
 
+def test_the_level_rises_with_the_bar(audio, canvas):
+    reward = Reward(40, xp_bars=[XpBar(1, 20, 30, 30), XpBar(2, 0, 30, 40)])
+    spoils = Spoils("It hops away.", reward, audio.play)
+    levels = [spoils.level]
+    while not spoils.done:
+        spoils.update(16)
+        levels.append(spoils.level)
+    assert levels == sorted(levels) and (levels[0], levels[-1]) == (1, 2)
+
+
 def test_confirm_shows_the_rest_in_silence(audio, canvas):
     spoils = Spoils("Gone.", Reward(5, 2, xp_bars=[XpBar(1, 0, 5, 30)]), audio.play)
     spoils.finish()

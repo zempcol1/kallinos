@@ -20,11 +20,6 @@ PLAYER_SPEED = 84       # Canvas pixels per second
 WALK_FRAME_MS = 85      # One of the six frames of the walk
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
 
-# Art from before the single pixel grid: drawn for 16 px tiles and enlarged. New art is
-# drawn at canvas size and never scaled; these go once nothing uses them.
-TILE_SIZE = 16
-SCALE = TILE // TILE_SIZE
-
 # ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit
 AUDIO_BUFFER = 512

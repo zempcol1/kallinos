@@ -1,8 +1,7 @@
-"""Low-level helpers for building pixel art at logical (unscaled) resolution.
+"""Low-level helpers for sprites: the cache, text grids, silhouettes, pools of light.
 
-Sprites are authored either as text grids (one character per pixel, mapped
-through a palette) or procedurally with a seeded RNG, then scaled up by
-``settings.SCALE`` for rendering.
+A text grid has one character per pixel, mapped through a palette. Bigger things are
+painted with ``paint.py``.
 """
 
 from __future__ import annotations
@@ -13,8 +12,6 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 import pygame
-
-import settings as s
 
 Color = tuple[int, int, int] | tuple[int, int, int, int]
 Palette = dict[str, Color]
@@ -32,14 +29,9 @@ def cached(func: Callable) -> Callable:
 
 
 def clear_cache() -> None:
-    """Drop every cached sprite (e.g. after changing SCALE)."""
+    """Drop every cached sprite."""
     for func in _cached_functions:
         func.cache_clear()
-
-
-def canvas(w: int, h: int) -> pygame.Surface:
-    """A transparent logical-size surface for an object of ``w`` × ``h`` tiles."""
-    return pygame.Surface((w * s.TILE_SIZE, h * s.TILE_SIZE), pygame.SRCALPHA)
 
 
 def from_grid(rows: Sequence[str], palette: Palette) -> pygame.Surface:
@@ -59,22 +51,6 @@ def mirrored(half_rows: Sequence[str]) -> list[str]:
     """Complete a left-right symmetric grid from its left half."""
     return [row + row[::-1] for row in half_rows]
 
-
-def scale(surf: pygame.Surface, factor: int = s.SCALE) -> pygame.Surface:
-    """Bring art drawn on the old coarse grid onto the canvas, ``factor`` times as big.
-
-    Doubling smooths the steps of slanted edges (Scale2x), so it sits closer to art painted
-    on the single grid; other factors just repeat pixels.
-    """
-    result = surf
-    while factor % 2 == 0:
-        result = pygame.transform.scale2x(result)
-        factor //= 2
-    if factor > 1:
-        result = pygame.transform.scale_by(result, factor)
-    if pygame.display.get_surface() is not None:
-        result = result.convert_alpha()
-    return result
 
 
 def shade(color: Color, amount: float) -> tuple[int, int, int]:
@@ -120,10 +96,9 @@ def outline(surf: pygame.Surface, color: Color) -> pygame.Surface:
 def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) -> pygame.Surface:
     """A soft, flattened pool of light to add (BLEND_RGB_ADD) around a fire.
 
-    ``radius`` is in logical pixels, but the light falls off evenly from one canvas pixel to
-    the next: no rings on the floor.
+    It falls off evenly from one pixel to the next: no rings on the floor.
     """
-    width, height = radius * 2 * s.SCALE, radius * 2 * s.SCALE * 3 // 4
+    width, height = radius * 2, radius * 3 // 2
     y, x = np.mgrid[0:height, 0:width]
     away = np.hypot((x + 0.5) / width * 2 - 1, (y + 0.5) / height * 2 - 1)
     level = strength * np.clip(1 - away, 0, 1) ** 1.3

@@ -25,8 +25,8 @@ FLAME = ((166, 58, 38), (214, 96, 44), (240, 148, 60), (252, 200, 104), (255, 24
 FLAME_LEVELS = (0.10, 0.26, 0.46, 0.66, 0.84)       # how hot each of these colors is
 FIRE_FRAMES = 6
 FIRE_FRAME_MS = 110
-HEARTH_LIGHT = (52, (104, 56, 18))   # radius (in 2 px) and color of the light cast
-LAMP_LIGHT = (22, (70, 44, 16))
+HEARTH_LIGHT = (104, (104, 56, 18))  # radius (px) and color of the light cast
+LAMP_LIGHT = (44, (70, 44, 16))
 STONES = 15                         # in the kerb of the hearth
 GLOW = np.array((66, 26, 2))        # what firelight adds to the stones around it
 

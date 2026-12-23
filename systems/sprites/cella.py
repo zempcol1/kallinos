@@ -17,7 +17,7 @@ from systems.sprites.doric import (
 )
 from systems.sprites.fireside import FLAME, flames
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, limb, noise, polygon, rng,
+    Array, Picture, box, distance, dome, ellipse, fractal, grid, light, limb, noise, polygon, rng,
     speckle, tones,
 )
 from systems.sprites.palette import Ramp
@@ -38,7 +38,7 @@ SHADOW = (40, 26, 44)               # what hangs on the wall throws a thin shado
 DUSK = (58, 52, 78)                  # what the half-dark away from the fires adds to things
 FIRELIGHT = np.array((74, 40, 8))    # and what a fire close by does
 
-BRAZIER_LIGHT = (84, (136, 86, 34))     # radius (in 2 px) and color of the light cast
+BRAZIER_LIGHT = (168, (136, 86, 34))    # radius (px) and color of the light cast
 
 
 def _throw(pic: Picture, where: Array, right: int = 3, down: int = 3) -> None:
@@ -607,7 +607,7 @@ def offering_chest(w: int = 1, h: int = 1, variant: int = 0) -> object:
     greenery.dot(pic, cx, front + 4.6, CHAR.deep)
     greenery.dot(pic, cx, front + 5.6, CHAR.deep)
     for px, py in ((cx + 5, front - 3.4), (cx - 7, front - 5), (cx + 4, front - 8)):  # coins
-        pic.paint(wares.ellipse(pic, px, py, 1.7, 1.1), MARBLE.light)
+        pic.paint(ellipse(shape, px, py, 1.7, 1.1), MARBLE.light)
         greenery.dot(pic, px + 0.6, py + 0.6, CHAR.light)
     for px, own in ((cx - half + 2, 0), (cx + half - 2, 1)):
         pic.paint(box(shape, px - 2, foot - 2, 4, 2), tones(0.3 - 0.05 * own, WOOD, shape=shape))

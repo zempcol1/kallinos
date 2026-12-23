@@ -391,7 +391,7 @@ class Exploration(State):
             feet = self.player.rect
             bare = self.tile_map.is_bare(feet.centerx, feet.bottom)
             if bare:
-                self._ambience.dust(feet.centerx, feet.bottom - s.SCALE)
+                self._ambience.dust(feet.centerx, feet.bottom - 2)
             # Steps sound firmer on bare ground than on grass
             self.game.audio.play("step" if frame == self.STEP_FRAMES[0] else "step_alt",
                                  1.0 if bare else self.GRASS_STEP_VOLUME)
@@ -411,7 +411,6 @@ class Exploration(State):
         for entity in sorted(entities, key=lambda e: e.depth):
             entity.render(surface, cam_x, cam_y)
 
-        self.tile_map.render_overhead(surface, cam_x, cam_y)
         surface.set_clip(pygame.Rect(-cam_x, -cam_y,           # no light beside a small map
                                      self.tile_map.pixel_width, self.tile_map.pixel_height))
         self._ambience.render(surface, cam_x, cam_y)

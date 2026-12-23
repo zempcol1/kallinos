@@ -16,12 +16,11 @@ from systems.sprites import crops, greenery, joinery, pottery, wares
 from systems.sprites.foliage import Leaves
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
-    Picture, box, distance, dome, fractal, grid, light, limb, mix, noise, picture_of, rng,
+    Picture, box, distance, dome, ellipse, fractal, grid, light, limb, mix, noise, picture_of, rng,
     speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
-from systems.sprites.wares import ellipse
 from systems.sprites.yard import CARVED
 
 T = s.TILE
@@ -177,12 +176,12 @@ def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     side = pic.mask & (y > rim_y)
     pic.shade(side & (noise(shape, (26, 3), "oil runs", *seed) > 0.72), 0.16, POMACE.deep)
     pic.shade(side & (rough < 0.36), 0.16)
-    ring = ellipse(pic, cx, rim_y, 29, 12.6)
+    ring = ellipse(pic.shape, cx, rim_y, 29, 12.6)
     pic.paint(ring, tones(light(1.8 * rough) + 0.06 - 0.003 * (x - cx), MILLSTONE,
                           speckle(shape, "ring", *seed), 0.06))
-    trough = ellipse(pic, cx, rim_y + 0.8, 23.6, 9.6)
+    trough = ellipse(pic.shape, cx, rim_y + 0.8, 23.6, 9.6)
     pic.paint(trough, tones(0.42 + 0.02 * (y - rim_y), MILLSTONE, shape=shape))
-    mash = ellipse(pic, cx, rim_y + 2.4, 22.4, 8.6) & trough
+    mash = ellipse(pic.shape, cx, rim_y + 2.4, 22.4, 8.6) & trough
     pulp = fractal(shape, 3, "pulp", *seed)
     pic.paint(mash, tones(light(3 * pulp) - 0.16, POMACE, speckle(shape, "pulp", *seed), 0.10))
     pic.paint(mash & (noise(shape, 2, "gloss", *seed) > 0.80), (186, 178, 118), 0.55)
@@ -192,16 +191,16 @@ def _olive_mill(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     middle, sy = cx - 1, rim_y - 6.5
     pottery.vessel(pic, middle, rim_y + 3.4, ((0, 7), (7, 6.4), (11, 5.6)), MILLSTONE, "drum",
                    *seed, mouth=False, tilt=0.4)
-    pic.paint(ellipse(pic, middle, rim_y - 7.6, 5.6, 2.3), tones(0.72, MILLSTONE, shape=shape))
+    pic.paint(ellipse(pic.shape, middle, rim_y - 7.6, 5.6, 2.3), tones(0.72, MILLSTONE, shape=shape))
     for side in (-1, 1):
         flat = middle + side * 9
-        pic.shade(ellipse(pic, flat + side * 5, rim_y + 5.4, 9, 3.4) & trough, 0.5)
+        pic.shade(ellipse(pic.shape, flat + side * 5, rim_y + 5.4, 9, 3.4) & trough, 0.5)
         out = (x - flat) * side
         stone = (np.hypot(out / 10, (y - sy) / 12.6) < 1) & (out > 0)
         bulge = 7 * np.sqrt(np.clip(1 - np.hypot(out / 10, (y - sy) / 12.6) ** 2, 0, 1))
         pic.paint(stone, tones(light(bulge + 1.4 * rough) - 0.10, MILLSTONE,
                                speckle(shape, "stone", side, *seed), 0.08))
-        face = ellipse(pic, flat, sy, 2.6, 12.4)
+        face = ellipse(pic.shape, flat, sy, 2.6, 12.4)
         pic.paint(face, tones(0.62 + 0.16 * side + 0.5 * (rough - 0.5), MILLSTONE,
                               speckle(shape, "face", side, *seed), 0.06))
         pic.shade((stone | face) & (y > sy + 7), 0.34, POMACE.dark)
@@ -238,7 +237,7 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
     pic.paint(base, joints(shape, *seed))
     pic.paint(base & body, color)
     pic.shade(base & (y < bed_y + 8), 0.36)
-    slab, side = ellipse(pic, bed_x, bed_y, 20.5, 8), np.zeros(shape, bool)
+    slab, side = ellipse(pic.shape, bed_x, bed_y, 20.5, 8), np.zeros(shape, bool)
     slab |= box(shape, bed_x + 12, bed_y + 0.6, 13.5, 5.4)          # the spout
     for drop in range(1, 5):
         side[drop:] |= slab[:-drop]
@@ -250,14 +249,14 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
     channel |= (np.abs(y - bed_y - 3.2) < 1.2) & (x > bed_x + 14) & (x < bed_x + 26)
     pic.paint(channel & slab, tones(0.42, Ramp(*(tuple(int(c * k) for c in OIL) for k in
                                                  (0.4, 0.6, 0.9, 1.3, 1.7))), shape=shape))
-    pic.shade(ellipse(pic, bed_x + 1, bed_y + 1, 15, 5.4) & slab, 0.44)
+    pic.shade(ellipse(pic.shape, bed_x + 1, bed_y + 1, 15, 5.4) & slab, 0.44)
     # Woven bags full of mash, one on the other, dripping
     level = bed_y - 0.5
     for i in range(5):
         rx, high = 12.8 - 2.2 * dice.random(), 3.8 + 0.8 * dice.random()
         shift = 2.4 * (dice.random() - 0.5)
-        pic.shade(ellipse(pic, bed_x + shift + 0.6, level + 1, rx + 0.8, 5) & pic.mask, 0.6)
-        edge = ellipse(pic, bed_x + shift, level, rx, 4.6) | \
+        pic.shade(ellipse(pic.shape, bed_x + shift + 0.6, level + 1, rx + 0.8, 5) & pic.mask, 0.6)
+        edge = ellipse(pic.shape, bed_x + shift, level, rx, 4.6) | \
             (box(shape, bed_x + shift - rx, level - high, 2 * rx, high)
              & (np.abs(x - bed_x - shift) < rx - 0.8 * (np.abs(y - level + high / 2) > high * 0.3)))
         weave = 0.12 * ((x + 2 * y).astype(int) % 3 < 1)
@@ -265,15 +264,15 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
             y > level + 4.6 * np.sqrt(np.clip(1 - ((x - bed_x - shift) / rx) ** 2, 0, 1)) - 1.2),
             MATS))
         level -= high
-        pic.paint(ellipse(pic, bed_x + shift, level, rx, 4.6),
+        pic.paint(ellipse(pic.shape, bed_x + shift, level, rx, 4.6),
                   tones(0.60 - 0.014 * (x - bed_x) + weave, MATS))
     drip = (np.abs(x - bed_x) < 12) & (y > level + 5) & (y < bed_y + 4) \
         & (noise(shape, (30, 2), "drips", *seed) > 0.70)
     pic.paint(drip & pic.mask, OIL, 0.42)
-    block = box(shape, bed_x - 9, level - 5, 18, 5) | ellipse(pic, bed_x, level, 9, 2.4)
+    block = box(shape, bed_x - 9, level - 5, 18, 5) | ellipse(pic.shape, bed_x, level, 9, 2.4)
     pic.paint(block, tones(0.42 - 0.02 * (x - bed_x), joinery.LOG_OLD,
                            speckle(shape, "block", *seed, stretch=(1, 4)), 0.08))
-    pic.paint(ellipse(pic, bed_x, level - 5, 9, 2.6), tones(0.70, joinery.LOG_OLD, shape=shape))
+    pic.paint(ellipse(pic.shape, bed_x, level - 5, 9, 2.6), tones(0.70, joinery.LOG_OLD, shape=shape))
     # The lever, a trunk with its bark off
     beam_y = level - 8.6
     end = pic.shape[1] - 2
@@ -281,7 +280,7 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
              (end, beam_y + 4.4, 3.0)]
     joinery.pole(pic, lever, "lever", *seed, colors=joinery.TIMBER)
     for knot in (20, 58):
-        pic.shade(ellipse(pic, knot, beam_y + 0.4, 1.8, 1.2), 0.4)
+        pic.shade(ellipse(pic.shape, knot, beam_y + 0.4, 1.8, 1.2), 0.4)
     joinery.pole(pic, [(15, foot + 1, 3.4), (14.4, foot - 64, 2.9)], "near post", *seed)
     pin = distance(shape, [(6, beam_y - 7.4), (18, beam_y - 6.6)]) < 1.7
     pic.paint(pin, tones(0.66 - 0.1 * (y - beam_y + 7), joinery.LOG_OLD))
@@ -651,7 +650,7 @@ def drying_rack(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
         fy = back + 3 + row * 4.4 + dice.random()
         if dice.random() < 0.55:                    # cut open, the flesh to the sun
             wares.fruit(pic, fx, fy, 2.4, DRIED_FIG, 0.0, 0.8)
-            pic.paint(ellipse(pic, fx, fy - 0.2, 1.7, 1.2), (176, 122, 94))
+            pic.paint(ellipse(pic.shape, fx, fy - 0.2, 1.7, 1.2), (176, 122, 94))
         else:
             wares.fruit(pic, fx, fy, 2.3, DRIED_FIG if dice.random() < 0.7 else wares.FIG, 0.06,
                         0.9)
@@ -701,7 +700,7 @@ def trough(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     pic.color = np.where(moss[..., None], mix(pic.color, (110, 116, 66), 0.5), pic.color)
     if wood:
         for cx, tone in ((left + 1.6, 0.2), (right - 1.6, 0.0)):
-            end = ellipse(pic, cx, front + 3, 2.2, 7) & pic.mask
+            end = ellipse(pic.shape, cx, front + 3, 2.2, 7) & pic.mask
             pic.paint(end, tones(0.5 + tone, joinery.LOG_OLD, shape=shape))
     crack = [(left + 0.7 * (right - left), front), (left + 0.68 * (right - left), foot - 5)]
     pic.shade((distance(shape, crack) < 0.7) & face, 0.42)

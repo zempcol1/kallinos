@@ -11,10 +11,9 @@ from collections.abc import Callable
 import numpy as np
 import pygame
 
-from systems.sprites.paint import Picture, distance, grid, polygon, tones
+from systems.sprites.paint import Picture, distance, ellipse, grid, polygon, tones
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
-from systems.sprites.wares import ellipse
 
 SIZE = 20
 
@@ -34,7 +33,7 @@ def _venom(pic: Picture) -> None:
     away = distance(pic.shape, body)
     pic.paint(away < 2.2, tones(0.66 - 0.16 * (away - 0.6) - 0.02 * (y - 9), VENOM))
     pic.paint((away < 0.7) & ((x + y).astype(int) % 4 < 2), VENOM.dark, 0.7)
-    head = ellipse(pic, 13.4, 4.8, 3.2, 2.4)
+    head = ellipse(pic.shape, 13.4, 4.8, 3.2, 2.4)
     pic.paint(head, tones(0.78 - 0.08 * (y - 4), VENOM))
     pic.paint(_dots(pic, (14, 4)), BLACK)
     pic.paint(_dots(pic, (17, 5), (18, 4), (18, 6)), BLOOD.light)
@@ -47,7 +46,7 @@ def _bleeding(pic: Picture) -> None:
                     5.4 * np.sqrt(np.clip(1 - ((y - 11.5) / 6.4) ** 2, 0, 1)))
     drop = np.abs(x - 10) < half
     pic.paint(drop, tones(0.62 - 0.055 * (x - 10) - 0.02 * (y - 10), BLOOD))
-    pic.paint(ellipse(pic, 8, 12, 1.3, 2.4), BLOOD.glow, 0.8)
+    pic.paint(ellipse(pic.shape, 8, 12, 1.3, 2.4), BLOOD.glow, 0.8)
 
 
 def _dazed(pic: Picture) -> None:
@@ -65,11 +64,11 @@ def _slowed(pic: Picture) -> None:
     """A tortoise; even Achilles took his time with it."""
     y, x = grid(pic.shape)
     for cx in (4, 12):
-        pic.paint(ellipse(pic, cx, 15.6, 2.2, 2.6), tones(0.5, SKIN, shape=pic.shape))
+        pic.paint(ellipse(pic.shape, cx, 15.6, 2.2, 2.6), tones(0.5, SKIN, shape=pic.shape))
     pic.paint(distance(pic.shape, [(12, 13), (16, 10)]) < 1.8, SKIN.mid)
-    pic.paint(ellipse(pic, 16.4, 9, 3, 2.5), tones(0.76 - 0.09 * (y - 8), SKIN))
+    pic.paint(ellipse(pic.shape, 16.4, 9, 3, 2.5), tones(0.76 - 0.09 * (y - 8), SKIN))
     pic.paint(_dots(pic, (17, 8)), BLACK)
-    dome = ellipse(pic, 8, 14.6, 7.4, 9) & (y < 14.6)
+    dome = ellipse(pic.shape, 8, 14.6, 7.4, 9) & (y < 14.6)
     pic.paint(dome, tones(0.74 - 0.04 * (x - 6) - 0.05 * (y - 9), SHELL))
     for seam in ([(4.4, 15), (5.4, 10), (8, 8.4), (10.6, 10), (11.6, 15)], [(8, 8), (8, 5)],
                  [(1, 12), (5.4, 10)], [(10.6, 10), (15, 12)]):
@@ -80,15 +79,15 @@ def _slowed(pic: Picture) -> None:
 def _blessed(pic: Picture) -> None:
     """Athena's owl."""
     y, x = grid(pic.shape)
-    body = ellipse(pic, 10, 11.4, 6.6, 7.2)
+    body = ellipse(pic.shape, 10, 11.4, 6.6, 7.2)
     ears = polygon(pic.shape, [(3.6, 2), (8, 5.4), (4, 9)]) \
         | polygon(pic.shape, [(16.4, 2), (12, 5.4), (16, 9)])
     pic.paint(body | ears, tones(0.64 - 0.035 * (x - 10) - 0.02 * (y - 10), GOLD))
     feathers = (y > 12) & ((x + 2 * (y.astype(int) // 2 % 2)).astype(int) % 4 == 0)
     pic.paint(body & feathers & (y.astype(int) % 2 == 0), GOLD.dark, 0.6)
     for cx in (7, 13):
-        pic.paint(ellipse(pic, cx, 8.6, 2.9, 2.9), GOLD.glow)
-        pic.paint(ellipse(pic, cx, 8.6, 1.5, 1.5), BLACK)
+        pic.paint(ellipse(pic.shape, cx, 8.6, 2.9, 2.9), GOLD.glow)
+        pic.paint(ellipse(pic.shape, cx, 8.6, 1.5, 1.5), BLACK)
         pic.paint(_dots(pic, (int(cx) - 1, 7)), WHITE)
     pic.paint(polygon(pic.shape, [(9, 9.4), (11, 9.4), (10, 12.6)]), GOLD.deep)
 
@@ -130,6 +129,6 @@ def status_icon(status_id: str) -> pygame.Surface:
     if draw:
         draw(pic)
     else:
-        pic.paint(ellipse(pic, 10, 10, 5, 5), (200, 200, 210))
+        pic.paint(ellipse(pic.shape, 10, 10, 5, 5), (200, 200, 210))
     pic.outline(0.8, 0.5)
     return pic.surface()

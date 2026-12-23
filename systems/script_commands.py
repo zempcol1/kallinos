@@ -453,11 +453,11 @@ SHAKE_STEP_MS = 50
 
 
 @command("shake", ms=NUMBER, strength=NUMBER)
-def _shake(run: ScriptRunner, ms: float = 300, strength: float = 2) -> Wait:
-    """Shake the camera by ``strength`` logical pixels, calming down toward the end."""
+def _shake(run: ScriptRunner, ms: float = 300, strength: float = 4) -> Wait:
+    """Shake the camera by ``strength`` pixels, calming down toward the end."""
     def step(passed: float) -> None:
         side = 1 if int(passed // SHAKE_STEP_MS) % 2 else -1
-        reach = round(strength * (1 - passed / ms)) * s.SCALE
+        reach = round(strength * (1 - passed / ms))
         run.host.camera_offset = (side * reach, 0)
 
     return timed(ms, step)
@@ -483,7 +483,7 @@ SHIMMER_SETTLE_MS = 250.0       # the glow dies down at the end
 SHIMMER_MOTES = 14
 SHIMMER_RISE_MS = 1600
 SHIMMER_START = 0.55            # motes rise from this height of the sprite
-SHIMMER_SWAY = s.SCALE * 2
+SHIMMER_SWAY = 4
 
 
 @command("shimmer", thing=PROP, ms=NUMBER)

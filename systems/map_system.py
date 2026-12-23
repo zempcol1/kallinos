@@ -17,13 +17,13 @@ from entities.warp import Spawn, Warp
 from systems import content
 from systems.interior import Interior
 from systems.sprites import (
-    GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, ObjectType, scale,
+    GROUND_TYPES, OBJECT_TYPES, SORTED, ObjectType,
 )
 from systems.sprites.sea import FRAME_MS
 from systems.terrain import Standing, Terrain, ground_of, layout_of, sea_of
 
 _SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))     # neighbours, in the order tiled sprites expect
-TILE_LOOKS = 8          # how many looks a tiled type on the single pixel grid takes turns in
+TILE_LOOKS = 8          # how many looks the tiles of a wall take turns in
 PICTURES_KEPT = 6       # painted maps that stay in memory, so going back to one is quick
 WATER_CELL = 8          # px: the shoreline blocks the way in steps this fine,
 WADE = 9                # and this far into the water one may still go
@@ -52,7 +52,6 @@ class Picture:
     """
 
     ground: pygame.Surface
-    overhead: pygame.Surface | None
     bare: np.ndarray | None
     feet: list[tuple[pygame.Surface, tuple[int, int]] | None]
     shades: list[np.ndarray | None]
@@ -82,7 +81,6 @@ class TileMap:
       (``systems/interior.py``), ground objects (walls, rugs) and every shadow.
     - Props: sorted objects (trees, bushes, fences), drawn depth-sorted with
       characters by the exploration state.
-    - Overhead layer: objects drawn above characters.
 
     Object footprints (trunks, fence rails...) are added to ``collisions``.
 
@@ -91,8 +89,6 @@ class TileMap:
     are left out, so one map file can hold several story variants. Without
     it, everything is built.
     """
-
-    SHADOW_COLOR = (36, 30, 52, 72)   # cool, translucent: reads as late-afternoon shade
 
     def __init__(self, data: dict, check: Callable[[dict | None], bool] | None = None) -> None:
         def present(key: str) -> list[dict]:
@@ -124,7 +120,6 @@ class TileMap:
                                          for name, spot in data.get("spawns", {}).items()}
         self.warps: list[Warp] = [Warp(w, self._tile_rect(w)) for w in data.get("warps", [])]
 
-        # Pixel dimensions at scale
         self.pixel_width = self.width * s.TILE
         self.pixel_height = self.height * s.TILE
 
@@ -215,9 +210,8 @@ class TileMap:
                 for ty in range(obj["y"], obj["y"] + obj["h"]):
                     for tx in range(obj["x"], obj["x"] + obj["w"]):
                         cells[(tx, ty)] = {**obj, "x": tx, "y": ty, "w": 1, "h": 1}
-                        if kind.pixel == 1:             # no two tiles of a wall alike
-                            cells[(tx, ty)]["variant"] = (obj.get("variant", 0) * TILE_LOOKS
-                                                          + (tx * 5 + ty * 3) % TILE_LOOKS)
+                        cells[(tx, ty)]["variant"] = (      # no two tiles of a wall alike
+                            obj.get("variant", 0) * TILE_LOOKS + (tx * 5 + ty * 3) % TILE_LOOKS)
 
         placements: list[tuple[dict, tuple[bool, ...] | None]] = []
         for obj in self.objects:
@@ -247,8 +241,7 @@ class TileMap:
                 placed.append(_Placed(obj, None, dest))
                 continue
             geometry = (links,) if kind.tiled else (obj["w"], obj["h"])
-            px = kind.pixel
-            footprints = [pygame.Rect(dest.x + x * px, dest.y + y * px, w * px, h * px)
+            footprints = [pygame.Rect(dest.x + x, dest.y + y, w, h)
                           for x, y, w, h in kind.blocked(geometry, obj.get("variant", 0))]
             if obj.get("solid", True):
                 self.collisions.extend(footprints)
@@ -288,66 +281,40 @@ class TileMap:
 
     def _paint(self, placed: list[_Placed]) -> Picture:
         size = (self.pixel_width, self.pixel_height)
-        ground = pygame.Surface(size, pygame.SRCALPHA)      # what lies flat on it
-        overhead: pygame.Surface | None = None
-
-        # Shadows of old art are drawn at logical size into one mask, so overlapping
-        # shadows don't stack up darker and stay on the pixel grid.
-        t = s.TILE_SIZE
-        shadows = pygame.Surface((self.width * t, self.height * t), pygame.SRCALPHA)
+        flat = pygame.Surface(size, pygame.SRCALPHA)        # what lies flat on the ground
         terrain = (Terrain if Terrain.needed(self.data) else Interior)(self.data)
-        standing: dict[Prop, Standing] = {}     # objects that belong to the ground they stand on
-        walls: list[Standing] = []              # the same for ones baked into it
+        standing: list[Standing] = []           # the props, in the order of the map's
+        walls: list[Standing] = []              # and what is baked into the ground
 
         for thing in placed:
             obj, kind, dest = thing.data, thing.kind, thing.dest
             if kind is None:
-                pygame.draw.rect(ground, (255, 0, 255), dest)
+                pygame.draw.rect(flat, (255, 0, 255), dest)
                 continue
-            variant = obj.get("variant", 0)
-            for shape, (x, y, w, h) in (kind.shadow(*thing.geometry, variant)
-                                        if kind.shadow else ()):
-                draw = pygame.draw.ellipse if shape == "ellipse" else pygame.draw.rect
-                draw(shadows, self.SHADOW_COLOR, (obj["x"] * t + x, obj["y"] * t + y, w, h))
-
-            grows = kind.pixel == 1
             if thing.prop:
-                if grows:
-                    standing[thing.prop] = Standing(thing.prop.sprite, dest, thing.footprints,
-                                                    kind.foot, kind.height)
+                standing.append(Standing(thing.prop.sprite, dest, thing.footprints,
+                                         kind.foot, kind.height))
                 continue
-            sprite = kind.draw(*thing.geometry, variant, **kind.options_from(obj))
-            if kind.layer == OVERHEAD:
-                overhead = overhead or pygame.Surface(size, pygame.SRCALPHA)
-                overhead.blit(sprite, dest)
-            else:
-                ground.blit(sprite, dest)
-                if grows:
-                    walls.append(Standing(sprite, dest, thing.footprints, kind.foot,
-                                          kind.height or 0))
+            sprite = kind.draw(*thing.geometry, obj.get("variant", 0), **kind.options_from(obj))
+            flat.blit(sprite, dest)
+            walls.append(Standing(sprite, dest, thing.footprints, kind.foot, kind.height or 0))
 
-        for thing in [*walls, *standing.values()]:
+        for thing in [*walls, *standing]:
             terrain.stand(thing)
-        feet = [terrain.foot(standing[prop]) if prop in standing else None
-                for prop in self.props]
-        shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
-                  for prop in self.props]
-        flat = ground
-        painted = terrain.finish(flat)
+        feet = [terrain.foot(prop) for prop in standing]
+        shades = [terrain.leaf_shade(prop) for prop in standing]
+        ground = terrain.finish(flat)
         for wall in walls:
             if growth := terrain.foot(wall):
-                painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
-        ground = painted
-        ground.blit(scale(shadows), (0, 0))
+                ground.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
         coast, waves = (0, 0), []
         if isinstance(terrain, Terrain) and (sea := terrain.waves()):
             coast, water = sea
             waves = [self._lay_water(ground, flat, frame, coast) for frame in water]
         if pygame.display.get_surface():
             ground = ground.convert_alpha()
-            overhead = overhead.convert_alpha() if overhead else None
             waves = [wave.convert() for wave in waves]
-        return Picture(ground, overhead, terrain.bare, feet, shades, waves, coast)
+        return Picture(ground, terrain.bare, feet, shades, waves, coast)
 
     @staticmethod
     def _lay_water(ground: pygame.Surface, flat: pygame.Surface, water: pygame.Surface,
@@ -369,8 +336,3 @@ class TileMap:
             wave = waves[pygame.time.get_ticks() // FRAME_MS % len(waves)]
             x, y = self._picture.coast
             surface.blit(wave, (x - camera_x, y - camera_y))
-
-    def render_overhead(self, surface: pygame.Surface, camera_x: int, camera_y: int) -> None:
-        """Draw objects that should appear above characters."""
-        if self._picture.overhead:
-            surface.blit(self._picture.overhead, (-camera_x, -camera_y))

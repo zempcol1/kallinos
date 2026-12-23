@@ -16,7 +16,7 @@ from systems.sprites import greenery
 from systems.sprites.foliage import Leaves
 from systems.sprites.joinery import REED, WICKER
 from systems.sprites.paint import (
-    Array, Picture, distance, dome, fractal, grid, light, limb, noise, rng, speckle, tones,
+    Array, Picture, distance, dome, ellipse, fractal, grid, light, limb, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 
@@ -38,12 +38,6 @@ OCTOPUS = Ramp((74, 42, 50), (114, 66, 68), (154, 98, 92), (188, 136, 122), (218
 CLOTH = Ramp((132, 116, 112), (174, 158, 142), (208, 194, 170), (228, 216, 192), (242, 234, 214))
 
 Color = Sequence[float]
-
-
-def ellipse(pic: Picture, cx: float, cy: float, rx: float, ry: float) -> Array:
-    """The pixels of a flat ellipse."""
-    y, x = grid(pic.shape)
-    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
 
 
 # ── Fruit ────────────────────────────────────────────────────────────────────
@@ -70,7 +64,7 @@ def heap(pic: Picture, cx: float, cy: float, rx: float, ry: float, high: float, 
          colors: Sequence[Ramp], *seed: object, squash: float = 1.0) -> None:
     """Round fruit piled over an ellipse, ``high`` px in the middle; back to front."""
     dice = rng("heap", cx, cy, *seed)
-    pic.paint(ellipse(pic, cx, cy - high * 0.3, rx * 0.86, ry + high * 0.4), colors[0].deep)
+    pic.paint(ellipse(pic.shape, cx, cy - high * 0.3, rx * 0.86, ry + high * 0.4), colors[0].deep)
     spots = []
     rows = max(3, int(2 * ry / (r * 0.62)))
     for row in range(rows + 1):
@@ -105,7 +99,7 @@ def basket(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: 
         - 0.18 * (((y - ry * 0.8 * bow - top) / 2.2) % 1 > 0.6)
     grain = speckle(pic.shape, "basket", *seed, stretch=(1, 2))
     pic.paint(body, tones(value, colors, grain, 0.08))
-    pic.paint(ellipse(pic, cx, top, rx, ry), tones(0.12 + 0.2 * (y - top + ry) / ry, colors))
+    pic.paint(ellipse(pic.shape, cx, top, rx, ry), tones(0.12 + 0.2 * (y - top + ry) / ry, colors))
     away = np.hypot((x - cx) / rx, (y - top) / ry)
     rim = (away < 1.06) & (away > 1 - 1.9 / rx)
     twist = ((np.arctan2(y - top, x - cx) * rx / 2.4) % 1) < 0.45
@@ -130,7 +124,7 @@ def grape_basket(pic: Picture, cx: float, base: float, rx: float, tall: float,
     """A shallow basket of grapes with a vine leaf or two thrown on top."""
     top, ry = basket(pic, cx, base, rx, tall, *seed)
     dice = rng("grape basket", cx, *seed)
-    pic.paint(ellipse(pic, cx, top - 1.5, rx - 2.4, ry), greenery.GRAPE.deep)
+    pic.paint(ellipse(pic.shape, cx, top - 1.5, rx - 2.4, ry), greenery.GRAPE.deep)
     for i in range(11):
         u, v = ((i * 0.618) % 1) * 1.8 - 0.9, i / 10 * 1.5 - 0.9
         greenery.grapes(pic, int(cx + u * (rx - 4) + dice.random()),
@@ -210,11 +204,11 @@ def cheese(pic: Picture, cx: float, base: float, rx: float, tall: float, *seed: 
         & (y < top + tall + ry * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2, 0, 1)))
     ribs = 0.10 * (((x - cx) * 0.9) % 2.4 < 1.0)
     pic.paint(side, tones(0.50 - 0.20 * (x - cx) / rx - ribs, CHEESE))
-    pic.paint(ellipse(pic, cx, top, rx, ry), tones(
+    pic.paint(ellipse(pic.shape, cx, top, rx, ry), tones(
         0.80 + 0.1 * (noise(pic.shape, 3, "curd", cx, *seed) - 0.5), CHEESE))
     if cut:
         angle = np.arctan2((y - top) / ry, (x - cx) / rx)
-        wedge = ellipse(pic, cx, top, rx + 0.4, ry + 0.4) & (angle > 0.5) & (angle < 1.35)
+        wedge = ellipse(pic.shape, cx, top, rx + 0.4, ry + 0.4) & (angle > 0.5) & (angle < 1.35)
         face = np.zeros(pic.shape, bool)
         for down in range(int(tall)):
             face[down:] |= wedge[:pic.shape[0] - down]

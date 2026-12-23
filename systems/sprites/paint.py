@@ -154,6 +154,12 @@ def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
     return (px > x) & (px < x + w) & (py > y) & (py < y + h)
 
 
+def ellipse(shape: Shape, cx: float, cy: float, rx: float, ry: float) -> Array:
+    """The pixels of a flat ellipse."""
+    y, x = grid(shape)
+    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
+
+
 def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float = 1.0) -> Array:
     """A height field bulging like half a ball (0 outside its ellipse)."""
     field = np.zeros(shape)

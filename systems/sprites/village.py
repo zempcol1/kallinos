@@ -1,5 +1,5 @@
 """Where a Greek village works, stores and rests: olive press, beehives, vine arbor, notice
-board, cart, drying racks, troughs, a table laid with bread and wine.
+board, cart, drying racks, troughs and baskets.
 
 Everything here is on the single pixel grid (see ``paint``). Stalls are in ``market.py``.
 """
@@ -602,7 +602,7 @@ def cart_footprint(w: int, h: int) -> Rects:
     return [(w * T - 60, h * T - 17, 46, 10), (6, h * T - 10, w * T - 66, 5)]
 
 
-# ── Drying, drinking, eating ─────────────────────────────────────────────────
+# ── Drying, drinking, carrying ─────────────────────────────────────────────────
 
 @cached
 def drying_rack(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
@@ -709,75 +709,6 @@ def trough(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     pic.shade((distance(shape, crack) < 0.7) & face, 0.42)
     pic.outline(0.5, 0.16)
     return pic.surface()
-
-
-@cached
-def table(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
-    """A low table for two or three: 0 bread, olives and wine, 1 work left lying, 2 nothing."""
-    pic = Picture(w * T, h * T)
-    shape = pic.shape
-    seed = ("table", w, variant)
-    dice = rng(*seed)
-    y, x = grid(shape)
-    foot, left, right = h * T - 2, 3, w * T - 3
-    back, front = foot - 24, foot - 13
-    gap = box(shape, left + 4, front + 3, right - left - 8, foot - front - 5)
-    pic.color[gap], pic.alpha[gap] = SEE_THROUGH, 0.44
-    for near in (False, True):
-        for px, lean in ((left + 4.5, -0.8), (right - 4.5, 0.8)):
-            joinery.pole(pic, [(px, front + 1, 2.0), (px + lean, foot + 0.6 - 4 * (not near), 1.7)],
-                         "leg", near, *seed,
-                         colors=joinery.TIMBER if near else joinery.OLD_TIMBER)
-
-    pic.shade(pic.mask & (y > front + 2) & (y < front + 6), 0.4)
-    fibre = fractal(shape, (1.8, 18), "fibre", *seed)
-    grain = speckle(shape, "top", *seed, stretch=(1, 5))
-    rows = np.linspace(back, front, 4)
-    for top, low in zip(rows, rows[1:]):
-        jut = dice.random(2)
-        plank = (y > top) & (y < low) & (x > left - jut[0]) & (x < right + jut[1])
-        pic.paint(plank, tones(0.60 + 0.12 * (dice.random() - 0.5) + 0.36 * (fibre - 0.5)
-                               - 0.22 * (y > low - 1), joinery.TIMBER, grain, 0.07))
-    edge = (y > front) & (y < front + 3.4) & (x > left - 0.6) & (x < right + 0.6)
-    pic.paint(edge, tones(0.40 + 0.3 * (fibre - 0.5) - 0.16 * (y > front + 2.4), joinery.TIMBER,
-                          grain, 0.07))
-    if variant % 3 == 0:
-        _meal(pic, left, right, back, front, *seed)
-    elif variant % 3 == 1:
-        _mending(pic, left, right, back, front, *seed)
-    pic.outline(0.5, 0.16)
-    return pic.surface()
-
-
-def _meal(pic: Picture, left: float, right: float, back: float, front: float,
-          *seed: object) -> None:
-    """Bread broken by hand, olives, a jug of wine and two cups; somebody will be right back."""
-    middle = (left + right) / 2
-    pottery.jug(pic, left + 10, back + 8.4, 13.5, *seed, colors=pottery.TERRACOTTA, side=-1)
-    wares.loaf(pic, middle - 5, back + 8, 6.2, 6.4, *seed)
-    wares.loaf(pic, middle + 4.6, back + 9.6, 3.2, 4, "torn", *seed, cuts=False)
-    pic.paint(ellipse(pic, middle + 3.4, back + 7.2, 1.8, 1.4), wares.CRUST.glow)
-    for i, (cx, base) in enumerate(((left + 20, front - 0.6), (right - 8, back + 8))):
-        pottery.vessel(pic, cx, base, ((0, 2), (1, 1.6), (2, 1.8), (4.4, 3.8), (5.4, 4)),
-                       pottery.TERRACOTTA, "cup", i, *seed, fill=(70, 28, 42),
-                       bands=((3, 4.2, "line", pottery.SLIP),))
-    pottery.vessel(pic, right - 18, front - 0.8, ((0, 2.4), (1.6, 4), (3.4, 5)), pottery.BUFF,
-                   "bowl", *seed, fill=wares.OLIVE.deep)
-    wares.heap(pic, right - 18, front - 4.6, 3.6, 1.2, 1.4, 1.1,
-               (wares.OLIVE, wares.BLACK_OLIVE), *seed)
-    for dx in (0, 2.6):                             # olive stones on the boards
-        greenery.dot(pic, int(middle + 8 + dx), int(front - 2 + dx / 3), joinery.TIMBER.deep)
-
-
-def _mending(pic: Picture, left: float, right: float, back: float, front: float,
-             *seed: object) -> None:
-    """A cloth half mended, balls of wool in a flat basket, a lamp jug."""
-    wares.napkin(pic, left + 5, left + 27, back + 2, front, 5, *seed, border=(150, 84, 74))
-    wool = (Ramp((86, 44, 48), (126, 66, 62), (164, 94, 82), (194, 130, 112), (220, 170, 150)),
-            Ramp((60, 68, 84), (86, 98, 112), (116, 130, 140), (150, 164, 168), (188, 198, 194)),
-            wares.CHEESE)
-    wares.full_basket(pic, right - 15, front - 1, 10, 5, 3.0, wool, *seed, high=2.6)
-    pottery.jug(pic, left + 33, back + 8, 11, *seed)
 
 
 @cached

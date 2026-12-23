@@ -107,7 +107,7 @@
                   ["Kallinos", "Who won?"],
                   ["Elder Theron", "The sun. It usually does. Sit a while; the tree has room."]]},
     {"id": "mother", "name": "Mother", "x": 4.4, "y": 15.4, "color": [158, 66, 60], "trim": [214, 160, 72],
-     "hair": [78, 48, 34], "skin": [220, 172, 128], "hair_style": "bun", "face": "warm", "outfit": "peplos",
+     "hair": [78, 48, 34], "skin": [220, 172, 128], "hair_style": "knot", "age": 44, "face": "warm", "outfit": "peplos",
      "headband": [222, 176, 92],
      "dialogue": [["Mother", "The figs are ripe. Leave some for the birds, or at least for me."]]}
   ]

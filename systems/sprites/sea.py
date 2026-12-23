@@ -19,7 +19,7 @@ from systems.sprites.paint import (
     noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.plants import block, paint_rock
+from systems.sprites.rocks import block, paint_rock
 
 SAND = Ramp((120, 98, 78), (160, 135, 104), (194, 170, 132), (215, 195, 158), (232, 217, 184))
 WET_SAND = Ramp((82, 70, 64), (108, 93, 80), (134, 117, 97), (158, 142, 119), (190, 178, 154))

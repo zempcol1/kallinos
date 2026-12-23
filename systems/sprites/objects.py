@@ -23,6 +23,7 @@ from systems.sprites import (
     plants,
     potter,
     puddles,
+    rocks,
     shore,
     shrines,
     stable,
@@ -236,5 +237,5 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "puddle": ObjectType(puddles.puddle, foot=None),
     "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, foot=None),
     "bush": ObjectType(plants.bush, SORTED, plants.bush_footprint),
-    "boulder": ObjectType(plants.boulder, SORTED, plants.boulder_footprint),
+    "boulder": ObjectType(rocks.boulder, SORTED, rocks.boulder_footprint),
 }

@@ -227,7 +227,8 @@ class TileMap:
     def _looks(self) -> str:
         """Everything the picture depends on, as a key."""
         layout = {key: self.data[key] for key in ("paths", "yards") if key in self.data}
-        return json.dumps([self.name, self.width, self.height, self.ground, layout, self.objects])
+        return json.dumps([self.name, self.width, self.height, self.ground, layout, self.objects,
+                           self.ambience.get("daylight")])
 
     def _stand_objects(self) -> list[_Placed]:
         """Put up the props and their footprints; returns every object for the picture."""

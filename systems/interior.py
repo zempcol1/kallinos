@@ -21,8 +21,9 @@ EDGE = 11                       # px of a cut wall that are shown before it gets
 CORNER_SHADE = 0.5              # how dark it is where floor and wall meet,
 CORNER_REACH = 13               # and how far that reaches, px
 DAYLIGHT = (1.30, 1.20, 1.0)    # what the sun at the door does to the floor (r, g, b),
-DAYLIGHT_REACH = 5.0            # how far it gets, in tiles
-DAYLIGHT_LEAN = 0.5             # px it moves to the right per px into the room
+# how far it gets, in tiles; how many px it moves to the right per px into the room; how
+# strong it is. A map can set its own in ``ambience.daylight``.
+DAYLIGHT_FALL = {"reach": 5.0, "lean": 0.5, "strength": 1.0}
 THROWN = 0.5                    # indoors shadows are short,
 THROWN_DEPTH = 0.6              # and light from all sides fills them
 CONTACT = 1.1                   # darkness right under a thing
@@ -35,6 +36,7 @@ class Interior:
 
     def __init__(self, data: dict) -> None:
         self._seed = data["name"]
+        self._sun = DAYLIGHT_FALL | data.get("ambience", {}).get("daylight", {})
         self._tiles = np.array(data["ground"])
         self._ids = self._tiles.repeat(s.TILE, 0).repeat(s.TILE, 1)
         self.shape: Shape = self._ids.shape
@@ -108,7 +110,8 @@ class Interior:
         shade = np.where(self._floor, np.round(shade * STEPS) / STEPS, 0)
         color = self._color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         sun = np.where(self._floor, np.round(self._daylight() * STEPS) / STEPS, 0)
-        color *= 1 + sun[..., None] * (np.array(DAYLIGHT) - 1) * (1 - 0.6 * shade[..., None])
+        warmth = self._sun["strength"] * (np.array(DAYLIGHT) - 1)
+        color *= 1 + sun[..., None] * warmth * (1 - 0.6 * shade[..., None])
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         return surface.convert() if pygame.display.get_surface() else surface
@@ -132,10 +135,10 @@ class Interior:
         openings = np.isin(self._tiles[-1], list(FLOORS))
         for left, _, width, _ in _blocks(openings[None, :]):
             into = self.shape[0] - y
-            middle = (left + width / 2) * s.TILE + into * DAYLIGHT_LEAN
+            middle = (left + width / 2) * s.TILE + into * self._sun["lean"]
             half = width * s.TILE / 2 + into * 0.12
             sides = np.clip((half - np.abs(x - middle)) / (2 + into * 0.05), 0, 1)
-            fade = np.clip(1.15 - into / (DAYLIGHT_REACH * s.TILE), 0, 1)
+            fade = np.clip(1.15 - into / (self._sun["reach"] * s.TILE), 0, 1)
             sun = np.maximum(sun, sides * fade)
         return sun
 

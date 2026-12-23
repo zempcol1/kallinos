@@ -60,15 +60,17 @@ class Prop:
         self.kind = kind
         self._draw_args = (*geometry, data.get("variant", 0))
         self._options = kind.options_from(data)
-        self._sprite = kind.draw(*self._draw_args, **self._options)
+        # All frames of an animated one at once, so that none is painted in the middle of the game
+        self._frames = [kind.draw(*self._draw_args, frame=frame, **self._options)
+                        for frame in range(kind.frames)] if kind.frames > 1 else []
+        self._sprite = self._frames[0] if self._frames else \
+            kind.draw(*self._draw_args, **self._options)
         self._faded_sprite: pygame.Surface | None = None
         self._mask: pygame.Mask | None = None
 
     @property
     def sprite(self) -> pygame.Surface:
-        if self.kind.frames == 1:
-            return self._sprite
-        return self.kind.draw(*self._draw_args, frame=self._frame, **self._options)
+        return self._frames[self._frame] if self._frames else self._sprite
 
     def set_in_shade(self, depth: np.ndarray) -> None:
         """Lie in the shade of a tree from now on, ``depth`` (0 to 1) deep at each pixel."""

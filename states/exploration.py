@@ -25,6 +25,7 @@ from systems import content, controls, progression, rewards, save
 from systems.ambience import Ambience
 from systems.camera import Camera
 from systems.map_system import TileMap
+from systems.preload import paint_face, paint_walk
 from systems.progression import STAT_NAMES, LevelUp
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
@@ -138,14 +139,16 @@ class Exploration(State):
         self._toasts.clear()
 
     def _look_ahead(self) -> None:
-        """Have what may come next painted in the background: fights here, maps next door."""
+        """Have what may come next painted in the background: steps, faces, fights, maps."""
+        people = [functools.partial(paint_walk, self.player.look, self.player.stature),
+                  *(functools.partial(paint_face, look) for look in self._speaker_looks().values())]
         self._fighter = self.player.look, self.player.weapon_id
         fights = [functools.partial(paint_ahead, *self._fighter, enemy.sprites,
                                     self._battle_place(enemy))
                   for enemy in map(self._enemy, sorted(self._script.fights))]
         ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
         self.game.preloader.want(
-            ((name, self.game.session.check) for name in dict.fromkeys(ways)), fights)
+            ((name, self.game.session.check) for name in dict.fromkeys(ways)), people + fights)
 
     def resume(self) -> None:
         """Back from an overlay (combat changes the music): the scene's track again."""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -12,6 +13,7 @@ import settings as s
 from game.session import GameSession
 from game.state_machine import State
 from systems import controls, save
+from systems.preload import paint_walk
 from systems.sprites import laurel, title
 from systems.sprites.frieze import frieze
 from systems.sprites.lettering import gilded, letter_faces
@@ -113,8 +115,11 @@ class MainMenu(State):
         sessions = [GameSession(s.START_MAP)]
         if self._saved:
             sessions.insert(0, GameSession.from_dict(self._saved.session))
+        walks = [functools.partial(paint_walk, session.player.look, session.player.stature)
+                 for session in sessions]
         self.game.preloader.want(((session.current_map, session.check) for session in sessions),
-                                 errands=(frieze,))
+                                 errands=(functools.partial(letter_faces, self.LOGO), frieze,
+                                          *walks))
 
     # ── Input ────────────────────────────────────────────────────────────────
 

@@ -265,6 +265,11 @@ class PixelFont:
 
     def render(self, text: str, color: tuple = (255, 255, 255)) -> pygame.Surface:
         """One line of text as a transparent surface."""
+        return self._written(text, color[:3]).copy()            # the caller may fade it
+
+    @functools.lru_cache(maxsize=256)
+    def _written(self, text: str, color: tuple) -> pygame.Surface:
+        """A line of text; kept, as most of them stay on the screen for a while."""
         surf = pygame.Surface(self.size(text), pygame.SRCALPHA)
         x = 0
         for ch in text:
@@ -272,6 +277,6 @@ class PixelFont:
             x += self._advance(ch)
         for y in range(surf.get_height()):              # lit from above
             shade = 1 - (1 - SHADE) * min(1.0, y / self.caps) ** 2
-            surf.fill((*(round(c * shade) for c in color[:3]), 255),
+            surf.fill((*(round(c * shade) for c in color), 255),
                       (0, y, surf.get_width(), 1), special_flags=pygame.BLEND_RGBA_MULT)
         return surf

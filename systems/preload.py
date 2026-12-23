@@ -1,9 +1,9 @@
-"""Paints maps and fights in the background, so that nothing makes the player wait.
+"""Paints maps, fights and people in the background, so that nothing makes the player wait.
 
 Whoever knows what may come next says so with ``want``: the title screen (the newest save,
-the first map) and each map (where its doors and scripts lead, whom they let you fight). A
-map that is entered while it is still being painted is waited for, never painted twice; see
-``map_system``, which keeps the pictures.
+the first map) and each map (where its doors and scripts lead, whom they let you fight, who
+is there). A map that is entered while it is still being painted is waited for, never painted
+twice; see ``map_system``, which keeps the pictures.
 """
 
 from __future__ import annotations
@@ -13,9 +13,24 @@ import threading
 from collections.abc import Callable, Iterable
 
 from systems.map_system import PICTURES_KEPT, TileMap
+from systems.sprites import DIRECTIONS, WALK_FRAMES, Look, character, portrait
 
 Check = Callable[[dict | None], bool]
 Destination = tuple[str, Check]         # map name, and the conditions its things depend on
+
+
+def paint_walk(look: Look, stature: float) -> None:
+    """A person standing and walking, to all sides: each picture takes as long as a frame."""
+    for direction in DIRECTIONS:
+        for frame in range(WALK_FRAMES + 1):
+            character(look, direction, frame, stature)
+
+
+def paint_face(look: Look) -> None:
+    """A person's portrait while they talk and blink (moods are rare: they are painted late)."""
+    for mouth in range(3):
+        for lids in range(3):
+            portrait(look, mouth, lids, None)
 
 
 class Preloader:
@@ -34,7 +49,7 @@ class Preloader:
         """Paint these maps next, the likeliest first; replaces what was wanted before.
 
         ``errands`` come before the maps: anything else that is worth painting early and
-        remembers its result, like the sprites of a fight.
+        remembers its result, like the sprites of a fight or :func:`paint_walk`.
         """
         with self._change:
             self._errands = list(errands)

@@ -3,6 +3,10 @@
 import os
 import sys
 
+# Read by numpy when it is imported. Otherwise its matrix library sets aside about 480 MB for
+# one thread per processor core, and nothing we multiply is big enough to need them.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 # ── Display ──────────────────────────────────────────────────────────────────
 # The canvas everything is drawn on. The window shows it enlarged by a whole number
 # (2 = full HD, see game/display.py), so all art shares one pixel size.

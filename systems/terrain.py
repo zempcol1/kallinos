@@ -22,7 +22,7 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites.ground import Ground, paint_ground
+from systems.sprites.ground import paint_ground
 from systems.sprites.paint import (
     SHADOW_TINT, Array, Shape, blur, distance, enlarge, fractal, in_shade, noise, polygon, rng,
 )
@@ -40,7 +40,7 @@ LEAF_TONES = (0.5, 0.95)                # thin and deep shade of leaves: flat, w
 LEAF_THIN = 0.24                        # how much of it is thin
 BUILDING = 48                           # px: what is taller than this has a roof on top,
 ROOF_RISE = 38                          # with a ridge this much higher than its walls
-CONTACT = 0.55                          # darkness right where a thing touches the ground
+CONTACT = 1.375                         # darkness right where a thing touches the ground
 FOOT_MARGIN = 14                        # px a foot may reach beyond its object's sprite
 FOOT_LIFT = 12                          # outline higher than this above the base isn't a foot
 WEAR_REACH = 60                         # px beside a path that still know it is there
@@ -166,15 +166,6 @@ def layout_of(data: dict) -> str:
 
 
 @functools.lru_cache(maxsize=4)
-def _painted(layout: str) -> Ground:
-    """The bare ground of a map layout; kept, so going in and out of a house is quick."""
-    data = json.loads(layout)
-    fields = wear_fields(data)
-    return paint_ground((data["height"] * s.TILE, data["width"] * s.TILE),
-                        fields["earth"], fields["slabs"], data["name"], sea_of(layout))
-
-
-@functools.lru_cache(maxsize=4)
 def sea_of(layout: str) -> Sea | None:
     """The sea of a map: how deep in the water every pixel near it lies, from its JSON.
 
@@ -208,14 +199,34 @@ def sea_of(layout: str) -> Sea | None:
     return Sea(window.x, window.y, bend_shore(depth, data["name"]), rocks)
 
 
+def contact(footprint: pygame.Rect) -> tuple[pygame.Rect, Array]:
+    """The dark seam around something that touches the ground: where, and how deep (0 to 1)."""
+    around = footprint.inflate(18, 14).move(2, 1)
+    seam = np.zeros((around.h, around.w))
+    seam[6:-6, 8:-8] = 1
+    return around, np.clip(blur(seam, 4) * 1.5, 0, 1)
+
+
+def deepen(shade: Array, place: pygame.Rect, depth: Array | float) -> None:
+    """Make a part of a map's shade at least this deep, clipped at the map's edges."""
+    here = place.clip(pygame.Rect((0, 0), shade.shape[::-1]))
+    if np.ndim(depth):
+        depth = depth[here.top - place.top:here.bottom - place.top,
+                      here.left - place.left:here.right - place.left]
+    part = shade[here.top:here.bottom, here.left:here.right]
+    np.maximum(part, depth, out=part)
+
+
 class Terrain:
-    """The painted ground of one map; ``surface`` is ready once ``finish`` has run."""
+    """The outdoor ground of one map: ``stand`` everything on it, then ``finish`` the picture."""
 
     def __init__(self, data: dict) -> None:
         self._seed = data["name"]
         self.shape: Shape = (data["height"] * s.TILE, data["width"] * s.TILE)
-        self._ground = _painted(layout_of(data))
         self._sea = sea_of(layout_of(data))
+        fields = wear_fields(data)
+        self._ground = paint_ground(self.shape, fields["earth"], fields["slabs"], self._seed,
+                                    self._sea)
         self._shade = np.zeros(self.shape)
         self._leafy = np.zeros(self.shape)                  # shade of leaves, drawn crisp
         self._crowns = np.zeros(self.shape)                 # the part of that from above
@@ -251,12 +262,9 @@ class Terrain:
         for f in thing.footprints:
             if thing.height == 0:                       # the ground behind is level with it
                 f = pygame.Rect(f.x, f.bottom - 8, f.w, 8)
-            around = f.inflate(18, 14).move(2, 1)
-            spot = np.zeros((around.h, around.w))
-            spot[6:-6, 8:-8] = 1
-            spot = np.clip(blur(spot, 4) * 1.5, 0, 1) * CONTACT / 0.4
-            for i, line in enumerate(spot):
-                self._darken(around.y + i, around.x, line > 0.05, line)
+            place, seam = contact(f)
+            seam *= CONTACT
+            deepen(self._shade, place, np.where(seam > 0.05, seam, 0))      # no pale specks
         if thing.litter:
             self._stand_under_crown(thing)
         else:                                               # a stone would look stuck to it
@@ -301,8 +309,8 @@ class Terrain:
         solid = pygame.surfarray.array_alpha(thing.sprite).T > 128
         base = thing.base - thing.rect.y
         for row in range(max(0, base - SHADOW_MAX), min(base, solid.shape[0])):
-            x, y = _thrown(base - row)
-            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0, bool(thing.litter))
+            x, y = thrown(base - row)
+            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], bool(thing.litter))
 
     def _cast_box(self, f: pygame.Rect, height: int) -> None:
         """The shadow of something as deep as its footprint and ``height`` px tall.
@@ -311,21 +319,18 @@ class Terrain:
         """
         ridge = ROOF_RISE if height > BUILDING else 0
         for rise in range(0, height + ridge, 2):
-            x, y = _thrown(rise)
+            x, y = thrown(rise)
             eave = round(f.h / 2 * max(0, rise - height) / ridge) if ridge else 0
             left, top = max(0, f.x + x), max(0, f.y + y + eave)
             if f.right + x > left and f.bottom + y - eave > top:
                 self._shade[top:f.bottom + y - eave, left:f.right + x] = 1.0
 
-    def _darken(self, y: int, x: int, where: Array, amount: Array | float,
-                leafy: bool = False) -> None:
-        """Deepen the shade on one line of the ground, clipped at the map's edges."""
+    def _darken(self, y: int, x: int, where: Array, leafy: bool) -> None:
+        """Let the shadow of one row of a sprite fall on a line of the ground."""
         left, right = max(0, x), min(self.shape[1], x + len(where))
         if not 0 <= y < self.shape[0] or left >= right:
             return
-        part = np.s_[left - x:right - x]
-        value = np.where(where[part], amount[part] if np.ndim(amount) else amount, 0)
-        shade = self._shade
+        shade, value = self._shade, where[left - x:right - x].astype(float)
         if leafy:
             shade, value = self._leafy, _leaf_tones(value, self._leaves(np.s_[y, left:right]))
         shade[y, left:right] = np.maximum(shade[y, left:right], value)
@@ -450,7 +455,8 @@ class Terrain:
                     overlay.blit(sprite, sprite.get_rect(
                         midbottom=(column + m, int(rows[-1]) + 3 + m)))
             column += int(dice.integers(4, 11))
-        return overlay, (-m, -m)
+        grown = overlay.get_bounding_rect()                     # mostly a strip at the bottom
+        return (overlay.subsurface(grown).copy(), (grown.x - m, grown.y - m)) if grown else None
 
 
 def _leaf_tones(cover: Array, leaves: Array) -> Array:
@@ -460,7 +466,7 @@ def _leaf_tones(cover: Array, leaves: Array) -> Array:
     return np.where(dark > LEAF_THIN, deep, np.where(dark > 0, thin, 0))
 
 
-def _thrown(height: int) -> tuple[int, int]:
+def thrown(height: int) -> tuple[int, int]:
     """How far from its foot a point this high (px) throws its shadow."""
     return round(height * SHADOW_REACH[0]), round(height * SHADOW_REACH[1])
 

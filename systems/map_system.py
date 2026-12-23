@@ -61,19 +61,17 @@ class Picture:
     coast: tuple[int, int] = (0, 0)
 
 
-_pictures: OrderedDict[str, Picture] = OrderedDict()
-_painting = threading.Lock()        # maps are also painted ahead of time (systems/preload.py)
+_pictures: OrderedDict[str, Picture] = OrderedDict()        # by what they depend on
+_loading: dict[str, threading.Lock] = {}                    # by the name of the map
 
 
 def _picture(key: str, paint: Callable[[], Picture]) -> Picture:
     """The picture kept under ``key``, painted if there is none yet."""
-    with _painting:
-        if key not in _pictures:
-            _pictures[key] = paint()
-        _pictures.move_to_end(key)
-        while len(_pictures) > PICTURES_KEPT:
-            _pictures.popitem(last=False)
-        return _pictures[key]
+    picture = _pictures.pop(key, None) or paint()
+    _pictures[key] = picture                                # the last one is the newest
+    while len(_pictures) > PICTURES_KEPT:
+        _pictures.popitem(last=False)
+    return picture
 
 
 class TileMap:
@@ -143,8 +141,12 @@ class TileMap:
 
     @classmethod
     def load(cls, name: str, check: Callable[[dict | None], bool] | None = None) -> TileMap:
-        """The map stored as ``assets/data/maps/<name>.json``."""
-        return cls(content.load_map(name), check)
+        """The map stored as ``assets/data/maps/<name>.json``.
+
+        If it is just being painted ahead of time (``systems/preload.py``) this waits for it.
+        """
+        with _loading.setdefault(name, threading.Lock()):
+            return cls(content.load_map(name), check)
 
     @staticmethod
     def _tile_rect(r: dict) -> pygame.Rect:
@@ -316,9 +318,6 @@ class TileMap:
         if isinstance(terrain, Terrain) and (sea := terrain.waves()):
             coast, water = sea
             waves = [self._lay_water(ground, flat, frame, coast) for frame in water]
-        if pygame.display.get_surface():
-            ground = ground.convert_alpha()
-            waves = [wave.convert() for wave in waves]
         return Picture(ground, terrain.bare, feet, shades, waves, coast)
 
     @staticmethod

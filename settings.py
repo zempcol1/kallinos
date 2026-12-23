@@ -11,6 +11,7 @@ SCREEN_HEIGHT = 540
 FPS = 60
 LONGEST_FRAME_MS = 100      # after a hitch the game goes on from where it was, without a leap
 THREAD_SWITCH_S = 0.001     # painting ahead makes way for the next frame this quickly
+ICON_SIZE = 64              # of the window
 GAME_TITLE = "Kallinos — Rise of a Mortal"
 GAME_VERSION = "v0.1.2"
 START_MAP = "tutorial"
@@ -28,7 +29,6 @@ AUDIO_BUFFER = 512
 MUSIC_VOLUME = 0.5
 SFX_VOLUME = 0.8
 SOUNDSCAPE_VOLUME = 0.6
-ICON_SIZE = 64          # Window icon size in pixels
 
 # ── Paths ────────────────────────────────────────────────────────────────────
 # A bundled build (build_exe.py) unpacks the code and assets into sys._MEIPASS
@@ -65,5 +65,5 @@ COLOR_HP_RED = (206, 66, 50)
 COLOR_MP_BLUE = (74, 134, 186)
 COLOR_XP_GOLD = (222, 160, 84)
 
-COLOR_DIALOGUE_BG = (*COLOR_GLAZE, 248)
-COLOR_TOAST_BG = (*COLOR_GLAZE, 232)
+COLOR_PANEL = (*COLOR_GLAZE, 248)
+COLOR_TOAST = (*COLOR_GLAZE, 232)

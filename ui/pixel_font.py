@@ -243,7 +243,7 @@ def _glyph(ch: str, caps: int) -> pygame.Surface:
 
 
 class PixelFont:
-    """The game's lettering at one size, with a pygame-Font-like API."""
+    """The game's lettering at one size; it measures and renders like a pygame font."""
 
     def __init__(self, caps: int) -> None:
         self.caps = caps
@@ -263,9 +263,8 @@ class PixelFont:
     def get_linesize(self) -> int:
         return _round(LINE * self.caps / CAPS)
 
-    def render(self, text: str, antialias: bool = False, color: tuple = (255, 255, 255),
-               background: tuple | None = None) -> pygame.Surface:
-        """Text as a transparent surface (``antialias`` is ignored: pixels stay crisp)."""
+    def render(self, text: str, color: tuple = (255, 255, 255)) -> pygame.Surface:
+        """One line of text as a transparent surface."""
         surf = pygame.Surface(self.size(text), pygame.SRCALPHA)
         x = 0
         for ch in text:
@@ -275,9 +274,4 @@ class PixelFont:
             shade = 1 - (1 - SHADE) * min(1.0, y / self.caps) ** 2
             surf.fill((*(round(c * shade) for c in color[:3]), 255),
                       (0, y, surf.get_width(), 1), special_flags=pygame.BLEND_RGBA_MULT)
-        if background is not None:
-            backed = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
-            backed.fill(background)
-            backed.blit(surf, (0, 0))
-            return backed
         return surf

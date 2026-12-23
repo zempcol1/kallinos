@@ -131,7 +131,7 @@ class Prologue(State):
                 self._draw_blessing(surface)
             self._draw_verse(surface)
             if self._timer >= self.HINT_DELAY_MS:
-                hint = font(20).render("Enter: go on    Esc: skip", True, s.COLOR_TEXT_DIM)
+                hint = font(20).render("Enter: go on    Esc: skip", s.COLOR_TEXT_DIM)
                 surface.blit(hint, hint.get_rect(center=(s.SCREEN_WIDTH // 2, self.HINT_Y)))
         self._fade.render(surface)
 
@@ -140,7 +140,7 @@ class Prologue(State):
             shown = 1.0 if self._shown else (
                 (self._timer - (i + 1) * self.LINE_DELAY_MS) / self.LINE_FADE_MS)
             if shown > 0:
-                text = font(28).render(line, True, self.INK)
+                text = font(28).render(line, self.INK)
                 text.set_alpha(int(255 * min(1.0, shown)))
                 surface.blit(text, text.get_rect(
                     center=(s.SCREEN_WIDTH // 2, self.TEXT_Y + i * self.LINE_SPACING)))

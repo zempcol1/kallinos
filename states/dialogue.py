@@ -72,7 +72,6 @@ class Dialogue(State):
     BLINK = (1, 2, 2, 1)                            # the lids' steps
     ARROW_BOB_MS = 250
     NARRATION_COLOR = s.COLOR_SAND
-    NAME_TAB_FILL = (*s.COLOR_GLAZE, 248)
     BLIP_EVERY = 3          # letters per text blip
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
@@ -271,9 +270,9 @@ class Dialogue(State):
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:
-        name_surf = font(self.TEXT_SIZE).render(name, True, s.COLOR_TITLE_GOLD)
+        name_surf = font(self.TEXT_SIZE).render(name, s.COLOR_TITLE_GOLD)
         tab = name_surf.get_rect().inflate(24, 10)
         tab.midleft = midleft
-        draw_panel(surface, tab, fill=self.NAME_TAB_FILL)
+        draw_panel(surface, tab)
         below = font(self.TEXT_SIZE).shadow + 1          # room for descenders that most names lack
         surface.blit(name_surf, name_surf.get_rect(center=(tab.centerx, tab.centery + below)))

@@ -13,7 +13,7 @@ from states.pause_pages import PAGES, Page
 from systems import controls
 from ui.effects import draw_veil
 from ui.menu import Menu
-from ui.widgets import draw_list, draw_meander, draw_panel, draw_shadowed_text, font
+from ui.widgets import draw_list, draw_page, draw_panel, draw_shadowed_text, font
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -24,16 +24,14 @@ class PauseMenu(State):
 
     Push with params ``{"scene": Exploration}``. Moving through the names
     previews each page; confirming steps into it, Esc steps back out. The mouse
-    can click a name at any time, or right into the page. A new page (quests,
-    map...) is a ``Page`` subclass added to ``PAGES``.
+    can click a name at any time, or right into the page. A new page is a
+    ``Page`` subclass added to ``PAGES``.
     """
 
     VEIL_ALPHA = 150
     NAV_PANEL = pygame.Rect(86, 22, 218, 478)
     PAGE_PANEL = pygame.Rect(314, 22, 560, 478)
     PAGE_MARGIN = (28, 22)
-    TITLE_HEIGHT = 44              # page title and the Greek key below it
-    KEY_HEIGHT = 10
     HINT_Y = s.SCREEN_HEIGHT - 30
     NAV_ROW_HEIGHT = 44
     HINT = "Up / Down  choose     Enter  open     Esc  close"
@@ -132,14 +130,8 @@ class PauseMenu(State):
         draw_list(surface, self._nav, pygame.Rect(nav.x + 16, nav.y + 38, nav.w - 32, nav.h),
                   self.NAV_ROW_HEIGHT, self.time, active=not self._inside)
 
-        panel, page = self.PAGE_PANEL, self._page
-        draw_panel(surface, panel, ornate=True)
-        area = panel.inflate(-2 * self.PAGE_MARGIN[0], -2 * self.PAGE_MARGIN[1])
-        draw_shadowed_text(surface, page.title, font(30), area.topleft, s.COLOR_TITLE_GOLD)
-        draw_meander(surface, pygame.Rect(area.x, area.y + self.TITLE_HEIGHT - self.KEY_HEIGHT,
-                                          area.w, self.KEY_HEIGHT), framed=False)
-        area.y += self.TITLE_HEIGHT + 12
-        area.h -= self.TITLE_HEIGHT + 12
+        page = self._page
+        area = draw_page(surface, self.PAGE_PANEL, page.title, self.PAGE_MARGIN)
         page.draw(surface, area, self._inside)
 
         draw_shadowed_text(surface, page.hint if self._inside else self.HINT, font(22),

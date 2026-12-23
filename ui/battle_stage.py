@@ -589,9 +589,9 @@ class BattleStage:
             rise = round(ease_out(t * 2) * self.POPUP_RISE)
             alpha = int(255 * min(1.0, (1 - t) * 3))
             text_font = font(popup.size)
-            label = text_font.render(popup.text, True, popup.color)
+            label = text_font.render(popup.text, popup.color)
             rect = label.get_rect(center=(x, y - rise))
-            shadow = text_font.render(popup.text, True, self.POPUP_SHADOW)
+            shadow = text_font.render(popup.text, self.POPUP_SHADOW)
             shadow.set_alpha(alpha)
             for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
                 surface.blit(shadow, rect.move(dx, dy))

@@ -53,15 +53,15 @@ class Dialogue(State):
     the next one advances. Lines too long for the box go on in the next one.
     """
 
-    BOX_HEIGHT = 152
+    BOX_HEIGHT = 128
     MARGIN = 16
-    PORTRAIT_FRAME = 132
-    PORTRAIT_X = 10         # portrait frame offset from the box's left edge
+    PORTRAIT_FRAME = 100
+    PORTRAIT_X = 14         # portrait frame offset from the box's left edge
     PORTRAIT_GAP = 18       # between the portrait and the text
     TEXT_MARGIN = 24
     TEXT_SIZE = 30
     MAX_LINES = 3
-    TEXT_TOP = 30           # first row, below the box's top edge
+    TEXT_TOP = 24           # first row, below the box's top edge
     MOUTH_MS = 75           # one step of the mouth while text types
     TALKING = (0, 1, 2, 1, 0, 1, 1, 2, 2, 1)        # the mouth's steps, see portrait()
     BLINK_EVERY_MS = 3200

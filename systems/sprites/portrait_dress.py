@@ -1,116 +1,122 @@
-"""Clothes for the dialogue busts, one function per ``Look.outfit``.
-
-All of them are what Greeks made of uncut cloth: pinned at the shoulder with a bronze
-fibula, falling in folds from the pin, with a border woven into the edge.
-"""
+"""Neck, shoulders and clothes of a portrait, one function per outfit."""
 
 from __future__ import annotations
 
-import math
+from collections.abc import Callable
 
-from systems.sprites.brushes import Canvas, Light, Point, spot, together
+import numpy as np
+
 from systems.sprites.looks import Look
-from systems.sprites.palette import BRONZE, LINEN, Ramp, ball_light, ramp
+from systems.sprites.palette import BRONZE
+from systems.sprites.people_tones import Cloth, Skin, cloth_tones, skin_tones
+from systems.sprites.pixel_art import lerp
+from systems.sprites.planes import Board, Mask
 
-_FAR_PIN = (46, 55)         # on the shoulder turned away from us
-_NEAR_PIN = (15, 56)
-_KEY = "xx.x."              # the woven border: a key pattern as far as pixels allow
-
-
-def _fan(pin: Point, count: float, lean: float = 0.0) -> Light:
-    """Folds that spread from a pin; ``count`` is how many fit into a half circle."""
-    def light(x: int, y: int) -> float:
-        dx, dy = x + 0.5 - pin[0], y + 0.5 - pin[1]
-        ridge = math.sin(math.atan2(dy, dx) * count * 2 + lean)
-        return 0.5 + 0.27 * ridge * min(1.0, math.hypot(dx, dy) / 5)
-    return light
-
-
-def _cowl(count: float) -> Light:
-    """Folds that hang in arcs between the two shoulder pins."""
-    def light(x: int, y: int) -> float:
-        across = (x + 0.5 - 30.5) / 15.5
-        depth = y + 0.5 - (56 + 6 * (1 - across * across))
-        return 0.52 + 0.2 * math.cos(depth * count + across) - 0.1 * across
-    return light
-
-
-def _fibula(canvas: Canvas, at: Point) -> None:
-    """A round bronze pin with a glint."""
-    x, y = int(at[0]), int(at[1])
-    for dx, dy, color in ((0, -1, BRONZE.light), (1, -1, BRONZE.mid), (-1, 0, BRONZE.light),
-                          (0, 0, BRONZE.glow), (1, 0, BRONZE.mid), (2, 0, BRONZE.dark),
-                          (-1, 1, BRONZE.mid), (0, 1, BRONZE.mid), (1, 1, BRONZE.dark),
-                          (2, 1, BRONZE.deep), (0, 2, BRONZE.dark), (1, 2, BRONZE.deep)):
-        canvas.surf.set_at((x + dx, y + dy), color)
+CORD = (66, 38, 34)
+_CHARM = [          # an olive stone cut from the wood of Athena's tree
+    "..b..",
+    ".bLb.",
+    "bLmmb",
+    "bmmdb",
+    "bmddb",
+    ".bdb.",
+    "..b..",
+]
+_CHARM_COLORS = {"b": (62, 40, 34), "L": (214, 176, 108), "m": (168, 126, 72), "d": (120, 84, 52)}
+_PIN = [
+    ".gg.",
+    "gGgd",
+    "gggd",
+    ".dd.",
+]
 
 
-def _trim(look: Look) -> Ramp:
-    return ramp(look.trim) if look.trim else ramp(ramp(look.tunic).dark)
+def _shoulders(board: Board, skin: Skin) -> Mask:
+    """Bare neck, collarbones and shoulders; the head throws its shadow on the neck."""
+    chest = board.fill([(37, 68), (35.4, 74), (28, 79), (17, 82), (10, 87), (6, 97), (6, 101),
+                        (92, 101), (90, 92), (80, 84), (66, 80), (57, 76)], skin.mid)
+    neck = board.fill([(36, 58), (37.6, 68), (37, 76), (41, 88), (56, 92), (60, 82), (56, 74),
+                       (58, 64)], skin.half)
+    board.fill([(37, 60), (40, 68), (47, 75.5), (57, 77), (60, 64)], skin.deep, neck)
+    board.fill([(40, 69), (48, 76), (57, 77.6), (59, 84), (54, 90), (49, 82), (43, 76)],
+               skin.shade, neck)
+    board.fill([(37, 74), (29, 79), (18, 83), (10, 91), (20, 88), (31, 85), (39, 88)],
+               skin.light, chest)
+    board.fill([(27, 80.5), (18, 83.6), (12, 89), (22, 86)], skin.glow, chest)
+    board.line([(33, 87), (41, 88), (46, 91)], skin.shade, chest)
+    board.line([(33, 86), (40, 87), (45, 89.6)], skin.glow, chest)
+    return chest | neck
 
 
-def _shoulders(canvas: Canvas, skin: Ramp, build: float) -> None:
-    """Bare shoulders, chest and neck; ``build`` widens or narrows the frame."""
-    def wide(points: tuple[Point, ...]) -> list[Point]:
-        return [(31 + (x - 31) * build, y) for x, y in points]
-
-    body = canvas.shape(wide((
-        (3, 74), (4.5, 65), (8.5, 59), (16, 55), (24, 52), (38, 52), (46, 54.5), (52, 58.5),
-        (55, 65), (55.5, 74))))
-    canvas.paint(body, skin, together(ball_light((24, 72), (27, 20), 0.42, 0.42),
-                                     spot((34, 56), (9, 4), -0.12)))
-    neck = canvas.shape(((22, 38), (23, 46), (21, 53), (27, 59), (34, 58), (38.5, 53), (37.5, 44)))
-    canvas.paint(neck, skin, lambda x, y: 0.58 - 0.018 * (x - 20 - (y - 48) * 0.7))
-    canvas.stroke(skin.dark, [(13, 60.5), (19, 59.5), (25, 61), (29, 63)])     # collarbones
-    canvas.stroke(skin.dark, [(34, 62), (38, 59.5), (43, 58.5)])
-    canvas.stroke(skin.dark, [(27, 55), (28.6, 58), (30.5, 61)])
+def _pin(board: Board, x: float, y: float) -> None:
+    board.grid(_PIN, {"g": BRONZE.mid, "G": BRONZE.glow, "d": BRONZE.dark}, (x, y))
 
 
-def _chiton(canvas: Canvas, look: Look) -> None:
-    cloth = ramp(look.tunic)
-    drape = canvas.shape((
-        (13, 55), (17, 53.5), (21, 58), (30, 63), (40, 58.5), (44.5, 53), (48, 54.5), (53, 61),
-        (55, 74), (6, 74), (9, 62)))
-    canvas.paint(drape, cloth, _cowl(1.05))
-    canvas.ribbon(_trim(look), ((15, 56), (21, 60), (30, 63), (40, 60), (46, 55)), 2)
-    _fibula(canvas, _NEAR_PIN)
-    _fibula(canvas, _FAR_PIN)
+def _sash(board: Board, cloth: Cloth) -> Mask:
+    """Cloth from the far shoulder down across the chest, gathered at the shoulder."""
+    sash = board.fill([(61, 80), (66, 77.5), (73, 79), (84, 85), (91, 93), (93, 101), (26, 101),
+                       (38, 97), (50, 91)], cloth.mid)
+    board.fill([(63, 80), (70, 79), (77, 82), (62, 92), (46, 101), (34, 101), (52, 92)],
+               cloth.light, sash)
+    board.fill([(64, 80), (68, 80), (60, 87), (50, 94), (42, 97), (54, 88)], cloth.glow, sash)
+    board.fill([(72, 80), (78, 82), (72, 92), (62, 101), (54, 101), (66, 91)], cloth.dark, sash)
+    board.fill([(80, 83), (86, 87), (82, 101), (74, 101), (79, 92)], cloth.dark, sash)
+    board.fill([(75, 81.5), (77, 83), (70, 94), (62, 101), (59, 101), (68, 92)], cloth.deep, sash)
+    return sash
 
 
-def _exomis(canvas: Canvas, look: Look) -> None:
-    cloth = ramp(look.tunic)
-    drape = canvas.shape(((40, 51.5), (47, 53.5), (52, 57), (55, 64), (57, 76), (9, 76), (15, 66),
-                   (27, 62), (36, 57)))
-    canvas.paint(drape, cloth, _fan((46, 50), 4.5, 0.6))
-    canvas.stroke(cloth.light, [(40, 53), (36, 58), (27, 63), (15, 67)])
-    _fibula(canvas, _FAR_PIN)
+def _exomis(board: Board, look: Look, skin: Skin, cloth: Cloth) -> None:
+    """The worker's tunic, held on one shoulder."""
+    _sash(board, cloth)
+    board.line([(61, 80.5), (50, 91), (38, 97), (26, 101)], cloth.deep)
 
 
-def _peplos(canvas: Canvas, look: Look) -> None:
-    cloth = ramp(look.tunic)
-    drape = canvas.shape(((11, 56), (16, 53.5), (20, 58), (30, 64), (41, 58), (45, 53), (49, 55),
-                   (53, 62), (54, 74), (6, 74), (8, 63)))
-    canvas.paint(drape, cloth, _cowl(1.15))
-    canvas.ribbon(_trim(look), ((14, 56), (21, 61), (30, 63.5), (40, 60.5), (47, 55)), 3, _KEY)
-    _fibula(canvas, _NEAR_PIN)
-    _fibula(canvas, _FAR_PIN)
+def _pinned(board: Board, look: Look, skin: Skin, cloth: Cloth) -> None:
+    """A chiton or peplos: pinned on both shoulders, hanging in a loop between them."""
+    hem = cloth_tones(look.trim or lerp(cloth.dark, cloth.deep, 0.5))
+    top = [(18, 82), (24, 80), (31, 82), (40, 90), (50, 94), (58, 89), (63, 81), (69, 78.6)]
+    dress = board.fill([(9, 90), *top, (80, 83), (90, 91), (93, 101), (3, 101)], cloth.mid)
+    for x, tone in ((14, cloth.light), (24, cloth.dark), (31, cloth.light), (66, cloth.dark),
+                    (74, cloth.light), (83, cloth.dark)):
+        lean = (x - 48) * 0.35
+        board.fill([(x - 1, 78), (x + 3, 78), (x + 5 + lean, 101), (x - 1 + lean, 101)], tone,
+                   dress)
+    board.fill([(9, 90), (18, 83), (22, 83), (16, 90), (9, 98)], cloth.glow, dress)
+    edge = np.zeros_like(dress)
+    for dy in range(3):
+        band = Board(board.width, board.height, board.place)
+        band.line([(x, y + dy) for x, y in top], hem.mid)
+        edge |= band.drawn
+    board.fill(edge, hem.mid, dress)
+    board.line(top, hem.light, dress)
+    _pin(board, 25, 79)
+    _pin(board, 65, 78)
 
 
-def _himation(canvas: Canvas, look: Look) -> None:
-    under = canvas.shape(((12, 56), (17, 54), (30, 60), (40, 56), (40, 74), (3, 74), (7, 62)))
-    canvas.paint(under, LINEN, _fan(_NEAR_PIN, 5, 1.2))
-    _fibula(canvas, _NEAR_PIN)
-    cloth = ramp(look.tunic)
-    mantle = canvas.shape(((38, 50), (47, 50.5), (55, 56), (59, 65), (60, 76), (12, 76), (17, 69),
-                    (27, 65), (34, 59)))
-    canvas.paint(mantle, cloth, _fan((48, 44), 5.5, 0.2))
-    canvas.ribbon(_trim(look), ((38, 52), (34, 59), (27, 64), (15, 68)), 3, _KEY)
+def _himation(board: Board, look: Look, skin: Skin, cloth: Cloth) -> None:
+    """A mantle over a white chiton, thrown over the far shoulder, with a woven border."""
+    linen = Cloth((128, 108, 112), (170, 152, 140), (212, 196, 170), (234, 222, 194),
+                  (250, 242, 218))
+    _pinned(board, look, skin, linen)
+    border = cloth_tones(look.trim or cloth.dark)
+    _sash(board, cloth)
+    board.line([(60, 80.5), (49, 91), (37, 97), (25, 101)], border.dark)
+    board.line([(61, 80.5), (50, 91), (38, 97), (26, 101)], border.mid)
+    board.line([(62, 80.5), (51, 91), (39, 97), (27, 101)], border.light)
 
 
-OUTFITS = {"chiton": _chiton, "exomis": _exomis, "peplos": _peplos, "himation": _himation}
+OUTFITS: dict[str, Callable[[Board, Look, Skin, Cloth], None]] = {
+    "chiton": _pinned, "exomis": _exomis, "peplos": _pinned, "himation": _himation,
+}
 
 
-def body(canvas: Canvas, look: Look, skin: Ramp, build: float) -> None:
-    """Shoulders and neck, dressed in the look's outfit."""
-    _shoulders(canvas, skin, build)
-    OUTFITS[look.outfit](canvas, look)
+def paint_body(board: Board, look: Look) -> None:
+    """Everything below the chin."""
+    skin = skin_tones(look.skin)
+    bare = _shoulders(board, skin)
+    if look.charm:
+        board.line([(37, 76), (42, 82), (48, 86)], CORD, bare)
+        board.line([(57, 77), (55, 82), (50, 86)], CORD, bare)
+    OUTFITS[look.outfit](board, look, skin, cloth_tones(look.tunic))
+    if look.charm:
+        board.grid(_CHARM, _CHARM_COLORS, (46, 85))

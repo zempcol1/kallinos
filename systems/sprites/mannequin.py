@@ -84,6 +84,27 @@ class Mannequin:
                      for bead, halves in self.cuts.items()}
         self.marks = [replace(mark, at=(mark.at[0] * share, *mark.at[1:])) for mark in self.marks]
 
+    def resize(self, body: float, head: float, neck: float) -> None:
+        """Make a smaller or bigger person of it: by ``body`` below the neck, by ``head`` above.
+
+        Heads differ less than bodies do, so a child is not simply a small adult.
+        """
+        def fit(at: Spot) -> tuple[float, float]:
+            """How much a point is resized, and how far up it moves with what is below it."""
+            return (head, neck * (body - head)) if at[2] > neck else (body, 0.0)
+
+        fits = [fit(at) for at in self.centers]
+        self.centers = [(l * share, f * share, u * share + up)
+                        for (l, f, u), (share, up) in zip(self.centers, fits)]
+        self.radii = [tuple(r * share for r in radii)
+                      for radii, (share, _) in zip(self.radii, fits)]
+        self.cuts = {bead: tuple((l, f, u, least * fits[bead][0] + u * fits[bead][1])
+                                 for l, f, u, least in halves)
+                     for bead, halves in self.cuts.items()}
+        self.marks = [replace(mark, at=(l * share, f * share, u * share + up))
+                      for mark in self.marks
+                      for (l, f, u), (share, up) in ((mark.at, fit(mark.at)),)]
+
     # ── Seen from outside ────────────────────────────────────────────────────
 
     def render(self, facing: str, size: tuple[int, int],

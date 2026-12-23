@@ -15,6 +15,7 @@
       "moves": [
         {
           "text": "Vátrachos lunges!",
+          "motion": "lunge",
           "sound": "croak",
           "power": 1,
           "accuracy": 1,
@@ -22,6 +23,7 @@
         },
         {
           "text": "Its tongue lashes out!",
+          "motion": "lash",
           "sound": "swoosh",
           "power": 1.25,
           "accuracy": 0.8,
@@ -30,6 +32,7 @@
         },
         {
           "text": "Vátrachos puffs itself up!",
+          "motion": "swell",
           "sound": "puff",
           "guard": 2,
           "weight": 2,
@@ -38,7 +41,8 @@
         },
         {
           "text": "A deafening CROAK!",
-          "sound": "croak",
+          "motion": "croak",
+          "sound": "bellow",
           "inflict": {"stun": 0.35},
           "weight": 2,
           "cooldown": 3,

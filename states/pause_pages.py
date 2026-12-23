@@ -65,9 +65,16 @@ class Page:
         """The player confirmed the page's name; False if there is nothing to do in it."""
         return False
 
-    def handle_key(self, key: int) -> bool:
-        """A key while inside; True if it was used (an unused Esc leaves the page)."""
+    def step_back(self) -> bool:
+        """Esc while inside: close what is open in the page; False to leave the page."""
         return False
+
+    def handle(self, event: pygame.event.Event) -> None:
+        """A key or the mouse while inside, except for stepping back."""
+
+    def clicked_into(self, event: pygame.event.Event) -> None:
+        """The click that stepped in; it already means what is under it."""
+        self.handle(event)
 
     def update(self, dt: float) -> None:
         """Per-frame work (timers)."""
@@ -137,6 +144,8 @@ class ItemsPage(NoticePage):
     CATEGORIES = {"Supplies": ("consumable",), "Gear": SLOTS, "Keepsakes": ("quest",)}
     EMPTY = {"Supplies": "Nothing to eat or drink.", "Gear": "Nothing to wield or wear.",
              "Keepsakes": "Nothing worth a story yet."}
+    TAB_GAP = 28                    # between the names of the categories
+    TAB_REACH = 14                  # how much taller than a name the mouse can hit
     ROWS = 6
     ROW_HEIGHT = 36
     DETAIL_HEIGHT = 142
@@ -160,14 +169,20 @@ class ItemsPage(NoticePage):
     def step_in(self) -> bool:
         return True
 
-    def handle_key(self, key: int) -> bool:
-        if key in controls.LEFT + controls.RIGHT:
-            self._tabs.handle_key(key)
+    def handle(self, event: pygame.event.Event) -> None:
+        if controls.pressed(event, controls.LEFT + controls.RIGHT) or self._tabs.clicked(event):
+            self._tabs.handle(event)
             self.open()
-        elif self._list.handle_key(key) and self._stacks:
+        elif self._list.handle(event) and self._stacks:
             self._use(self._stacks[self._list.selected][0])
             self._refresh()
-        return key not in controls.BACK
+
+    def clicked_into(self, event: pygame.event.Event) -> None:
+        """Only selects: nobody should eat their figs by opening the bag."""
+        if self._tabs.clicked(event):
+            self.handle(event)
+        else:
+            self._list.handle(event)
 
     def _use(self, item: dict) -> None:
         inventory = self.player.inventory
@@ -192,10 +207,11 @@ class ItemsPage(NoticePage):
             chosen = i == self._tabs.selected
             rect = draw_shadowed_text(surface, name, font(24), (x, area.y),
                                       s.COLOR_TITLE_GOLD if chosen else s.COLOR_TEXT_DISABLED)
+            self._tabs.rects[i] = rect.inflate(self.TAB_GAP, self.TAB_REACH)
             if chosen:
                 pygame.draw.line(surface, s.COLOR_ACCENT_GOLD, (rect.x, rect.bottom + 4),
                                  (rect.right, rect.bottom + 4), 2)
-            x = rect.right + 28
+            x = rect.right + self.TAB_GAP
 
         rows = pygame.Rect(area.x, area.y + 38, area.w, self.ROWS * self.ROW_HEIGHT)
         if not self._stacks:
@@ -255,20 +271,21 @@ class EquipmentPage(Page):
     def step_in(self) -> bool:
         return True
 
-    def handle_key(self, key: int) -> bool:
-        if self._choosing:
-            if key in controls.BACK:
-                self._choosing = False
-            elif self._choices.handle_key(key):
+    def step_back(self) -> bool:
+        was_choosing, self._choosing = self._choosing, False
+        return was_choosing
+
+    def handle(self, event: pygame.event.Event) -> None:
+        if self._choosing and not self._slots.clicked(event):
+            if self._choices.handle(event):
                 self._put_on(self._candidates[self._choices.selected])
-            return True
-        if self._slots.handle_key(key):
+        elif self._slots.handle(event):
             self._list_candidates()
-        return key not in controls.BACK
 
     def _list_candidates(self) -> None:
         inventory = self.player.inventory
         gear = [item for item, _ in inventory.stacks(self._slot)]
+        self._choosing = bool(gear)
         if not gear:
             self.game.audio.play("deny")
             return
@@ -277,7 +294,6 @@ class EquipmentPage(Page):
         self._choices.reset([item["name"] for item in gear] + [self.NOTHING])
         worn = inventory.equipped(self._slot)
         self._choices.selected = self._candidates.index(worn) if worn else 0
-        self._choosing = True
 
     def _put_on(self, item: dict | None) -> None:
         if item is None:
@@ -405,6 +421,8 @@ class SavePage(NoticePage):
                 save.NEWER: "From a newer version of the game"}
     SAVE, LOAD = "Save here", "Load"
     ROW_HEIGHT = 74
+    ACTION_GAP = 48                 # between "Save here" and "Load"
+    ACTION_REACH = 20               # how much taller than a word the mouse can hit
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
@@ -422,19 +440,20 @@ class SavePage(NoticePage):
     def step_in(self) -> bool:
         return True
 
-    def handle_key(self, key: int) -> bool:
-        if self._acting:
-            if key in controls.BACK:
-                self._acting = False
-            elif self._actions.handle_key(key):
+    def step_back(self) -> bool:
+        was_acting, self._acting = self._acting, False
+        return was_acting
+
+    def handle(self, event: pygame.event.Event) -> None:
+        if self._acting and not self._list.clicked(event):
+            if self._actions.handle(event):
                 self._acting = False
                 self._act(self._actions.choice, self._saves[self._list.selected])
-            return True
-        if self._list.handle_key(key):
+        elif self._list.handle(event):
             self._offer_actions(self._saves[self._list.selected])
-        return key not in controls.BACK
 
     def _offer_actions(self, chosen: save.SaveSlot) -> None:
+        self._acting = False
         actions = [self.SAVE] if chosen.slot != save.AUTO else []
         if chosen.loadable:
             actions.append(self.LOAD)
@@ -493,12 +512,17 @@ class SavePage(NoticePage):
                 chosen = i == self._actions.selected
                 rect = draw_shadowed_text(surface, action, font(30), (x, area.bottom - 34),
                                           s.COLOR_TITLE_GOLD if chosen else s.COLOR_SAND)
+                self._actions.rects[i] = rect.inflate(self.ACTION_GAP, self.ACTION_REACH)
                 if chosen:
                     pygame.draw.line(surface, s.COLOR_TITLE_GOLD, (rect.x, rect.bottom + 2),
                                      (rect.right, rect.bottom + 2), 2)
-                x = rect.right + 48
+                x = rect.right + self.ACTION_GAP
         else:
             self.draw_notice(surface, area)
+
+
+def _volume(level: int) -> int:
+    return max(0, min(VOLUME_STEPS, level))
 
 
 def _neighbour(options: Sequence[str], current: str, step: int) -> str:
@@ -511,49 +535,96 @@ class SettingsPage(Page):
 
     title = "Settings"
     hint = "Up / Down  choose     Left / Right  change     Esc  back"
-    MUSIC, EFFECTS, TEXT = "Music", "Effects", "Text speed"
+    VOLUMES = {"Music": "music", "Effects": "effects"}      # rows with a bar → the preference
+    TEXT = "Text speed"
     ROW_HEIGHT = 52
     BAR = (190, 14)
+    BAR_REACH = (36, 20)            # how much larger than a bar or an arrow the mouse can hit
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
-        self._rows = Menu(self.game.audio, [self.MUSIC, self.EFFECTS, self.TEXT])
+        self._rows = Menu(self.game.audio, [*self.VOLUMES, self.TEXT])
+        self._bars: dict[str, pygame.Rect] = {}         # where they were drawn, for the mouse
+        self._arrows: dict[int, pygame.Rect] = {}       # -1 slower, 1 faster
+        self._held: str | None = None                   # the bar the mouse is pulling at
+
+    def open(self) -> None:
+        self._let_go()
 
     def step_in(self) -> bool:
         return True
 
-    def handle_key(self, key: int) -> bool:
-        self._rows.handle_key(key)
-        step = (key in controls.RIGHT) - (key in controls.LEFT)
+    def step_back(self) -> bool:
+        self._let_go()
+        return False
+
+    def handle(self, event: pygame.event.Event) -> None:
+        if self._held and controls.dragged(event):
+            self._pull(event.pos[0])
+            return
+        if controls.released(event):
+            self._let_go()
+        self._rows.handle(event)
+        step = controls.pressed(event, controls.RIGHT) - controls.pressed(event, controls.LEFT)
+        if controls.clicked(event):
+            step = self._hit(self._arrows, event.pos) or 0
+            self._held = self._hit(self._bars, event.pos)
+            if self._held:
+                self._pull(event.pos[0])
         if step:
             self._change(step)
-        return key not in controls.BACK
+
+    def _hit(self, targets: dict, pos: tuple[int, int]) -> str | int | None:
+        return next((key for key, rect in targets.items()
+                     if rect.inflate(self.BAR_REACH).collidepoint(pos)), None)
+
+    def _pull(self, x: int) -> None:
+        """Set the held bar to the step under the mouse; past its ends is empty or full."""
+        bar, volume = self._bars[self._held], self.VOLUMES[self._held]
+        level = _volume(round((x - bar.x) / bar.w * VOLUME_STEPS))
+        if level != getattr(self.game.preferences, volume):
+            setattr(self.game.preferences, volume, level)
+            self._changed()
+
+    def _let_go(self) -> None:
+        """The bar stays where it is, and only now goes into the file."""
+        if self._held:
+            self._held = None
+            self.game.preferences.store()
 
     def _change(self, step: int) -> None:
         prefs = self.game.preferences
-        if self._rows.choice == self.MUSIC:
-            prefs.music = max(0, min(VOLUME_STEPS, prefs.music + step))
-        elif self._rows.choice == self.EFFECTS:
-            prefs.effects = max(0, min(VOLUME_STEPS, prefs.effects + step))
+        volume = self.VOLUMES.get(self._rows.choice)
+        if volume:
+            setattr(prefs, volume, _volume(getattr(prefs, volume) + step))
         else:
             prefs.text_speed = _neighbour(tuple(TEXT_SPEEDS), prefs.text_speed, step)
-        self.game.apply_preferences()
+        self._changed()
         prefs.store()
+
+    def _changed(self) -> None:
+        self.game.apply_preferences()
         self.game.audio.play("menu_move")
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, active: bool) -> None:
         prefs = self.game.preferences
         rows = pygame.Rect(area.x, area.y + 14, area.w, 3 * self.ROW_HEIGHT)
         draw_list(surface, self._rows, rows, self.ROW_HEIGHT, self.shell.time, active)
-        for i, level in enumerate((prefs.music, prefs.effects)):
-            y = rows.y + i * self.ROW_HEIGHT
-            bar = pygame.Rect((rows.right - self.BAR[0] - 44, y + 7), self.BAR)
+        bar = pygame.Rect((rows.right - self.BAR[0] - 44, rows.y + 7), self.BAR)
+        for name, volume in self.VOLUMES.items():
+            level = getattr(prefs, volume)
+            self._bars[name] = bar
             draw_bar(surface, bar, level / VOLUME_STEPS, s.COLOR_ACCENT_GOLD)
-            draw_shadowed_text(surface, str(level), font(24), (rows.right, y + 4),
+            draw_shadowed_text(surface, str(level), font(24), (rows.right, bar.y - 3),
                                s.COLOR_TEXT_LIGHT, anchor="topright")
-        draw_shadowed_text(surface, f"<  {prefs.text_speed}  >", font(24),
-                           (rows.right, rows.y + 2 * self.ROW_HEIGHT + 4), s.COLOR_TEXT_LIGHT,
-                           anchor="topright")
+            bar = bar.move(0, self.ROW_HEIGHT)
+        draw_shadowed_text(surface, prefs.text_speed, font(24), (bar.centerx, bar.y - 3),
+                           s.COLOR_TEXT_LIGHT, anchor="midtop")
+        for step, arrow, x in ((-1, "<", bar.x + 6), (1, ">", bar.right - 6)):
+            more = _neighbour(tuple(TEXT_SPEEDS), prefs.text_speed, step) != prefs.text_speed
+            self._arrows[step] = draw_shadowed_text(
+                surface, arrow, font(30), (x, bar.centery),
+                s.COLOR_TITLE_GOLD if more else s.COLOR_TEXT_DISABLED, anchor="center")
 
 
 class QuitPage(Page):

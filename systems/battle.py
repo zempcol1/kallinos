@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from entities.enemy import Enemy
     from entities.player import Player
     from systems.actions import Move
-    from systems.progression import LevelUp
+    from systems.progression import LevelUp, XpBar
 
 PLAYER = "player"
 ENEMY = "enemy"
@@ -35,6 +35,7 @@ class View:
     statuses: tuple[tuple[str, int], ...]    # (status id, turns left)
     menos: int
     sprite: str | None                       # enemies: which sprite (phases can change it)
+    guarded: bool = False                    # the next attack will do less
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class Event:
     amount: int = 0
     crit: bool = False
     status: str | None = None
-    attacks: bool = False        # act: the user lunges at the other side
+    action: Action | None = None # act: what is being done
     sound: str | None = None
 
 
@@ -65,6 +66,7 @@ class Reward:
     drachma: int = 0
     items: list[str] = field(default_factory=list)
     level_ups: list[LevelUp] = field(default_factory=list)
+    xp_bars: list[XpBar] = field(default_factory=list)      # how the XP fills the bar
 
 
 class _Fighter:
@@ -121,6 +123,7 @@ class Battle:
     FLEE_RANGE = (0.2, 0.95)
     MENOS_PER_HIT = 2           # gained when a plain attack lands
     MENOS_PER_WOUND = 2         # gained when the enemy's attack lands
+    ITEM_MOTION = "eat"         # how an item is used that names no motion of its own
 
     def __init__(self, player: Player, enemy: Enemy, can_flee: bool = True,
                  rng: random.Random | None = None) -> None:
@@ -158,7 +161,8 @@ class Battle:
         """Both sides as they are right now."""
         return {side: View(fighter.body.hp, tuple(fighter.statuses.items()),
                            self.menos if side == PLAYER else 0,
-                           self.enemy.sprite if side == ENEMY else None)
+                           self.enemy.sprite if side == ENEMY else None,
+                           fighter.guard > 0)
                 for side, fighter in self._sides.items()}
 
     def can_afford(self, skill: dict) -> bool:
@@ -168,10 +172,10 @@ class Battle:
 
     def attack(self) -> list[Event]:
         """Strike with the equipped weapon (or bare fists)."""
-        weapon = self.player.inventory.weapon
+        weapon = self.player.inventory.weapon or {}
         means = f"the {weapon['name']}" if weapon else "your bare fists"
         action = Action(text=f"You strike with {means}!", power=1,
-                        damage_type=weapon.get("damage_type") if weapon else None)
+                        damage_type=weapon.get("damage_type"), motion=weapon.get("motion"))
         return self._round(action, builds_menos=True)
 
     def defend(self) -> list[Event]:
@@ -188,7 +192,9 @@ class Battle:
     def use_item(self, item: dict) -> list[Event]:
         """Consume one of ``item`` from the player's inventory."""
         self.player.inventory.remove_item(item["id"])
-        return self._round(Action.from_data(item, text=f"You use the {item['name']}.", first=True))
+        text = item.get("use_text", f"You use the {item['name']}.")
+        return self._round(Action.from_data({"motion": self.ITEM_MOTION, **item}, text=text,
+                                            first=True))
 
     def flee(self) -> list[Event]:
         """Try to get away; on a failure the enemy gets its turn."""
@@ -267,8 +273,7 @@ class Battle:
         if user.side == PLAYER:
             self.menos -= action.cost       # paid here: a stun before the turn costs nothing
         if action.text:
-            self._emit("act", user.side, action.text, attacks=action.power > 0,
-                       sound=action.sound)
+            self._emit("act", user.side, action.text, action=action, sound=action.sound)
         if action.power:
             self._strike(user, target, action, builds_menos)
             if user.down or target.down:
@@ -379,5 +384,6 @@ class Battle:
         self.player.drachma += drachma
         for item_id in items:
             self.player.inventory.add_item(item_id)
-        level_ups = progression.gain_xp(self.player, self.enemy.xp_reward)
-        return Reward(self.enemy.xp_reward, drachma, items, level_ups)
+        xp = self.enemy.xp_reward
+        bars = progression.xp_bars(self.player, xp)
+        return Reward(xp, drachma, items, progression.gain_xp(self.player, xp), bars)

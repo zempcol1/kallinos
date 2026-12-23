@@ -46,6 +46,7 @@ class Driver:
     def __init__(self, game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
         self.game = game
         self.held: set[int] = set()
+        self.mouse = (0, 0)
         self.ticks = 0
         monkeypatch.setattr(pygame.time, "get_ticks", lambda: self.ticks)
         monkeypatch.setattr(pygame.key, "get_pressed", lambda: _HeldKeys(self.held))
@@ -70,11 +71,39 @@ class Driver:
             self.game.step([], FRAME_MS)
             self.ticks += FRAME_MS
 
+    def send(self, kind: int, **values) -> None:
+        """One frame with one event."""
+        self.game.step([pygame.event.Event(kind, **values)], FRAME_MS)
+        self.ticks += FRAME_MS
+
     def press(self, key: int, settle: int = 1) -> None:
         """One key press, then ``settle`` quiet frames."""
-        self.game.step([pygame.event.Event(pygame.KEYDOWN, key=key)], FRAME_MS)
-        self.ticks += FRAME_MS
+        self.send(pygame.KEYDOWN, key=key)
         self.step(settle)
+
+    def move_mouse(self, pos: tuple[int, int], held: bool = False) -> None:
+        """Move the mouse to a spot of the canvas, with the left button ``held`` or not."""
+        rel = (pos[0] - self.mouse[0], pos[1] - self.mouse[1])
+        self.mouse = pos
+        self.send(pygame.MOUSEMOTION, pos=pos, rel=rel, buttons=(int(held), 0, 0))
+
+    def click(self, pos: tuple[int, int], button: int = pygame.BUTTON_LEFT) -> None:
+        self.move_mouse(pos)
+        self.send(pygame.MOUSEBUTTONDOWN, pos=pos, button=button)
+        self.send(pygame.MOUSEBUTTONUP, pos=pos, button=button)
+
+    def drag(self, start: tuple[int, int], end: tuple[int, int], steps: int = 10) -> None:
+        """Press the button at ``start``, pull to ``end`` and let go there."""
+        self.move_mouse(start)
+        self.send(pygame.MOUSEBUTTONDOWN, pos=start, button=pygame.BUTTON_LEFT)
+        for i in range(1, steps + 1):
+            self.move_mouse((start[0] + (end[0] - start[0]) * i // steps,
+                             start[1] + (end[1] - start[1]) * i // steps), held=True)
+        self.send(pygame.MOUSEBUTTONUP, pos=end, button=pygame.BUTTON_LEFT)
+
+    def scroll(self, down: int) -> None:
+        """Turn the mouse wheel by some notches; negative is up."""
+        self.send(pygame.MOUSEWHEEL, x=0, y=-down)
 
     def hold(self, keys: tuple[int, ...], frames: int) -> None:
         self.held.update(keys)

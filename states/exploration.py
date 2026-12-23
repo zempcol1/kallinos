@@ -11,6 +11,7 @@ import pygame
 
 import settings as s
 from entities.enemy import Enemy
+from entities.find import Find
 from entities.interactable import Interactable
 from entities.item_pickup import ItemPickup
 from entities.npc import NPC
@@ -28,7 +29,9 @@ from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
 from ui.battle_stage import paint_ahead
 from ui.effects import ScreenFade
-from ui.widgets import draw_fade_strip, draw_shadowed_text, draw_text_box, font
+from ui.rewards import STAT_NAMES
+from ui.toasts import Toast, Toasts
+from ui.widgets import draw_fade_strip, draw_shadowed_text, font
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -43,8 +46,7 @@ class Exploration(State):
     persist across maps.
     """
 
-    TOAST_MS = 2500
-    TOAST_Y = 60
+    uses_mouse = False
     PROMPT_BOB_MS = 300   # interaction bubble bob period
     HUD_STRIP = 36        # height of the soft dark bands behind HUD text
     HUD_MARGIN = (14, 8)  # location text offset from the top-left corner
@@ -54,8 +56,8 @@ class Exploration(State):
     HUD_FADE_MS = 700
     STEP_FRAMES = (1, 4)  # walk-cycle frames where a foot touches down
     GRASS_STEP_VOLUME = 0.5
-    QUEST_TOASTS = {STARTED: "New quest: {}", ADVANCED: "Quest updated: {}",
-                    COMPLETED: "Quest complete: {}"}
+    QUEST_NEWS = {STARTED: ("New quest", "quest_new"), ADVANCED: ("Quest", "quest_step"),
+                  COMPLETED: ("Quest complete", "quest_done")}      # heading, sound
     CONTROLS_HINT = "WASD / Arrows  move     E / Enter  interact     M  sound     Esc  menu"
 
     def __init__(self, game: Game) -> None:
@@ -74,8 +76,8 @@ class Exploration(State):
         self._hud_left = 0.0            # ms it still shows without a reason
         self._still = 0.0               # ms since the player last moved
         self._step_frame = 0
-        self._toasts: list[str] = []    # shown one after the other
-        self._toast_expires = 0  # pygame ticks; wall-clock so it also expires under overlays
+        self._toasts = Toasts(game.audio.play)
+        self._finds: list[Find] = []    # just found, on their way into the bag
         self._quests = QuestLog(game.session)
         self._fade = ScreenFade()
 
@@ -113,7 +115,8 @@ class Exploration(State):
         self._shut_warp = None
         self._hud, self._hud_left, self._still = 1.0, self.HUD_SHOW_MS, 0.0
         self._step_frame = 0
-        self._toasts = []
+        self._toasts.clear()
+        self._finds = []
         self._quests = QuestLog(session)
         self.set_music(self.tile_map.music)
         self.game.audio.play_soundscape(self.tile_map.soundscape)
@@ -202,18 +205,14 @@ class Exploration(State):
                 return npc
         return None
 
-    def show_toast(self, text: str) -> None:
-        """Show a short message at the top; a second one waits for its turn."""
-        if not self._toasts:
-            self._toast_expires = pygame.time.get_ticks() + self.TOAST_MS
-        self._toasts.append(text)
+    def show_toast(self, text: str, sound: str | None = None, heading: str = "",
+                   note: str = "") -> None:
+        """Show a short message at the top; a second one waits for its turn, with its sound."""
+        self._toasts.show(Toast(text, sound, heading, note))
 
-    def _current_toast(self) -> str | None:
-        now = pygame.time.get_ticks()
-        if self._toasts and now >= self._toast_expires:
-            self._toasts.pop(0)
-            self._toast_expires = now + self.TOAST_MS
-        return self._toasts[0] if self._toasts else None
+    def show_find(self, item_id: str, start: tuple[int, int] | None = None) -> None:
+        """Let the player hold up what was found at ``start`` (or was handed to them)."""
+        self._finds.append(Find(item_id, start or self.player.sprite_rect.center, self.player))
 
     def give_item(self, item_id: str | None) -> dict | None:
         """Put an item in the player's inventory (gear goes into an empty slot at once).
@@ -231,8 +230,13 @@ class Exploration(State):
     def give_xp(self, amount: int) -> None:
         """XP earned outside of a fight; says so if it brings a new level."""
         for level_up in progression.gain_xp(self.player, amount):
-            self.show_toast(f"Level {level_up.level}!")
-            self.game.audio.play("victory")
+            grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
+                               for stat, (old, new) in level_up.stats.items())
+            self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
+                            heading="You stand a little taller" if level_up.taller
+                            else "You have grown")
+            for skill_id in level_up.skills:
+                self.show_toast(f"New skill: {content.skills()[skill_id]['name']}")
 
     def push_dialogue(self, lines: Lines,
                       on_complete: Callable[[], None] | None = None) -> None:
@@ -357,6 +361,10 @@ class Exploration(State):
         self._ambience.update(dt, view)
         for pickup in self._pickups:
             pickup.update(dt)
+        if self._finds:                 # one after the other
+            self._finds[0].update(dt)
+            if self._finds[0].done:
+                self._finds.pop(0)
         for npc in self._npcs:
             npc.follow_path(dt)
         if not self._fade.active:       # not while leaving through a door
@@ -373,17 +381,22 @@ class Exploration(State):
     def _update_quests(self) -> None:
         """Announce quest progress and hand out rewards."""
         for event in self._quests.refresh():
-            self.show_toast(self.QUEST_TOASTS[event.kind].format(event.quest["title"]))
-            if event.kind == COMPLETED:
-                self._give_reward(event.quest.get("reward", {}))
-            self.game.audio.play("chime" if event.kind == COMPLETED else "pickup")
+            quest, (heading, sound) = event.quest, self.QUEST_NEWS[event.kind]
+            reward = quest.get("reward", {}) if event.kind == COMPLETED else {}
+            note = "   ".join(f"+{reward[gain]} {name}" for gain, name in
+                              (("xp", "XP"), ("drachma", "drachma")) if reward.get(gain))
+            if event.kind == ADVANCED:
+                note = self._quests.goal(quest)
+            self.show_toast(quest["title"], sound, heading, note)
+            self._give_reward(reward)
 
     def _give_reward(self, reward: dict) -> None:
         self.player.drachma += reward.get("drachma", 0)
         self.give_xp(reward.get("xp", 0))
         for item_id in reward.get("items", []):
             item_data = self.give_item(item_id)
-            self.show_toast(f"Received {item_data['name']}")
+            self.show_find(item_id)
+            self.show_toast(f"Received {item_data['name']}", "pickup")
 
     def _update_footsteps(self) -> None:
         """Each time a foot lands, kick up dust on bare ground."""
@@ -418,16 +431,15 @@ class Exploration(State):
         self._ambience.render_light(surface)
         surface.set_clip(None)
         self._script.render(surface, cam_x, cam_y)
+        if self._finds:
+            self._finds[0].render(surface, cam_x, cam_y)
         on_top = self.game.state_machine.current is self
         if self._target is not None and on_top:
             self._render_prompt(surface, cam_x, cam_y)
         if on_top:
             self._render_hud(surface, show_controls=not self.script_running)
 
-        toast = self._current_toast()
-        if toast:
-            draw_text_box(surface, toast, font(30),
-                          center=(s.SCREEN_WIDTH // 2, self.TOAST_Y), fill=s.COLOR_TOAST_BG)
+        self._toasts.render(surface)
         self._fade.render(surface)
 
     def _render_prompt(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:

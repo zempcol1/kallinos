@@ -9,30 +9,34 @@ from __future__ import annotations
 import dataclasses
 import functools
 import os
+from collections.abc import Sequence
 
 import pytest
 
 import settings as s
 from entities.player import Player
 from story import load_story
-from systems import audio, content
+from systems import audio, content, progression
 from systems.actions import Action, Move
+from systems.battle import ENEMY, PLAYER, Battle
 from systems.conditions import validate
 from systems.inventory_system import ITEM_TYPES
 from systems.map_system import TileMap
 from systems.sound.effects import effects
+from systems.sound.jingles import JINGLES
 from systems.sprites import OBJECT_TYPES
 from systems.sprites.backdrops import PLACES
-from systems.sprites.battle_poses import WEAPONS
-from systems.sprites.creatures import ENEMY_GENERATORS
+from systems.sprites.battle_poses import POSES, WEAPONS
+from systems.sprites.creatures import CREATURES, enemy_poses
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.status_icons import STATUS_ICONS
 from systems.terrain import KINDS
+from ui.battle_motions import MOTIONS, motion_name
 
 MAP_NAMES = sorted(name[:-len(".json")]
                    for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
                    if name.endswith(".json"))
-sound_effects = functools.cache(effects)
+sound_effects = functools.cache(lambda: {*effects(), *JINGLES})
 
 
 def test_start_map_exists():
@@ -49,7 +53,11 @@ def test_items_have_what_the_game_reads():
         assert item["name"] and item["type"] in ITEM_TYPES, item_id
         assert item["description"], item_id
         assert item_id in ITEM_GENERATORS, f"{item_id} has no sprite"
-        assert item["type"] != "weapon" or item_id in WEAPONS, f"{item_id} can't be held"
+        if item["type"] == "weapon":
+            assert item_id in WEAPONS, f"{item_id} can't be held"
+            check_motion(Action("", power=1, motion=item.get("motion")), PLAYER, POSES)
+        elif item["type"] == "consumable":
+            check_motion(Action.from_data({"motion": Battle.ITEM_MOTION, **item}), PLAYER, POSES)
 
 
 def test_enemies_have_stats_sprites_and_known_sounds():
@@ -60,10 +68,12 @@ def test_enemies_have_stats_sprites_and_known_sounds():
         assert enemy.get("place") in (None, *PLACES), enemy_id
         assert all(drop["item"] in content.items() for drop in enemy.get("loot", [])), enemy_id
         for stage in (enemy, *enemy.get("phases", [])):
-            assert stage.get("sprite", enemy_id) in ENEMY_GENERATORS, f"{enemy_id} has no sprite"
+            sprite = stage.get("sprite", enemy_id)
+            assert sprite in CREATURES, f"{enemy_id} has no sprite"
             assert stage.get("sound", "hit") in sounds, enemy_id
             for move in stage.get("moves", []):
                 check_action(move, Move, extra=set())
+                check_motion(Move.from_data(move), ENEMY, enemy_poses(sprite))
                 assert move["text"] and move.get("sound", "hit") in sounds, enemy_id
                 assert move.get("when", {}).keys() <= set(Move.CONDITIONS), enemy_id
         assert enemy.get("moves", [{}])[0].get("when") is None, f"{enemy_id} may have no move left"
@@ -78,9 +88,18 @@ def check_action(data: dict, kind: type[Action], extra: set[str]) -> None:
     assert data.get("damage_type") is None or data["damage_type"] in rules["types"], data
 
 
+def check_motion(action: Action, side: str, poses: Sequence[str]) -> None:
+    """Whoever does it can be seen doing it: the motion exists, and all of its poses do."""
+    name = motion_name(action, side)
+    assert name in MOTIONS, f"{action.text!r} asks for an unknown motion: {name}"
+    asked = {key.pose for key in MOTIONS[name].keys} - {None}
+    assert asked <= set(poses), f"{action.text!r}: {asked - set(poses)} cannot be painted"
+
+
 def test_skills_are_complete():
     for skill_id, skill in content.skills().items():
         check_action(skill, Action, extra={"id", "name", "level", "description"})
+        check_motion(Action.from_data(skill), PLAYER, POSES)
         assert skill["name"] and skill["description"] and skill["text"], skill_id
         assert 0 <= skill["cost"] <= Player(0, 0).max_menos, skill_id
 
@@ -96,6 +115,17 @@ def test_combat_tables():
             assert len(status["tick"]) == 2, status_id
         assert all(len(status.get(key, ("", ""))) == 2 for key in ("start", "end")), status_id
     assert all(hasattr(Player(0, 0), stat) for stat in rules["levels"]["stats"])
+    since, tall = zip(*rules["levels"]["stature"])
+    assert since[0] == 1 and since[-1] <= rules["levels"]["max"]
+    assert list(since) == sorted(set(since))
+    assert list(tall) == sorted(set(tall)), "he never shrinks, and every step shows"
+
+
+def test_the_first_level_comes_early():
+    """The frog and the Elder's summons are enough to grow for the first time."""
+    first_steps = content.enemies()["vatrachos"]["xp_reward"] \
+        + content.quests()["elders_summons"]["reward"]["xp"]
+    assert first_steps >= progression.xp_to_next(1)
 
 
 def test_quests_can_start_and_end():
@@ -136,7 +166,7 @@ def test_map_references(map_name):
 def test_story_scripts_are_valid(map_name):
     """Loading checks every command: names of people, items, enemies, labels, maps..."""
     story = load_story(map_name)
-    sounds = sound_effects().keys()
+    sounds = sound_effects()
     for name, program in story.programs.items():
         assert set(program.values("play_sfx")) <= sounds, name
 

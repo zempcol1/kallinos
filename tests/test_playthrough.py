@@ -81,6 +81,21 @@ def test_title_menu(play):
     assert not play.game.running
 
 
+def test_the_mouse_starts_a_new_game(play):
+    menu = play.game.state_machine.current._menu
+    play.click((480, 270))                      # skips the intro, selects nothing
+    play.step()
+    play.click(menu.rects[1].center)            # Continue: nothing to load yet
+    assert play.state == "MainMenu" and menu.choice == "Continue"
+    play.click((5, 5))
+    assert play.state == "MainMenu"
+    play.click(menu.rects[0].center)
+    play.wait_for("Prologue")
+    play.click((480, 270))
+    play.click((480, 270), pygame.BUTTON_RIGHT)         # only Esc skips it all
+    assert play.state == "Prologue" and play.game.running
+
+
 def test_tutorial_from_title_to_village(play):
     reach_free_roam(play)
     scene, player = play.scene, play.player
@@ -173,8 +188,10 @@ def test_tutorial_from_title_to_village(play):
     assert play.scene._quests.active and not play.scene.get_npc("elder_theron").visible
     leave_for(play, "temple")
     assert session.current_map == "temple"
+    boy = player.stature
     talk_to(play, "elder_theron")
-    assert not play.scene._quests.active and player.xp == 15
+    assert not play.scene._quests.active and player.level == 2
+    assert player.stature > boy                             # he has grown, before Athena herself
     leave_for(play, "village")
     assert session.current_map == "village" and session.current_spawn == "temple"
     assert play.scene.get_npc("elder_theron") is None
@@ -194,7 +211,7 @@ def test_tutorial_from_title_to_village(play):
     play.wait_for("Exploration")
     assert play.game.session.current_map == "village"
     assert play.player is not player
-    assert play.player.xp == 15 and play.player.inventory.weapon["id"] == "olive_branch"
+    assert play.player.level == 2 and play.player.inventory.weapon["id"] == "olive_branch"
 
 
 def test_defeat_then_retry_restores_the_checkpoint(play):
@@ -224,6 +241,5 @@ def test_defeat_then_back_to_the_title(play):
     play.step(60)
     fight_until_over(play, key=pygame.K_SPACE)
     play.step(60)
-    play.press(pygame.K_s)
-    play.press(pygame.K_SPACE)                      # Main Menu
+    play.click(play.game.state_machine.current._menu.rects[1].center)       # Main Menu
     assert play.state == "MainMenu"

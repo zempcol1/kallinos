@@ -9,7 +9,6 @@ import pygame
 
 import settings as s
 from game.state_machine import State
-from systems import controls
 from systems.sprites import laurel
 from ui.effects import draw_leaves, draw_veil
 from ui.menu import Menu
@@ -55,8 +54,8 @@ class GameOver(State):
     def handle_events(self, events: list[pygame.event.Event]) -> None:
         if self._timer < self.INPUT_DELAY_MS:
             return
-        for key in controls.pressed_keys(events):
-            if self._menu.handle_key(key):
+        for event in events:
+            if self._menu.handle(event):
                 self.game.audio.play("menu_select")
                 self._select()
                 return
@@ -93,8 +92,10 @@ class GameOver(State):
                                      (cx, self.MENU_Y + i * self.MENU_SPACING),
                                      s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND,
                                      anchor="center")
+            left, right = laurel(flip=True), laurel()
+            self._menu.rects[i] = row.inflate(2 * left.get_width() + 28,
+                                              self.MENU_SPACING - row.h)
             if selected:
-                left, right = laurel(flip=True), laurel()
                 surface.blit(left, left.get_rect(midright=(row.left - 14, row.centery)))
                 surface.blit(right, right.get_rect(midleft=(row.right + 14, row.centery)))
 

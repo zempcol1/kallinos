@@ -59,8 +59,8 @@ class ItemPickup:
         if item_data:
             self.collected = True
             scene.mark_taken(self)
-            scene.show_toast(f"Picked up {item_data['name']}")
-            scene.game.audio.play("pickup")
+            scene.show_find(self.item_id, self.rect.center)
+            scene.show_toast(f"Picked up {item_data['name']}", "pickup")
 
     def update(self, dt: float) -> None:
         self._bob_timer += dt

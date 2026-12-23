@@ -16,6 +16,8 @@ underneath) and the eighth-note grids ``drums`` (D = deep, t = rim, k = clappers
 
 from __future__ import annotations
 
+import numpy as np
+
 from systems.sound.synth import (
     PIPE, REED, RATE, SINE, Samples, fade_edges, freq, loudness, lowpass, mix_into, noise,
     normalize, pluck, room, seamless, sequence, to_bytes, tone,
@@ -27,7 +29,7 @@ _DRONE_FADE = 2.0           # seconds of crossfade at the loop seam
 _DRONE_VOLUME = 0.05
 _LYRE_VOLUME = 0.2          # the accompaniment
 _BASS_VOLUME = 0.42
-_DRUM_VOLUMES = {"D": 0.5, "t": 0.16, "k": 0.07}
+DRUM_VOLUMES = {"D": 0.5, "t": 0.16, "k": 0.07}
 
 # Hoson zes, phainou... in the notes of the stone, a fourth below the usual transcription
 _SEIKILOS = ("E4:0.5 B4:1 B4:1.5 G#4:0.5 A4:0.5 B4:0.5 A4:1.5 "
@@ -137,7 +139,7 @@ def _aulos(pitch: float, seconds: float) -> Samples:
 INSTRUMENTS = {"lyre": _lyre, "harp": _harp, "bass": _bass, "syrinx": _syrinx, "aulos": _aulos}
 
 
-def _drums() -> dict[str, Samples]:
+def drums() -> dict[str, Samples]:
     return {
         "D": sequence((tone(80, 0.3, SINE, 0.004, 0.1, glide=-0.3), 0),
                       (normalize(noise(0.05, 700, 0.012, "skin"), 0.2), 0)),
@@ -153,7 +155,7 @@ class _Player:
 
     def __init__(self, seconds_per_beat: float, beats: float) -> None:
         self._beat = seconds_per_beat
-        self.out: Samples = [0.0] * int(beats * seconds_per_beat * RATE)
+        self.out: Samples = np.zeros(int(beats * seconds_per_beat * RATE))
         self._notes: dict[tuple[str, str, float], Samples] = {}
 
     def play(self, instrument: str, note: str, beats: float, at: float, volume: float) -> None:
@@ -168,13 +170,13 @@ class _Player:
 
 
 def render(name: str) -> bytes:
-    """Compute a whole track; takes up to a second, so do it in the background."""
+    """Compute a whole track; takes a moment, so do it in the background."""
     track = TRACKS[name]
     chords, bar_beats = track["chords"], track["beats"]
     player = _Player(60 / track["bpm"], len(chords) * bar_beats)
 
     step = track.get("step", 0.5)
-    drums = _drums()
+    kit = drums()
     for bar, chord in enumerate(chords):
         start = bar * bar_beats
         strings = chord.split()
@@ -190,8 +192,8 @@ def render(name: str) -> bytes:
                 player.play("harp", up_and_down[i % len(up_and_down)], step, start + i * step,
                             _LYRE_VOLUME)
         for i, letter in enumerate(track.get("drums", "")):
-            if letter in drums:
-                player.add(drums[letter], start + i / 2, _DRUM_VOLUMES[letter])
+            if letter in kit:
+                player.add(kit[letter], start + i / 2, DRUM_VOLUMES[letter])
 
     for instrument, volume, voice in track["voices"]:
         at = 0.0
@@ -204,6 +206,4 @@ def render(name: str) -> bytes:
     for note in track.get("drone", ()):
         held = tone(freq(note), len(out) / RATE + _DRONE_FADE, PIPE, _DRONE_FADE, 1e9)
         mix_into(out, seamless(held, _DRONE_FADE), 0, _DRONE_VOLUME)
-    peak = max(map(abs, out))
-    gain = min(_LEVEL / loudness(out), _PEAK / peak)
-    return to_bytes([v * gain for v in out])
+    return to_bytes(out * min(_LEVEL / loudness(out), _PEAK / np.abs(out).max()))

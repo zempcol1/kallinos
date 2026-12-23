@@ -1,4 +1,5 @@
 """People on the map: about 44 px tall in 32×48 frames, 8 directions, standing and walking.
+Children are smaller, and a hero grows (``stature``).
 
 A figure is modelled (see ``mannequin``), not drawn view by view: a skeleton takes a pose of
 the walk, clothes are hung on it fold by fold and hair is laid on the skull, all colored by
@@ -33,6 +34,8 @@ _HEAD = 34.4            # height of the middle of the head
 _SHOULDER = 25.0
 _WAIST = 18.6
 _HIP = 15.6
+_NECK = 27.0            # above it is what grows with the head, not with the body
+_HEAD_GROWTH = 0.35     # how much of the body's difference in size the head has too
 _STRIDE = 5.2           # how far a foot reaches to the front and back
 _EYE = (46, 26, 30)
 _LONG, _LONG_REACH = ("peplos", "himation"), 0.74
@@ -307,8 +310,12 @@ def _ramps(look: Look) -> dict[str, tuple[Color, ...]]:
 
 
 @cached
-def character(look: Look, direction: str = "down", frame: int = 0) -> pygame.Surface:
-    """A person facing ``direction``: standing (frame 0) or walking (1 to ``WALK_FRAMES``)."""
+def character(look: Look, direction: str = "down", frame: int = 0,
+              stature: float | None = None) -> pygame.Surface:
+    """A person facing ``direction``: standing (frame 0) or walking (1 to ``WALK_FRAMES``).
+
+    ``stature`` is how tall the body is, 1 for a grown-up; without it the look's age tells.
+    """
     pose = _pose(frame, _LONG_REACH if look.outfit in _LONG else 1.0)
     z = _HEAD + pose.rise
     model = Mannequin()
@@ -326,7 +333,10 @@ def character(look: Look, direction: str = "down", frame: int = 0) -> pygame.Sur
         coiffures.wreath(model, z)
     if look.carries:
         coiffures.hydria(model, z)
-    room = max(_HEADROOM.get(look.hair_style, 0), _HEADROOM.get(look.carries, 0))
+    tall = look.stature if stature is None else stature
+    model.resize(tall, 1 + _HEAD_GROWTH * (tall - 1), _NECK)
+    room = max(_HEADROOM.get(look.hair_style, 0), _HEADROOM.get(look.carries, 0)) \
+        + max(0, math.ceil(SIZE[1] * (tall - 1)))
     pic = model.render(direction, (SIZE[0], SIZE[1] + room), _ramps(look))
     contour(pic)
     return pic.surface()

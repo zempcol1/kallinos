@@ -26,6 +26,7 @@ class Character:
     FOOT_WIDTH = s.TILE // 2
     FOOT_HEIGHT = s.TILE * 5 // 16
     FOOT_INSET = s.TILE // 12   # gap between the feet and the tile's bottom edge
+    SHADOW_HEIGHT = 26          # of a grown-up
 
     def __init__(self, tile_x: int, tile_y: int, look: Look) -> None:
         self.width = self.FOOT_WIDTH
@@ -63,8 +64,13 @@ class Character:
         return self.rect.bottom
 
     @property
+    def stature(self) -> float:
+        """How tall the person is, as a share of a grown-up."""
+        return self.look.stature
+
+    @property
     def sprite(self) -> pygame.Surface:
-        return character(self.look, self.facing, self.frame)
+        return character(self.look, self.facing, self.frame, self.stature)
 
     @property
     def sprite_rect(self) -> pygame.Rect:
@@ -134,6 +140,6 @@ class Character:
             spr = spr.copy()
             spr.set_alpha(self.alpha)
         else:
-            shadow = character_shadow()
+            shadow = character_shadow(round(self.SHADOW_HEIGHT * self.stature))
             surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom - 2)))
         surface.blit(spr, spr.get_rect(midbottom=(r.centerx, r.bottom - round(self.lift))))

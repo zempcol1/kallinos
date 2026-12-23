@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,14 +15,14 @@ from states.main_menu import MainMenu
 from systems import content
 from systems.sprites import (
     DIRECTIONS, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
-    app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
-    continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
-    meander, medallion, portrait, title, wreath,
+    app_icon, arrowhead, battle_air, battle_pose, cast_shadow, character, character_shadow,
+    combat_backdrop, continue_arrow, enemy, fret_corner, interact_bubble, item, laurel, meander,
+    medallion, portrait, title, wreath,
 )
-from systems.sprites.battle_poses import READY, STRIKE, STRUCK, WEAPONS
+from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
 from systems.sprites.coiffures import BEARDS as MAP_BEARDS
-from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
+from systems.sprites.creatures import CREATURES, enemy_frames, enemy_poses
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import from_grid
@@ -112,6 +113,26 @@ def test_the_jar_stands_on_top_of_the_figure():
         assert character(carrying, direction).get_bounding_rect().top > 0
 
 
+def test_children_are_smaller_and_a_hero_grows():
+    def height(look, *stature):
+        return character(look, "down", 0, *stature).get_bounding_rect().h
+
+    adult = Look(tunic=(200, 120, 80), age=30)
+    assert height(replace(adult, age=9)) < height(replace(adult, age=13)) < height(adult)
+    assert height(replace(adult, age=9)) > height(adult) * 0.7          # not a doll
+    grown = [height(PLAYER_LOOK, tall) for _, tall in content.combat_rules()["levels"]["stature"]]
+    assert grown == sorted(set(grown))                                  # every step can be seen
+
+
+@pytest.mark.parametrize("hair_style", HAIR_STYLES)
+def test_the_tallest_still_fits_its_frame(hair_style):
+    tallest = max(tall for _, tall in content.combat_rules()["levels"]["stature"])
+    look = Look(tunic=(200, 120, 80), hair_style=hair_style)
+    for direction in DIRECTIONS:
+        for frame in range(WALK_FRAMES + 1):
+            assert character(look, direction, frame, tallest).get_bounding_rect().top > 0
+
+
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
     assert has_pixels(character_shadow())
@@ -185,7 +206,7 @@ def test_portraits_show_moods(mood):
     assert pygame.image.tobytes(portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
 
 
-@pytest.mark.parametrize("pose", (READY, STRIKE, STRUCK))
+@pytest.mark.parametrize("pose", POSES)
 def test_kallinos_fights_with_every_weapon(pose):
     bare = battle_pose(PLAYER_LOOK, pose)
     assert has_pixels(cast_shadow(bare))
@@ -195,13 +216,45 @@ def test_kallinos_fights_with_every_weapon(pose):
         assert pygame.image.tobytes(armed, "RGBA") != pygame.image.tobytes(bare, "RGBA")
 
 
+def test_his_limbs_keep_their_length():
+    """The same boy in every pose: his thighs, shanks and near arm neither grow nor shrink."""
+    lengths = {}
+    for pose, stance in _STANCES.items():
+        hips = [(stance.pelvis[0] + aside, stance.pelvis[1] - 3) for aside in (6, -5)]
+        limbs = [(hips[0], *stance.near_leg[:2]), (hips[1], *stance.far_leg[:2]),
+                 (stance.shoulders[0], *stance.near_arm)]
+        lengths[pose] = [math.dist(a, b) for joints in limbs for a, b in zip(joints, joints[1:])]
+    for number, longest in enumerate(map(max, zip(*lengths.values()))):
+        for pose, limb in lengths.items():
+            assert limb[number] > 0.78 * longest, pose      # a little: it points towards us
+
+
+def test_he_breathes():
+    calm, full = battle_pose(PLAYER_LOOK), battle_pose(PLAYER_LOOK, breath=True)
+    assert pygame.image.tobytes(calm, "RGBA") != pygame.image.tobytes(full, "RGBA")
+
+
+@pytest.mark.parametrize("enemy_id", CREATURES)
+def test_every_pose_of_an_enemy_draws(enemy_id):
+    height = enemy(enemy_id).get_height()
+    for pose in enemy_poses(enemy_id):
+        for frame in range(enemy_frames(enemy_id, pose)):
+            picture = enemy(enemy_id, frame, pose)
+            assert has_pixels(picture) and has_pixels(cast_shadow(picture)), pose
+            assert picture.get_height() == height, pose     # its feet stay on the ground
+
+
+def test_what_hangs_in_the_air_draws():
+    for paint, steps in ((battle_air.dust_cloud, battle_air.CLOUD_STEPS),
+                         (battle_air.dust_clump, battle_air.CLUMPS),
+                         (battle_air.kicked_dust, battle_air.KICK_STEPS),
+                         (battle_air.voice_arc, battle_air.ARC_STEPS)):
+        assert all(has_pixels(paint(step)) for step in range(steps)), paint.__name__
+    for step in range(len(battle_air.TRAIL_STEPS)):         # one half goes behind his body
+        assert any(has_pixels(battle_air.swing_trail(step, 84, beside)) for beside in (True, False))
+
+
 def test_enemies_and_items():
-    for enemy_id in ENEMY_GENERATORS:
-        for frame in range(ENEMY_IDLE_FRAMES[enemy_id]):
-            assert has_pixels(enemy(enemy_id, frame))
-        idle = enemy(enemy_id)
-        for pose in POSES:                              # poses share the idle frame's canvas
-            assert enemy(enemy_id, pose=pose).get_size() == idle.get_size()
     assert has_pixels(enemy("not_drawn_yet"))           # placeholder blob
     for item_id in ITEM_GENERATORS:
         assert has_pixels(item(item_id))
@@ -216,7 +269,7 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
 
 
 def test_tiles_icons_and_scenes():
-    for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
+    for surface in (interact_bubble(), continue_arrow(), arrowhead(), laurel(), laurel(flip=True),
                     title.sky(), title.far_shore(), title.sea(), title.ship(),
                     title.headland()[0], title.foreground()[0]):
         assert has_pixels(surface)

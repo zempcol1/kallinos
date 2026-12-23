@@ -1,4 +1,4 @@
-"""Combat panels: name plates, bars, status icons, menus, messages, level-up card."""
+"""Combat panels: name plates, bars, status icons, menus, messages."""
 
 from __future__ import annotations
 
@@ -9,19 +9,16 @@ from typing import TYPE_CHECKING
 import pygame
 
 import settings as s
-from systems import content
-from systems.sprites import laurel, medallion
+from systems.sprites import laurel
 from systems.sprites.status_icons import status_icon
 from ui.portraits import draw_portrait
 from ui.widgets import (
-    draw_bar, draw_meander, draw_panel, draw_selection, draw_shadowed_text, font, hp_color,
-    wrap_text,
+    draw_bar, draw_panel, draw_selection, draw_shadowed_text, font, hp_color, wrap_text,
 )
 
 if TYPE_CHECKING:
     from entities.enemy import Enemy
     from entities.player import Player
-    from systems.progression import LevelUp
     from ui.battle_stage import Side
     from ui.menu import Menu
 
@@ -29,7 +26,6 @@ ENEMY_PANEL = pygame.Rect(20, 42, 300, 84)      # below the hint line
 PLAYER_PANEL = pygame.Rect(20, s.SCREEN_HEIGHT - 134, 388, 114)
 ACTION_PANEL = pygame.Rect(s.SCREEN_WIDTH - 246, s.SCREEN_HEIGHT - 232, 226, 212)
 LIST_PANEL = pygame.Rect(s.SCREEN_WIDTH - 384, s.SCREEN_HEIGHT - 278, 364, 258)
-LEVEL_PANEL = pygame.Rect(s.SCREEN_WIDTH // 2 - 210, 26, 420, 280)
 PADDING = 24                    # text to panel edge, clear of the painted lines
 MENU_ROW_HEIGHT = 33
 MENU_TEXT_X = 72                # option names, right of the laurel
@@ -40,11 +36,7 @@ BAR_HEIGHT = 10
 PLAYER_BAR_WIDTH = 118
 FACE_SIZE = 80                  # of the player's portrait
 CURSOR_SWAY_MS = 300
-LEVEL_WREATH = 40                # radius of the wreath on the level-up card
 STATUS_CHIP = (48, 28)            # a status icon with its turns, on a scrap of glaze
-
-STAT_NAMES = {"max_hp": "Max HP", "max_menos": "Max Menos", "attack": "Attack",
-              "defense": "Defense", "speed": "Speed"}
 
 
 @dataclass(frozen=True)
@@ -114,16 +106,24 @@ def draw_player_panel(surface: pygame.Surface, player: Player, level: int, side:
     _statuses(surface, side, (panel.x, panel.y - STATUS_CHIP[1] - 8))
 
 
-def _option(surface: pygame.Surface, panel: pygame.Rect, y: int, text: str, color: tuple,
-            selected: bool, time: float) -> None:
-    """One row of a menu; the selected one glows and has the laurel before it."""
+def _option(surface: pygame.Surface, panel: pygame.Rect, menu: Menu, index: int, line: int,
+            row: Row, time: float) -> None:
+    """An option on one line of a menu; the selected one glows and has the laurel before it."""
+    y = panel.y + PADDING + line * MENU_ROW_HEIGHT
+    selected = index == menu.selected
+    color = (s.COLOR_TEXT_DISABLED if not row.enabled
+             else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
+    area = menu.rects[index] = pygame.Rect(panel.x + PADDING - 4, y - 4,
+                                           panel.w - 2 * PADDING + 8, MENU_ROW_HEIGHT)
     if selected:
-        draw_selection(surface, pygame.Rect(panel.x + PADDING - 4, y - 4,
-                                            panel.w - 2 * PADDING + 8, MENU_ROW_HEIGHT - 2))
+        draw_selection(surface, pygame.Rect(area.topleft, (area.w, area.h - 2)))
         cursor = laurel(flip=True)
         sway = round(math.sin(time / CURSOR_SWAY_MS) * 2)
         surface.blit(cursor, cursor.get_rect(midright=(panel.x + MENU_TEXT_X - 6 + sway, y + 11)))
-    draw_shadowed_text(surface, text, font(30), (panel.x + MENU_TEXT_X, y), color)
+    draw_shadowed_text(surface, row.label, font(30), (panel.x + MENU_TEXT_X, y), color)
+    if row.note:
+        draw_shadowed_text(surface, row.note, font(24), (panel.right - PADDING, y + 4), color,
+                           anchor="topright")
 
 
 def draw_action_menu(surface: pygame.Surface, menu: Menu, disabled: set[str],
@@ -132,32 +132,22 @@ def draw_action_menu(surface: pygame.Surface, menu: Menu, disabled: set[str],
     panel = ACTION_PANEL
     draw_panel(surface, panel, ornate=True)
     for index, option in enumerate(menu.options):
-        y = panel.y + PADDING + index * MENU_ROW_HEIGHT
-        selected = index == menu.selected
-        color = (s.COLOR_TEXT_DISABLED if option in disabled
-                 else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
-        _option(surface, panel, y, option, color, selected, time)
+        _option(surface, panel, menu, index, index, Row(option, enabled=option not in disabled),
+                time)
 
 
 def draw_list_menu(surface: pygame.Surface, menu: Menu, rows: list[Row], time: float) -> None:
     """Skills or items: name, cost or count, and what the selected one does."""
     panel = LIST_PANEL
     draw_panel(surface, panel, ornate=True)
-    text_font = font(24)
     for line, (index, _) in enumerate(menu.window(LIST_ROWS)):
-        row = rows[index]
-        y = panel.y + PADDING + line * MENU_ROW_HEIGHT
-        selected = index == menu.selected
-        color = (s.COLOR_TEXT_DISABLED if not row.enabled
-                 else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
-        _option(surface, panel, y, row.label, color, selected, time)
-        draw_shadowed_text(surface, row.note, text_font, (panel.right - PADDING, y + 4), color,
-                           anchor="topright")
+        _option(surface, panel, menu, index, line, rows[index], time)
 
     rule_y = panel.y + PADDING + LIST_ROWS * MENU_ROW_HEIGHT
     pygame.draw.line(surface, s.COLOR_RULE, (panel.x + PADDING, rule_y),
                      (panel.right - PADDING, rule_y), 2)
     y = rule_y + 10
+    text_font = font(24)
     for text in wrap_text(rows[menu.selected].description, text_font, panel.w - 2 * PADDING)[:3]:
         draw_shadowed_text(surface, text, text_font, (panel.x + PADDING, y), s.COLOR_TEXT_LIGHT)
         y += text_font.get_linesize()
@@ -189,40 +179,3 @@ def draw_hint(surface: pygame.Surface, hint: str) -> None:
     draw_panel(surface, box)
     draw_shadowed_text(surface, hint, text_font, (box.centerx, box.centery + 1),
                        s.COLOR_TITLE_GOLD, anchor="center")
-
-
-def draw_level_up(surface: pygame.Surface, level_up: LevelUp) -> None:
-    """The card shown after a win that brought a new level: the number in a laurel wreath."""
-    small = font(24)
-    skills = [content.skills()[skill_id] for skill_id in level_up.skills]
-    panel = LEVEL_PANEL.copy()
-    panel.h = 212 + len(level_up.stats) * 28 + len(skills) * 78
-    draw_panel(surface, panel, ornate=True)
-    prize = medallion(LEVEL_WREATH)
-    crown = prize.get_rect(midtop=(panel.centerx, panel.y + 12))
-    surface.blit(prize, crown)
-    draw_shadowed_text(surface, str(level_up.level), font(56), crown.center, s.COLOR_TITLE_GOLD,
-                       anchor="center")
-    draw_shadowed_text(surface, f"You have reached level {level_up.level}", small,
-                       (panel.centerx, crown.bottom + 4), s.COLOR_TEXT_LIGHT, anchor="midtop")
-    draw_meander(surface, pygame.Rect(panel.x + PADDING, crown.bottom + 30,
-                                      panel.w - 2 * PADDING, 20))
-    y = crown.bottom + 62
-    for stat, (old, new) in level_up.stats.items():
-        draw_shadowed_text(surface, STAT_NAMES.get(stat, stat), small, (panel.x + 70, y),
-                           s.COLOR_SAND)
-        draw_shadowed_text(surface, str(old), small, (panel.right - 146, y),
-                           s.COLOR_TEXT_DIM, anchor="topright")
-        draw_shadowed_text(surface, str(new), small, (panel.right - 70, y),
-                           s.COLOR_TEXT_LIGHT, anchor="topright")
-        pygame.draw.polygon(surface, s.COLOR_ACCENT_GOLD,
-                            [(panel.right - 134, y + 2), (panel.right - 124, y + 7),
-                             (panel.right - 134, y + 12)])
-        y += 28
-    for skill in skills:
-        draw_shadowed_text(surface, f"New skill: {skill['name']}", small,
-                           (panel.centerx, y + 6), s.COLOR_TITLE_GOLD, anchor="midtop")
-        for i, text in enumerate(wrap_text(skill["description"], small, panel.w - 48)[:2]):
-            draw_shadowed_text(surface, text, small, (panel.centerx, y + 30 + i * 22),
-                               s.COLOR_TEXT_LIGHT, anchor="midtop")
-        y += 78

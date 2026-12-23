@@ -141,9 +141,9 @@ def test_the_closest_of_several_things_is_used(play, rooms):
 def test_the_intro_toast_shows_on_the_first_visit_only(play, rooms):
     rooms["hall"]["intro_toast"] = "The next morning..."
     enter(play, "hall")
-    assert play.scene._current_toast() == "The next morning..."
+    assert play.scene._toasts.current.text == "The next morning..."
     enter(play, "hall")
-    assert play.scene._current_toast() is None
+    assert play.scene._toasts.current is None
 
 
 def test_leaving_through_a_door_starts_no_other_scene(play, rooms):

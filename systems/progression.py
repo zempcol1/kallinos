@@ -1,6 +1,7 @@
-"""Levels: the XP curve, stat growth and which skills come with a level.
+"""Levels: the XP curve, how stats and the hero himself grow, which skills come with a level.
 
-The numbers live in ``combat.json`` ("levels") and ``skills.json`` (each
+The numbers live in ``combat.json`` ("levels"; its ``stature`` lists from which level on he is
+how tall, as a share of a grown-up) and ``skills.json`` (each
 skill's ``level``; skills without one are taught by the story).
 """
 
@@ -17,11 +18,29 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LevelUp:
-    """One level gained: ``stats`` maps a stat to its (old, new) value."""
+    """One level gained: ``stats`` maps a stat to its (old, new) value.
+
+    ``taller`` tells that he has grown so much that it shows on the map.
+    """
 
     level: int
     stats: dict[str, tuple[int, int]] = field(default_factory=dict)
     skills: list[str] = field(default_factory=list)
+    taller: bool = False
+
+
+@dataclass(frozen=True)
+class XpBar:
+    """A stretch of the way through one ``level``: from ``start`` to ``end`` of ``needed`` XP."""
+
+    level: int
+    start: int
+    end: int
+    needed: int
+
+    def share(self, t: float) -> float:
+        """How full the bar is (0 to 1) after the part ``t`` of this gain."""
+        return min(1.0, (self.start + (self.end - self.start) * t) / self.needed)
 
 
 def xp_to_next(level: int) -> int:
@@ -36,14 +55,29 @@ def skills_at(level: int) -> list[str]:
             if skill.get("level") == level]
 
 
+def stature(level: int) -> float:
+    """How tall the hero is at a level, as a share of a grown-up."""
+    steps = content.combat_rules()["levels"]["stature"]
+    return max(tall for since, tall in steps if level >= since)
+
+
+def xp_bars(player: Player, amount: int) -> list[XpBar]:
+    """How ``amount`` XP will fill the bar: once per level it completes, then the rest."""
+    top = content.combat_rules()["levels"]["max"]
+    level, start, needed = player.level, player.xp, player.xp_to_next
+    bars = []
+    while start + amount >= needed and level < top:
+        bars.append(XpBar(level, start, needed, needed))
+        amount -= needed - start
+        level, start, needed = level + 1, 0, xp_to_next(level + 1)
+    return [*bars, XpBar(level, start, start + amount, needed)]
+
+
 def gain_xp(player: Player, amount: int) -> list[LevelUp]:
     """Give XP; returns the levels gained. A level up also restores all HP."""
-    top = content.combat_rules()["levels"]["max"]
-    player.xp += amount
-    gained = []
-    while player.xp >= player.xp_to_next and player.level < top:
-        player.xp -= player.xp_to_next
-        gained.append(_level_up(player))
+    *full, last = xp_bars(player, amount)
+    gained = [_level_up(player) for _ in full]
+    player.xp = last.end
     return gained
 
 
@@ -64,4 +98,5 @@ def _level_up(player: Player) -> LevelUp:
             changes[stat] = (old, old + gain)
     player.hp = player.max_hp
     learned = [skill_id for skill_id in skills_at(player.level) if player.learn_skill(skill_id)]
-    return LevelUp(player.level, changes, learned)
+    return LevelUp(player.level, changes, learned,
+                   taller=stature(player.level) > stature(player.level - 1))

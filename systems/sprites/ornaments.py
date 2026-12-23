@@ -170,6 +170,38 @@ def medallion(radius: int = 78) -> pygame.Surface:
     return surf
 
 
+SILVER = Ramp((52, 46, 60), (98, 94, 108), (150, 148, 156), (202, 200, 200), (244, 242, 232))
+_OWL = (".o....o.....",           # Athena's owl looks at you, an olive sprig beside it
+        ".oooooo..l..",
+        "okkookko.ll.",
+        "okKookKol...",
+        ".ookkoo..l..",
+        ".oOooOoo....",
+        ".oOOoOOo....",
+        "..oOOoOoo...",
+        "...oooo.oo..",
+        "...k.k......")
+
+
+@cached
+def coin(radius: int = 12) -> pygame.Surface:
+    """A silver drachma with Athena's little owl."""
+    pic = Picture(2 * radius + 2, 2 * radius + 2)
+    middle = radius + 1
+    y, x = grid(pic.shape)
+    away = np.hypot(x - middle, y - middle)
+    across = ((middle - x) + (middle - y)) / radius         # towards the light
+    field = tones(0.36 - 0.12 * across, SILVER, steps=9)    # the hollow of the stamp
+    rim = tones(0.62 + 0.3 * across, SILVER, steps=9)
+    pic.paint(away < radius, np.where((away > radius - 2.4)[..., None], rim, field))
+    pic.outline(0.6, 0.2)
+    surf = pic.surface()
+    owl = from_grid(_OWL, {"o": SILVER.glow, "O": SILVER.light, "k": SILVER.deep,
+                           "K": SILVER.glow, "l": SILVER.light})
+    surf.blit(owl, (middle - 5, middle - 5))
+    return surf
+
+
 @cached
 def laurel(flip: bool = False) -> pygame.Surface:
     """A golden laurel sprig, the menu cursor: its leaves sweep left, towards the option

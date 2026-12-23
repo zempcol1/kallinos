@@ -30,6 +30,8 @@ class Action:
         cost: Menos it takes (skills).
         first: goes before everything else, whatever the speeds.
         sound: effect played as it starts.
+        motion: how it looks, one of ``MOTIONS`` in ``ui/battle_motions.py``; without it, what
+            the action does decides.
     """
 
     text: str = ""
@@ -45,6 +47,7 @@ class Action:
     cost: int = 0
     first: bool = False
     sound: str | None = None
+    motion: str | None = None
 
     @classmethod
     def from_data(cls, data: dict, **overrides) -> Action:

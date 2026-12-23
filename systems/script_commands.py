@@ -306,8 +306,8 @@ def _give_item(run: ScriptRunner, item: str, count: int = 1, quiet: bool = False
         data = run.scene.give_item(item)
     if not quiet:
         amount = f" x{count}" if count > 1 else ""
-        run.scene.show_toast(f"Received {data['name']}{amount}")
-        run.audio.play("pickup")
+        run.scene.show_find(item)
+        run.scene.show_toast(f"Received {data['name']}{amount}", "pickup")
 
 
 @command("take_item", item=ITEM, count=AMOUNT)
@@ -325,8 +325,7 @@ def _give_xp(run: ScriptRunner, amount: int) -> None:
 def _learn_skill(run: ScriptRunner, skill: str) -> None:
     """A combat skill the story teaches."""
     if run.player.learn_skill(skill):
-        run.scene.show_toast(f"Learned {content.skills()[skill]['name']}")
-        run.audio.play("chime")
+        run.scene.show_toast(content.skills()[skill]["name"], "level_up", heading="New skill")
 
 
 @command("heal", amount=HEALING)

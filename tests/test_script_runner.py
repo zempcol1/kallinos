@@ -155,6 +155,20 @@ def test_choice_takes_the_picked_branch(play, world):
     assert done and play.game.session.get_flag("helped") == "doros"
 
 
+def test_answers_can_be_clicked(play, world):
+    enter(play)
+    run(play, {"choice": [["Yes", [{"set_flag": "said", "value": "yes"}]],
+                          ["No", [{"set_flag": "said", "value": "no"}]]], "ask": ["Niko", "Well?"]})
+    play.step()
+    play.click((5, 5))                  # finishes the typing
+    play.click((5, 5))                  # beside the answers: still waiting
+    assert play.state == "Dialogue"
+    play.click(play.game.state_machine.current._options.rects[1].center)
+    assert play.state == "Exploration" and play.game.session.get_flag("said") == "no"
+    play.click((480, 270))              # nothing on the map answers to the mouse
+    assert play.state == "Exploration"
+
+
 def test_a_line_can_change_the_face_of_its_speaker(play, world, monkeypatch):
     moods = []
     monkeypatch.setattr("states.dialogue.draw_portrait",
@@ -212,7 +226,9 @@ def test_items_xp_and_healing(play, world):
     run(play, {"heal": "full"})
     assert player.hp == player.max_hp
     run(play, {"give_xp": player.xp_to_next})
-    assert player.level == 2 and play.scene._toasts[-1] == "Level 2!"
+    news = [toast.text for toast in play.scene._toasts._waiting]
+    assert player.level == 2 and "Level 2!" in news
+    assert len(news) > news.index("Level 2!") + 1           # the skill that comes with it
 
 
 def test_screen_effects_play_out_and_leave_no_trace(play, world):
@@ -242,7 +258,7 @@ def test_winning_a_fight_goes_on(play, world, monkeypatch):
     assert play.state == "Combat"
     play.step(60)
     play.game.state_machine.current._battle.enemy.hp = 1
-    play.press(pygame.K_RETURN, settle=160)
+    play.press(pygame.K_RETURN, settle=300)             # the blow, then the spoils
     play.press(pygame.K_RETURN, settle=5)
     assert play.state == "Exploration"
     assert play.game.session.get_flag("result") == "won"

@@ -7,7 +7,8 @@ field of rounded limbs, painted over what is there in a few flat tones of the ma
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from typing import NamedTuple
 
 import numpy as np
@@ -28,6 +29,7 @@ class Space(NamedTuple):
     width: int
     height: int
     sole: int = 2                   # px kept free below the ground line, for the contour
+    middle: int | None = None       # px from the left edge to where the figure stands
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -35,7 +37,8 @@ class Space(NamedTuple):
 
     def at(self, x: float, up: float) -> Spot:
         """A point of the figure on the canvas."""
-        return self.width / 2 + x, self.height - self.sole - up
+        middle = self.width / 2 if self.middle is None else self.middle
+        return middle + x, self.height - self.sole - up
 
     def form(self, *paths: Path) -> Array:
         """Rounded limbs grown together, as a height field."""
@@ -58,6 +61,26 @@ class Model:
     def __init__(self, space: Space) -> None:
         self.space = space
         self.pic = Picture(space.width, space.height)
+
+    def at(self, x: float, up: float) -> Spot:
+        return self.space.at(x, up)
+
+    def form(self, *paths: Path) -> Array:
+        return self.space.form(*paths)
+
+    @contextmanager
+    def part(self, middle: Spot, width: int, height: int) -> Iterator[None]:
+        """Work only on a part of the picture around a spot, which is much quicker."""
+        whole, space = self.pic, self.space
+        x, y = space.at(*middle)
+        left = min(max(0, round(x - width / 2)), space.width - width)
+        top = min(max(0, round(y - height / 2)), space.height - height)
+        self.pic, *corner = whole.cut(left, top, width - 1, height - 1)
+        self.space = Space(width, height, height - space.height + space.sole + top,
+                           space.width // 2 - left)
+        yield
+        whole.put(self.pic, *corner)
+        self.pic, self.space = whole, space
 
     def lay(self, field: Array, colors: Sequence[Color], *, dim: float = 0.0, relief: float = 0.8,
             texture: Array | float = 0.0, where: Array | None = None, shadow: float = 0.34,

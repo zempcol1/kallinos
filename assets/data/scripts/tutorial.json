@@ -11,7 +11,7 @@
       {"say": [
         ["Niko", "I'm telling you, something lives behind that boulder."],
         ["Niko", "I heard it last night... a wet, slapping sound."],
-        ["Doros", "You heard a fish flopping in the creek. Sit down."],
+        ["Doros", "You heard a wave slapping the rocks. We live by the sea. Sit down."],
         ["Niko", "Watch. I'll prove it."],
         ["Doros", "Niko, wait--", "afraid"]
       ]},
@@ -56,8 +56,8 @@
         ["Doros", "Brave. Stupid, but brave.", "laughing"]
       ]},
 
-      {"play_sfx": "chime"},
-      {"shimmer": "athenas_olive", "ms": 2000},
+      {"play_sfx": "shimmer"},
+      {"shimmer": "athenas_olive", "ms": 2600},
       "fade_out",
       {"title_card": "Chapter I", "subtitle": "A Morning in Kyrillos",
        "to_map": "kallinos_house", "spawn": "bed"}

@@ -8,6 +8,7 @@ from systems.sprites.looks import Look
 from systems.sprites.vase_brush import (CLAY, CLAY_PALE, CREAM, GOLD, HONEY, INK, RED, Point,
                                         Points, Vase, curve)
 
+
 def _shoulders(vase: Vase, slim: float) -> None:
     """The bare neck and shoulders under the clothes."""
     vase.fill(curve([(37 + slim, 54), (37 + slim, 68), (35.6 + slim, 78), (29, 84.4), (19, 87.6),
@@ -48,7 +49,8 @@ def _himation(vase: Vase, look: Look) -> None:
     edge = curve([(56, 77), (55, 84), (48, 91), (37, 96), (25, 101)])
     vase.fill([*edge, *curve([(92, 101), (88, 92), (80, 86), (69, 82.4), (56, 77)])], CLAY_PALE)
     _folds(vase, ((62, 82), (62.6, 88), (56, 95), (45, 101)),
-           ((67, 83), (69, 90), (65, 96), (58, 101)), ((73, 85), (77, 91), (75, 97), (71, 101)), ((80, 87), (85, 93), (84, 101)))
+           ((67, 83), (69, 90), (65, 96), (58, 101)),
+           ((73, 85), (77, 91), (75, 97), (71, 101)), ((80, 87), (85, 93), (84, 101)))
     vase.line(edge, 5.6, INK)
     vase.line(edge, 3.8, RED)
 

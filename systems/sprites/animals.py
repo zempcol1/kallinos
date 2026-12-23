@@ -9,8 +9,8 @@ import numpy as np
 import pygame
 
 import settings as s
-from systems.sprites import greenery
 from systems.sprites.foliage import Leaves
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Array, Picture, blur, distance, dome, fractal, grid, light, limb, limbs, noise, polygon,
     speckle, tones,
@@ -424,11 +424,11 @@ def _bird(pic: Picture, colors: Ramp, head: float, step: int, seed: int) -> None
     if not chick:
         up = 1.9 * k
         for dx in ((-1, 0, 1, 2) if cock else (0, 1)):
-            greenery.dot(pic, hx + dx - 0.6 - 0.5 * turn, hy - up - (dx == 0), COMB)
-        greenery.dot(pic, hx - 1.4 + 0.6 * turn, hy + 1.6, COMB)
+            dot(pic, hx + dx - 0.6 - 0.5 * turn, hy - up - (dx == 0), COMB)
+        dot(pic, hx - 1.4 + 0.6 * turn, hy + 1.6, COMB)
         if cock:
-            greenery.dot(pic, hx - 1.4, hy + 2.6, (142, 46, 46))
-    greenery.dot(pic, hx - 0.8, hy - 0.4, INK)
+            dot(pic, hx - 1.4, hy + 2.6, (142, 46, 46))
+    dot(pic, hx - 0.8, hy - 0.4, INK)
 
 
 def hens_footprint(w: int, h: int) -> list[Rect]:
@@ -490,9 +490,9 @@ def dog(w: int = 1, h: int = 1, variant: int = 0, frame: int = 0) -> pygame.Surf
 
     pic.outline(0.45, 0.14)
     for dx, dy in ((1, -4), (2, -4), (2, -3)):                              # nose
-        greenery.dot(pic, cx + dx, base + dy, INK)
+        dot(pic, cx + dx, base + dy, INK)
     for dx, dy in ((-5, -6), (-4, -5.4), (-3, -5.4)):                       # a closed eye
-        greenery.dot(pic, cx + dx, base + dy, HOUND.deep)
+        dot(pic, cx + dx, base + dy, HOUND.deep)
     return pic.surface()
 
 
@@ -544,17 +544,17 @@ def cat(w: int = 1, h: int = 1, variant: int = 0, frame: int = 0) -> pygame.Surf
         tip = (hx + 3.7 * side, hy - 5.8)
         ear = polygon(shape, [(hx + 0.8 * side, hy - 2.8), tip, (hx + 4.7 * side, hy - 0.8)])
         pic.paint(ear, tones(0.52 - 0.10 * side, TABBY, shape=shape))
-        greenery.dot(pic, hx + 3.2 * side, hy - 3.4, (164, 112, 94))
+        dot(pic, hx + 3.2 * side, hy - 3.4, (164, 112, 94))
     there = coat(skull, -0.04)
     pic.paint(there & (y > hy + 1) & (np.abs(x - hx) < 2.4), CREAM.light, 0.8)
     pic.paint(lay(((-7.6, -1.2, 1.5), (-4.6, -1.0, 1.5))) > 0.5, tones(0.62, CREAM, shape=shape))
     pic.outline(0.45, 0.16)
     ix, iy = int(hx), int(hy)
     for dx, dy in ((-3, 0), (-2, 1), (1, 1), (2, 0)):       # eyes shut against the light
-        greenery.dot(pic, ix + dx, iy + dy, TABBY.deep)
-    greenery.dot(pic, ix - 0.5, iy + 2, (176, 104, 94))
+        dot(pic, ix + dx, iy + dy, TABBY.deep)
+    dot(pic, ix - 0.5, iy + 2, (176, 104, 94))
     for dx in (-1, 1):                              # the marks on its forehead
-        greenery.dot(pic, ix + dx, iy - 3, TABBY.dark)
+        dot(pic, ix + dx, iy - 3, TABBY.dark)
     return pic.surface()
 
 

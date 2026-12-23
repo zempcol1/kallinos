@@ -12,9 +12,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery
+from systems.sprites.marks import front_of, shifted
 from systems.sprites.paint import (
     Array, Picture, Shape, dome, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
@@ -126,8 +128,7 @@ def fit(shape: Shape, blocks: Sequence[Block], *seed: object, warp: float = 1.0,
 
 
 def stonework(stones: Stones, *seed: object, colors: tuple[Ramp, ...] = FIELDSTONES,
-              bevel: float = 2.8, joint: float = 0.55, bright: float = 0.0
-              ) -> tuple[Array, Array]:
+              bevel: float = 2.8, bright: float = 0.0) -> tuple[Array, Array]:
     """The colors of fitted stones and where they are (the rest is joint).
 
     Every stone gets its own kind, brightness, lean and a broken facet or two.
@@ -139,6 +140,7 @@ def stonework(stones: Stones, *seed: object, colors: tuple[Ramp, ...] = FIELDSTO
     dx, dy = x - stones.of(0), y - stones.of(1)
     owner = stones.owner
 
+    joint = 0.55                                # how much of a stone's rim the mortar takes
     inside = np.clip((stones.depth - joint + 0.4) / bevel, 0, 1)
     height = bevel * 0.8 * np.sqrt(1 - (1 - inside) ** 2)
     for _ in range(2):                          # flat breaks across the round of the stone
@@ -184,7 +186,7 @@ def _first(mask: Array) -> Array:
 # ── Terraces ─────────────────────────────────────────────────────────────────
 
 @cached
-def terrace_wall(w: int, h: int, variant: int = 0) -> object:
+def terrace_wall(w: int = 8, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A dry-stone wall that holds up a field: the grass of the field hangs over its top.
 
     1 or 2 tiles high. The strip above the capstones is left open for the ground up there.
@@ -200,16 +202,13 @@ def terrace_wall(w: int, h: int, variant: int = 0) -> object:
     course = stones.of(4)
     cap = course == course.max()
     # Slabs on top show their upper side: paler, with a worn front edge
-    _, x = grid(pic.shape)
-    y = grid(pic.shape)[0]
+    y, _ = grid(pic.shape)
     upper = cap & (y < stones.of(1) - 0.05 * stones.of(3))
     color = mix(color, (226, 210, 174), np.where(upper, 0.20, 0.0))
     # Some stones are missing: a dark hole where a caper or a lizard lives
-    for index in range(len(blocks)):
-        cx, cy, hw, hh, row = blocks[index]
-        if 0 < row < course.max() and hw < 9 and dice.random() < 0.07:
-            hole = stones.owner == index
-            body = body & ~hole
+    for index, (_, _, half, _, row) in enumerate(blocks):
+        if 0 < row < course.max() and half < 9 and dice.random() < 0.07:
+            body = body & (stones.owner != index)
     hull = _hull(body)
     pic.paint(hull, joints(pic.shape, *seed))
     pic.paint(body, color)
@@ -267,7 +266,7 @@ def terrace_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 
 @cached
-def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Steps of rough slabs that lead up through a terrace wall of the same height."""
     pic = Picture(w * T, h * T)
     seed = ("steps", w, h, variant)
@@ -308,9 +307,7 @@ def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> object:
             cy -= hh * 1.75
         cheek = fit(pic.shape, blocks, "cheek", side, *seed)
         color, body = stonework(cheek, "cheek", side, *seed, bright=0.02)
-        shadow = np.zeros(pic.shape, bool)
-        shadow[1:, 2:] = body[:-1, :-2]
-        pic.shade(shadow & pic.mask, 0.38)
+        pic.shade(shifted(body, 2, 1) & pic.mask, 0.38)
         pic.paint(grow(body) & (cheek.depth > -0.6), joints(pic.shape, "cheek", *seed))
         pic.paint(body, color)
     pic.outline(0.42, 0.12)
@@ -331,7 +328,7 @@ def steps_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 # ── Garden wall ──────────────────────────────────────────────────────────────
 
-Links = tuple[bool, bool, bool, bool]
+Links = tuple[bool, bool, bool, bool]   # (north, east, south, west): where the wall goes on
 
 _WALL_HIGH = 14                     # px the garden wall stands up
 _WALL_THICK = 10                    # how thick it is seen from the front, on the ground,
@@ -356,7 +353,7 @@ def _field_plan(links: Links) -> list[tuple[float, float, float, float]]:
 
 
 @cached
-def field_wall(links: Links, variant: int = 0) -> object:
+def field_wall(links: Links, variant: int = 0) -> pygame.Surface:
     """One tile of a low loose garden wall; ``links`` = (north, east, south, west)."""
     pic = Picture(T, T)
     y, x = grid(pic.shape)
@@ -375,10 +372,7 @@ def field_wall(links: Links, variant: int = 0) -> object:
         arm = (x > T / 2 - half + drift[:, 1][:, None]) & (x < T / 2 + half + drift[:, 2][:, None])
         arm &= (y < T if south else y < back + _WALL_THICK) & (y > (0 if north else back))
     crown = beam | arm
-    face = np.zeros(pic.shape, bool)
-    for drop in range(1, _WALL_HIGH + 1):
-        face[drop:] |= crown[:-drop]
-    face &= ~crown
+    face = front_of(crown, _WALL_HIGH)
 
     face_blocks = _shared_blocks((7.0, 11.0), _WALL_FOOT - _WALL_HIGH - 0.5, _WALL_FOOT + 1.5,
                                  "face", *seed)
@@ -402,12 +396,10 @@ def field_wall(links: Links, variant: int = 0) -> object:
         turned = arm & ~beam & (x > T / 2 + half - 2.4 + drift[:, 2][:, None])
         pic.shade(turned, 0.30)
         lit = arm & ~beam & (x < T / 2 - half + 1.6 + drift[:, 1][:, None])
-        pic.color = np.where(lit[..., None], mix(pic.color, FIELDSTONES[0].glow, 0.22), pic.color)
-    lip = np.zeros(pic.shape, bool)
-    lip[1:] = crown[:-1]
-    pic.shade(lip & face, 0.36)
+        pic.paint(lit, FIELDSTONES[0].glow, 0.22)
+    pic.shade(shifted(crown, 0, 1) & face, 0.36)
     pic.shade(face & (y > _WALL_FOOT - 4), 0.2)
-    _rim(pic, links)
+    outline_tile(pic, links, 0.42, 0.14)
     dice = rng("weeds", *links, variant)
     for _ in range(int(dice.integers(0, 3))):
         gx = 6 + dice.random() * 20
@@ -495,8 +487,8 @@ def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: ob
     return blocks
 
 
-def _rim(pic: Picture, links: Links) -> None:
-    """``Picture.outline`` for a tile: no rim where the wall goes on."""
+def outline_tile(pic: Picture, links: Links, strength: float, lit: float) -> None:
+    """``Picture.outline`` for a tile: no rim where its neighbours go on."""
     north, east, south, west = links
     big = Picture(T + 2, T + 2)
     big.color[1:-1, 1:-1], big.alpha[1:-1, 1:-1] = pic.color, pic.alpha
@@ -506,7 +498,7 @@ def _rim(pic: Picture, links: Links) -> None:
     for on, there, here in ((west, 0, 1), (east, -1, -2)):
         if on:
             big.alpha[:, there] = big.alpha[:, here]
-    big.outline(0.42, 0.14)
+    big.outline(strength, lit)
     pic.color = big.color[1:-1, 1:-1]
 
 

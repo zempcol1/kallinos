@@ -9,9 +9,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery
+from systems.sprites import joinery
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
 )
@@ -63,7 +65,7 @@ def cloth(pic: Picture, where: Array, across: Array, along: Array, value: Array,
     its folds. ``worn`` (0 to 1) lets the dye fade in patches.
     """
     shape = pic.shape
-    across, along = across + 700, along
+    across = across + 700
     rib = 0.045 * (np.floor(across) % 2) - 0.03 * (np.floor(along) % 2)
     value = value + rib + 0.10 * (fractal(shape, (3, 13), "yarn", *seed) - 0.5)
     grain = speckle(shape, "wool", *seed, stretch=(1, 2))
@@ -121,22 +123,22 @@ def _owl(pic: Picture, cx: int, top: int, end: Array, value: Array) -> None:
             px, py = cx - len(half) + column, top + row
             if mark != "." and py < end[px] - 0.5:
                 bright = value[py, px] + 0.05 * ((px + py) % 2) + (0.14 if mark in "w" else 0)
-                greenery.dot(pic, px, py, greenery.ramp_color(dyes[mark], bright))
+                dot(pic, px, py, ramp_color(dyes[mark], bright))
 
 
-def _sprig(pic: Picture, x: int, y: int, end: Array) -> None:
+def _sprig(pic: Picture, x: int, y: int) -> None:
     """The olive twig beside Athena's owl."""
     for step in range(12):
-        greenery.dot(pic, x + step // 4, y + step, OLIVE.dark)
+        dot(pic, x + step // 4, y + step, OLIVE.dark)
         if step % 3 == 0:
             for side in (-1, 1):
                 for reach in (1, 2):
-                    greenery.dot(pic, x + step // 4 + side * reach, y + step - reach,
-                                 OLIVE.mid if side < 0 else OLIVE.dark)
+                    dot(pic, x + step // 4 + side * reach, y + step - reach,
+                        OLIVE.mid if side < 0 else OLIVE.dark)
 
 
 @cached
-def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
+def loom(w: int = 3, h: int = 4, variant: int = 0) -> pygame.Surface:
     """An upright loom leaning on the wall: cloth grows down from its beam, weights pull the warp.
 
     The owl on it is finished down to its belly; its feet are still to come.
@@ -188,7 +190,7 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
         cloth(pic, side, across, along, value - 0.04, MADDER, (), *seed)
     middle = (x0 + x1) // 2
     _owl(pic, middle, top + 22, woven, value)
-    _sprig(pic, middle - 21, top + 26, woven)
+    _sprig(pic, middle - 21, top + 26)
     pic.paint(sheet & (y > woven[None, :] - 1.4), FLEECE.glow)
     pic.shade((x > x0) & (x < x1) & (y >= woven[None, :]) & (y < woven[None, :] + 2), 0.4)
 
@@ -203,13 +205,13 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
                      "rod", py, *seed)
     for tie in range(int(x0) + 3, int(x1) - 1, 4):          # the heddles that lift the threads
         for dy, tone in ((-2, 0.75), (-1, 0.9), (0, 0.7), (1, 0.5)):
-            greenery.dot(pic, tie, int(foot - 32 + dy), greenery.ramp_color(FLEECE, tone))
+            dot(pic, tie, int(foot - 32 + dy), ramp_color(FLEECE, tone))
     pic.shade(box(shape, x0, top + 3, x1 - x0, 3), 0.4)
     joinery.pole(pic, [(left - 6, top + 0.6, 3.1), (right + 6, top - 0.4, 3.1)], "beam", *seed,
                  colors=joinery.SMOKED)
     for tie in range(int(x0) + 2, int(x1), 5):              # the cloth is sewn to the beam
         for dy, tone in ((-2, 0.9), (-1, 0.95), (0, 0.8), (1, 0.6), (2, 0.4)):
-            greenery.dot(pic, tie + (dy < 0), int(top + dy), greenery.ramp_color(FLEECE, tone))
+            dot(pic, tie + (dy < 0), int(top + dy), ramp_color(FLEECE, tone))
     for px in (left, right):                                # rope around the crossings
         for turn in range(3):
             line = [(px - 3.4, top + 1 - turn * 1.8), (px + 3.4, top - 1 - turn * 1.8 + 2)]
@@ -252,7 +254,7 @@ def ball(pic: Picture, cx: float, cy: float, r: float, dye: Ramp, *seed: object)
 
 
 @cached
-def wool_basket(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def wool_basket(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The kalathos: a basket narrow at the foot, full of yarn, a spindle stuck in it."""
     pic = Picture(w * T, h * T)
     seed = ("wool", variant)
@@ -313,7 +315,7 @@ _MATS = (       # field, stripes at both ends (from the end inwards)
 
 
 @cached
-def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
+def rug(w: int = 3, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A flat woven mat, trodden thin in the middle, its ends knotted into fringes.
 
     Variants 0 to 2 are wool (blue, red, undyed), every fourth one is plaited from rushes.
@@ -340,9 +342,9 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
             reach = 3 + 2.5 * dice.random()
             for step in range(int(reach) + 1):
                 px = edge + out * step + pull[row, 0] + skew[row, 0]
-                greenery.dot(pic, round(px - 0.5), round(row + sag[int(edge) - (out > 0)]
-                                                         + (dice.random() - 0.5) * step * 0.4),
-                             greenery.ramp_color(FLEECE, 0.62 - 0.12 * step * (out > 0)))
+                dot(pic, round(px - 0.5), round(row + sag[int(edge) - (out > 0)]
+                                                + (dice.random() - 0.5) * step * 0.4),
+                    ramp_color(FLEECE, 0.62 - 0.12 * step * (out > 0)))
     waves = 1.8 * fractal(shape, (16, 22), "waves", *seed)
     value = light(waves) - 0.08
     stripes = [*ends, *((long - b, long - a, kind, dye) for a, b, kind, dye in ends)]
@@ -351,16 +353,15 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
                                                                ends[1][3]),
                 (middle + 7, middle + 9, "line", ends[0][3])]
     cloth(pic, where, across, along, value, field, stripes, *seed, worn=0.8)
-    dusty = mix(pic.color, WALNUT.light, 0.14)
-    pic.color = np.where(where[..., None], dusty, pic.color)
+    pic.paint(where, WALNUT.light, 0.14)                    # dusty
     trodden = dome(shape, shape[1] * 0.48, shape[0] * 0.55, long * 0.36, wide * 0.42)
     thin = where & (trodden + 0.9 * (fractal(shape, 6, "thin", *seed) - 0.5) > 0.62)
-    pic.color = np.where(thin[..., None], mix(pic.color, FLEECE.dark, 0.34), pic.color)
+    pic.paint(thin, FLEECE.dark, 0.34)
     pic.outline(0.34, 0.10)
     return pic.surface()
 
 
-def _rush_mat(w: int, h: int, variant: int) -> object:
+def _rush_mat(w: int, h: int, variant: int) -> pygame.Surface:
     """A mat plaited from rushes, for sitting on the floor: ragged, a corner turned up."""
     pic = Picture(w * T, h * T)
     seed = ("rushes", w, h, variant)

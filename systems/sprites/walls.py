@@ -13,6 +13,7 @@ import numpy as np
 
 from systems.sprites import joinery, roofing
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
 )
@@ -83,14 +84,14 @@ def wall(pic: Picture, left: int, right: int, top: Array, base: int, *seed: obje
     shell = ~bare
     pic.paint(where, np.where(bare[..., None], color, lime))
     # The shell of lime has a thickness: it shades the bricks below it and has a lit rim
-    shaded = bare & (_shifted(shell, 1, 0) | _shifted(shell, 0, 1) | _shifted(shell, 1, 1))
+    shaded = bare & (shifted(shell, 0, 1) | shifted(shell, 1, 0) | shifted(shell, 1, 1))
     pic.shade(where & shaded, 0.40)
-    rim = shell & (_shifted(bare, -1, 0) | _shifted(bare, 0, -1))
-    pic.color = np.where((where & rim)[..., None], mix(pic.color, wash.glow, 0.45), pic.color)
+    rim = shell & (shifted(bare, 0, -1) | shifted(bare, -1, 0))
+    pic.paint(where & rim, wash.glow, 0.45)
 
     # Cracks run out of the worn places
     dice = rng("cracks", *seed)
-    for wx, wy, rx, ry in worn:
+    for wx, wy, _, ry in worn:
         cx, cy, angle = wx, wy + ry * 0.6, 1.0 + dice.random()
         points = [(cx, cy)]
         for _ in range(4):
@@ -114,20 +115,6 @@ def socle(pic: Picture, left: int, right: int, base: int, *seed: object) -> None
     foot.paint(whole & stones, color)
     foot.outline(0.4, 0.0)
     pic.stamp(foot, left - 4, base - SOCLE - 3)
-
-
-def _shifted(mask: Array, down: int, right: int) -> Array:
-    """The mask moved by a pixel or so; what comes in from outside is empty."""
-    moved = np.roll(mask, (down, right), (0, 1))
-    if down > 0:
-        moved[:down] = False
-    elif down < 0:
-        moved[down:] = False
-    if right > 0:
-        moved[:, :right] = False
-    elif right < 0:
-        moved[:, right:] = False
-    return moved
 
 
 def eave_shade(pic: Picture, edge: Array, left: int, right: int, depth: float,
@@ -183,8 +170,7 @@ def splashed(pic: Picture, left: int, right: int, base: int, *seed: object) -> N
     up = base - y
     reach = 9 + 15 * fractal(shape, (99, 9), "splash", *seed)
     mud = np.clip(1 - up / reach, 0, 1) * (0.55 + 0.45 * noise(shape, 3, "drops", *seed))
-    pic.color = np.where(((x > left - 4) & (x < right + 4) & pic.mask)[..., None],
-                         mix(pic.color, (116, 84, 62), 0.62 * mud), pic.color)
+    pic.shade((x > left - 4) & (x < right + 4) & pic.mask, 0.62 * mud, (116, 84, 62))
     for _ in range(7):
         cx, rx = left + dice.random() * (right - left), 2.5 + 2.8 * dice.random()
         cy = base + 2.4 + dice.random()

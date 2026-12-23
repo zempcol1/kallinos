@@ -7,10 +7,12 @@ is baked into the picture of the room and nobody bumps into it.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
 from systems.sprites.home import STRAW
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, noise, polygon, speckle, tones,
 )
@@ -41,7 +43,7 @@ def _veil(pic: Picture, amount: Array, color: tuple[int, int, int]) -> None:
 # ── The window ───────────────────────────────────────────────────────────────
 
 @cached
-def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A small high window, shutters folded back: morning over the hills; even ones have basil."""
     pic = Picture(w * T, h * T)
     seed = ("window", variant)
@@ -100,7 +102,7 @@ def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
 # ── The household gods ───────────────────────────────────────────────────────
 
 @cached
-def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A niche for the gods of the house: a clay goddess, a lamp that is never forgotten."""
     pic = Picture(w * T, h * T)
     seed = ("niche", variant)
@@ -128,15 +130,15 @@ def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> object:
     nose = distance(shape, [(cx + 4, sill - 2), (cx + 1.6, sill - 3)])
     pic.paint((lamp > 0) | (nose < 0.9), tones(light(lamp) + 0.02, pottery.TERRACOTTA))
     for dy, color in enumerate(LAMP_FLAME[::-1]):
-        greenery.dot(pic, int(cx + 1), int(sill - 4 - dy), color)
-    greenery.dot(pic, int(cx + 1), int(sill - 7), LAMP_FLAME[1])
+        dot(pic, int(cx + 1), int(sill - 4 - dy), color)
+    dot(pic, int(cx + 1), int(sill - 7), LAMP_FLAME[1])
 
     joinery.beam(pic, cx - half - 5, sill, 2 * half + 10, 4, "ledge", *seed, bright=0.12)
     twigs = [(cx - half - 3 + step * 1.55, sill + 1.2 + 3.0 * np.sin(np.pi * step / 14)
               + 0.8 * (step % 2), 0.60 - 0.02 * step) for step in range(15)]
     greenery.leaves(pic, twigs, (greenery.SMALL_LEAF, greenery.TINY_LEAF), greenery.CAPER, *seed)
     for step, color in ((3, SAFFRON.light), (8, FLEECE.glow), (12, SAFFRON.light)):
-        greenery.dot(pic, int(twigs[step][0]), int(twigs[step][1]), color)
+        dot(pic, int(twigs[step][0]), int(twigs[step][1]), color)
     _veil(pic, 0.26 * box(shape, cx - half - 3, sill + 4, 2 * half + 9, 2), WALL_SHADE)
     _veil(pic, 0.26 * dome(shape, cx + 2, sill - 8, 16, 27) ** 1.5, (255, 198, 110))
     pic.outline(0.4, 0.12)
@@ -171,19 +173,15 @@ _GODDESS = (
 
 def _figurine(pic: Picture, cx: float, base: float) -> None:
     """A little seated goddess of baked clay in a painted dress, hands on her knees."""
-    paints = {"r": MADDER.dark, "s": MADDER.light, "h": WALNUT.deep, "k": WALNUT.deep}
-    left, top = round(cx - 5), round(base - len(_GODDESS))
-    for row, marks in enumerate(_GODDESS):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                color = paints.get(mark) or greenery.ramp_color(pottery.BUFF, int(mark) / 8)
-                greenery.dot(pic, left + column, top + row, color)
+    clay = {str(tone): ramp_color(pottery.BUFF, tone / 8) for tone in range(9)}
+    drawing(pic, _GODDESS, round(cx - 5), round(base - len(_GODDESS)),
+            {**clay, "r": MADDER.dark, "s": MADDER.light, "h": WALNUT.deep, "k": WALNUT.deep})
 
 
 # ── Pegs ─────────────────────────────────────────────────────────────────────
 
 @cached
-def wall_pegs(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def wall_pegs(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A board with pegs: a cloak, a sun hat and a sickle; on odd variants a lyre and a bag."""
     pic = Picture(w * T, h * T)
     seed = ("pegs", variant)

@@ -398,7 +398,6 @@ def foreground() -> tuple[pygame.Surface, tuple[int, int]]:
     """The rock we stand on, with the old olive and the boy; with where it goes."""
     top, width = 62, 352
     pic = Picture(width, HEIGHT - top)
-    shape = pic.shape
     columns = np.arange(width) + 0.5
     ledge = np.interp(columns, _LEDGE_X, _LEDGE_Y) - top + 5 * (fractal(
         (1, width), (1, 17), "ledge")[0] - 0.5)

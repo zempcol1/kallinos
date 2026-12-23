@@ -24,7 +24,8 @@ import pygame
 import settings as s
 from systems.sprites.ground import paint_ground
 from systems.sprites.paint import (
-    SHADOW_TINT, Array, Shape, blur, distance, enlarge, fractal, in_shade, noise, polygon, rng,
+    SHADOW_REACH, SHADOW_TINT, Array, Shape, blur, distance, enlarge, fractal, in_shade, noise,
+    polygon, rng,
 )
 from systems.sprites.palette import smooth
 from systems.sprites.scatter import SCATTER, scatter
@@ -33,7 +34,6 @@ from systems.sprites.tiles import COBBLE_ID, EARTH_ID, GRASS_ID, GROUND_TYPES, P
 
 KINDS = ("earth", "slabs")              # what ``paths`` and ``yards`` can be made of
 
-SHADOW_REACH = (0.68, -0.36)            # where a px of height throws its shadow: right, behind
 SHADOW_MAX = 300                        # px of height that still count
 LEAF_GAPS = 0.2                         # share of the ground under a crown the sun gets to
 LEAF_TONES = (0.5, 0.95)                # thin and deep shade of leaves: flat, with ragged edges

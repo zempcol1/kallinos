@@ -13,12 +13,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     SHADOW_TINT, Array, Picture, Shape, enlarge, fractal, grid, grow, light, mix,
     noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
-from systems.sprites.plants import block, paint_rock
+from systems.sprites.rocks import block, paint_rock
 
 SAND = Ramp((120, 98, 78), (160, 135, 104), (194, 170, 132), (215, 195, 158), (232, 217, 184))
 WET_SAND = Ramp((82, 70, 64), (108, 93, 80), (134, 117, 97), (158, 142, 119), (190, 178, 154))
@@ -114,9 +115,9 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
     return _wrack(color, land, inside, seed), inside
 
 
-def _pebbles(ground: Array, density: Array, land: Array, seed: str, cell: int = 6) -> Array:
+def _pebbles(ground: Array, density: Array, land: Array, seed: str) -> Array:
     """Small round stones pressed into the sand, each with its own color and a lit side."""
-    shape = density.shape
+    shape, cell = density.shape, 6
     rows, columns = shape[0] // cell + 3, shape[1] // cell + 3
     dice = rng("pebbles", seed)
     center_y = (np.arange(rows)[:, None] - 1 + 0.2 + 0.6 * dice.random((rows, columns))) * cell
@@ -164,8 +165,7 @@ def _wrack(ground: Array, land: Array, inside: Array, seed: str) -> Array:
     loose = (np.abs(off - 1) < 3 + 8 * mats) & (leaves > 0.60 - 0.16 * mats)    # single leaves
     weed = ((body > 0) | loose) & (inside > 6)
     height = np.where(body > 0, np.sqrt(np.clip(body, 0, 9)) * 0.7 + 1.5 * tufts, 0)
-    below = np.zeros(shape, bool)
-    below[2:, 1:] = (weed & (body > 0.8))[:-2, :-1]
+    below = shifted(weed & (body > 0.8), 1, 2)
     ground = mix(ground, (84, 64, 58), np.where(below & ~weed, 0.34, 0))
     return np.where(weed[..., None], tones(light(height) - 0.26, WRACK, leaves, 0.24), ground)
 

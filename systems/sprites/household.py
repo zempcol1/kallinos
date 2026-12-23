@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from systems.sprites import greenery, joinery, pottery
+from systems.sprites import joinery, pottery
+from systems.sprites.marks import dot, ramp_color
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Picture, box, distance, dome, grid, light, noise, rng, speckle, tones,
@@ -41,14 +42,14 @@ def garlic(pic: Picture, x: int, y: int, *seed: object) -> None:
     """A braid of garlic drying under the eave."""
     dice = rng("garlic", *seed)
     pic.shade(box(pic.shape, x, y + 3, 5, 19), 0.26)
-    greenery.dot(pic, x, y - 1, (92, 72, 54))
+    dot(pic, x, y - 1, (92, 72, 54))
     for step in range(6):
         for side in (-1, 1):
             cx, cy = x + side * 1.7 + 0.5, y + 2 + step * 3.0 + (side > 0) * 1.2
             bulb = dome(pic.shape, cx, cy, 2.1, 1.9, 2)
             tone = light(bulb) + 0.05 + 0.10 * (dice.random() - 0.5) - 0.05 * side
             pic.paint(bulb > 0, tones(tone, GARLIC))
-        greenery.dot(pic, x, y + 3 + step * 3, (150, 128, 92))
+        dot(pic, x, y + 3 + step * 3, (150, 128, 92))
 
 
 def herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
@@ -59,11 +60,10 @@ def herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
         lean, length = (blade - 4) * 0.9, 9 + 4 * dice.random()
         for step in range(int(length)):
             along = step / length
-            greenery.dot(pic, round(x + lean * along ** 1.3), y + step,
-                         greenery.ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10
-                                             - 0.05 * lean))
+            dot(pic, round(x + lean * along ** 1.3), y + step,
+                ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10 - 0.05 * lean))
     for dx in (-1, 0, 1):
-        greenery.dot(pic, x + dx, y + 2, (170, 142, 98))
+        dot(pic, x + dx, y + 2, (170, 142, 98))
 
 
 def broom(pic: Picture, x: int, base: int, *seed: object) -> None:
@@ -77,9 +77,9 @@ def broom(pic: Picture, x: int, base: int, *seed: object) -> None:
     for twig in range(11):
         lean, length = (twig - 5) * 0.55, 10 + 2.5 * dice.random()
         for step in range(int(length)):
-            greenery.dot(pic, round(x + 2 + lean * step / length * 1.2), base - 11 + step,
-                         greenery.ramp_color(joinery.REED, 0.62 - 0.05 * twig
-                                             - 0.25 * (step in (2, 3)) + 0.2 * dice.random()))
+            dot(pic, round(x + 2 + lean * step / length * 1.2), base - 11 + step,
+                ramp_color(joinery.REED, 0.62 - 0.05 * twig
+                           - 0.25 * (step in (2, 3)) + 0.2 * dice.random()))
 
 
 def stone_seat(pic: Picture, x: int, base: int, length: int, *seed: object) -> None:

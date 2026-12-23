@@ -7,9 +7,11 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls, weaver, yard
+from systems.sprites import joinery, pottery, roofing, walls, weaver, yard
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Array, Picture, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
@@ -33,7 +35,7 @@ ROUND_END = 46                      # px over which the wall bends away at the r
 
 
 @cached
-def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object:
+def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> pygame.Surface:
     """The fisherman's: a round-ended house under thatch, nets drying beside it (7x6 tiles).
 
     ``door`` is the tile column of the door (3 or 4).
@@ -210,8 +212,8 @@ def _octopus_line(pic: Picture, left: int, right: int, edge: Array, *seed: objec
     high = [float(edge[left]) + 13, float(edge[min(right, shape[1] - 1)]) + 14]
     for px in range(left, right):
         along = (px - left) / (right - left)
-        greenery.dot(pic, px, round(high[0] + (high[1] - high[0]) * along
-                                    + 3 * np.sin(np.pi * along)), (116, 90, 66))
+        dot(pic, px, round(high[0] + (high[1] - high[0]) * along
+                           + 3 * np.sin(np.pi * along)), (116, 90, 66))
     line = high[0] + (high[1] - high[0]) * 0.4 + 2.6
     cx = left + (right - left) * 0.30
     dice = rng("octopus", *seed)
@@ -235,7 +237,7 @@ def _octopus_line(pic: Picture, left: int, right: int, edge: Array, *seed: objec
         pic.shade((cast > 0) & pic.mask, 0.26)
         pic.paint((body > 0.3) | tail, tones(light(body) - 0.20 + 0.10 * (x > fx), FISH,
                                              speckle(shape, "fish", index), 0.05))
-        greenery.dot(pic, int(fx - 1), int(fy + 2), FISH.deep)
+        dot(pic, int(fx - 1), int(fy + 2), FISH.deep)
 
 
 def _catch(pic: Picture, cx: int, base: int, *seed: object) -> None:

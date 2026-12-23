@@ -29,6 +29,7 @@ Shape = tuple[int, int]
 Array = np.ndarray
 
 SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little in front
+SHADOW_REACH = (0.68, -0.36)    # where a px of height throws its shadow: right, behind
 AMBIENT = 0.34                  # brightness of a face turned away from the sun
 SHADOW_TINT = (0.56, 0.57, 0.68) # what is left of the light in a cast shadow (r, g, b)
 TONE_STEPS = 9                  # brightness levels a ramp is painted in
@@ -317,8 +318,7 @@ class Picture:
         self.alpha[here] = np.maximum(alpha, cover)
 
     def mould(self, field: Array, colors: Ramp, bright: Array | float = 0.0,
-              grain: Array | None = None, texture: float = 0.05, above: float = 0.4,
-              opacity: float = 1.0) -> None:
+              grain: Array | None = None, texture: float = 0.05, above: float = 0.4) -> None:
         """Paint a height field in the sun where it is higher than ``above``.
 
         Works only on the part of the picture it covers, so small things stay quick.
@@ -334,7 +334,7 @@ class Picture:
         where[here] = part > above
         color = np.zeros((*self.shape, 3))
         color[here] = tones(value, colors, None if grain is None else grain[here], texture)
-        self.paint(where, color, opacity)
+        self.paint(where, color)
 
     def shade(self, where: Array, amount: Array | float,
               tint: Sequence[float] = (46, 34, 62)) -> None:

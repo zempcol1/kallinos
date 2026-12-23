@@ -19,6 +19,7 @@ import pygame
 from systems.sprites import coiffures
 from systems.sprites.looks import Look
 from systems.sprites.mannequin import FACINGS, Half, Mannequin, Mark, Spot
+from systems.sprites.paint import SHADOW_REACH
 from systems.sprites.palette import BRONZE, FOLIAGE, LINEN, ramp
 from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import Color, cached, lerp
@@ -43,7 +44,6 @@ _OLIVE_WOOD = (186, 156, 108)
 _CLAY, _GLAZE = (190, 112, 68), (84, 52, 46)
 _STAFF = 25.5            # how tall a walking staff is: below the face
 _SHADOW = (26, 20, 40)
-_SHADOW_REACH = (0.68, -0.36)       # where a px of height throws its shadow, as in ``terrain``
 
 
 class _Pose(NamedTuple):
@@ -347,14 +347,14 @@ def character_shadow(height: int = 26) -> pygame.Surface:
     A firm small spot where they stand, and the soft beginning of the shadow that something
     ``height`` px tall throws to the right and behind, like everything else on the map.
     """
-    reach = [round(height * share) for share in _SHADOW_REACH]
+    reach = [round(height * share) for share in SHADOW_REACH]
     wide, high = 11 + abs(reach[0]) + 4, 4 + abs(reach[1]) + 3
     x, y = np.meshgrid(np.arange(2 * wide) + 0.5 - wide, np.arange(2 * high) + 0.5 - high)
     depth = np.clip(1.5 - np.hypot(x / 7.5, y / 2.9), 0, 1) * 0.6
     for rise in range(1, height):
         share = rise / height
-        at = np.hypot((x - rise * _SHADOW_REACH[0]) / (6.5 - 2 * share),
-                      (y - rise * _SHADOW_REACH[1]) / 2.6)
+        at = np.hypot((x - rise * SHADOW_REACH[0]) / (6.5 - 2 * share),
+                      (y - rise * SHADOW_REACH[1]) / 2.6)
         depth = np.maximum(depth, np.clip(1.6 - at, 0, 1) * 0.4 * (1 - share * 0.7))
     depth = np.round(depth * 10) / 10                   # soft in steps, like the ground's
     pixels = np.dstack((*(np.full(x.shape, tone) for tone in _SHADOW), depth * 255))

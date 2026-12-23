@@ -8,6 +8,7 @@ six columns, the beam on top of them and the steps with what people have brought
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
@@ -15,6 +16,7 @@ from systems.sprites.doric import (
     BLUE, HONEY, LIMESTONE, OCHRE, RED, STUCCO, bare, column, cuts, dressed, fillet,
     hanging, swag, weathered,
 )
+from systems.sprites.marks import dot, shifted
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng,
@@ -52,7 +54,7 @@ SUN_BACK, SUN_ACROSS = 0.36, 0.68   # what a px of height casts on the floor (se
 
 
 @cached
-def temple(w: int = 11, h: int = 10, variant: int = 0) -> object:
+def temple(w: int = 11, h: int = 10, variant: int = 0) -> pygame.Surface:
     """The temple, designed for 11x10 tiles; the way in is the middle tile column."""
     pic = Picture(w * T, h * T)
     seed = ("temple", variant)
@@ -111,7 +113,7 @@ def _porch(pic: Picture, cx: float, base: int, beam_foot: float, *seed: object) 
     cx, base, beam_foot = cx - cut_x, base - cut_y, beam_foot - cut_y
     shape = pic.shape
     y, x = grid(shape)
-    foot, wall_foot, front = base - SHAFT, base - WALL, base - FLOOR
+    foot, wall_foot = base - SHAFT, base - WALL
     inner = BEAM - 3                                    # the side walls end here
     grain = speckle(shape, "porch", *seed, stretch=(1, 2))
 
@@ -161,9 +163,7 @@ def _porch(pic: Picture, cx: float, base: int, beam_foot: float, *seed: object) 
     depth = 0.46 + 0.16 * np.clip(up / 90, 0, 1)
     dark &= ~((np.abs(x - cx) < 10.5) & (up > 0) & (up < DOOR))      # the lamps light this
     pic.shade(dark, depth, (54, 32, 46))
-    soft = np.zeros(shape, bool)
-    soft[:, 1:] = dark[:, :-1]
-    pic.shade(soft & ~dark, 0.24, (54, 32, 46))
+    pic.shade(shifted(dark, 1, 0) & ~dark, 0.24, (54, 32, 46))
     pic.shade(up > 84, 0.35, (30, 20, 34))
     pic.alpha[(np.abs(x - cx) > inner) & (up > 0)] = 0
     whole.put(pic, cut_x, cut_y)
@@ -235,8 +235,7 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         for column_, mark in enumerate(marks):
             if mark != ".":
                 far = 1.06 - 0.010 * abs(row - 8)
-                greenery.dot(pic, left + column_, head + row,
-                             tuple(c * far for c in palette[mark]))
+                dot(pic, left + column_, head + row, tuple(c * far for c in palette[mark]))
     for side in (-1, 1):                                # oil lamps on stands
         lx = cx + side * 10.5
         halo = dome(shape, lx, stand - 13, 8, 10) * inside
@@ -244,7 +243,7 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         pic.paint(box(shape, lx - 0.6, stand - 9, 1.2, 14), GILT.dark)
         pic.paint(box(shape, lx - 2, stand - 10, 4, 1.4), GILT.light)
         for up, color in ((11, (255, 236, 170)), (12, (255, 214, 120)), (13, (240, 150, 70))):
-            greenery.dot(pic, int(lx), int(stand - up), color)
+            dot(pic, int(lx), int(stand - up), color)
 
     # The two leaves, swung inwards: we see them slanting away
     for side in (-1, 1):
@@ -264,11 +263,11 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
             for reach in (3.4, 6.4):
                 sx = edge - side * reach
                 sy_here = int(sy - 0.45 * reach)
-                greenery.dot(pic, int(sx), sy_here, BRONZE.glow)
-                greenery.dot(pic, int(sx), sy_here + 1, BRONZE.deep)
+                dot(pic, int(sx), sy_here, BRONZE.glow)
+                dot(pic, int(sx), sy_here + 1, BRONZE.deep)
         if side > 0:
             for dx, dy, tone in ((0, 0, "glow"), (-1, 1, "light"), (1, 1, "mid"), (0, 2, "dark")):
-                greenery.dot(pic, int(edge - 5 + dx), int(sill - 40 + dy), getattr(GILT, tone))
+                dot(pic, int(edge - 5 + dx), int(sill - 40 + dy), getattr(GILT, tone))
 
     # The frame: jambs and a lintel with rosettes
     for side in (-1, 1):
@@ -281,8 +280,8 @@ def _door(pic: Picture, cx: float, sill: float, *seed: object) -> None:
                                                                        shape=shape))
     for index in range(7):
         for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            greenery.dot(pic, int(cx - 21 + 7 * index) + dx, int(top - 5) + dy,
-                         OCHRE.light if dx or dy else RED.deep)
+            dot(pic, int(cx - 21 + 7 * index) + dx, int(top - 5) + dy,
+                OCHRE.light if dx or dy else RED.deep)
     pic.shade(inside & (y < top + 3), 0.5)
 
 
@@ -299,8 +298,8 @@ def _dedications(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         pic.paint(away < r - 3, tones(light(bowl) - 0.02, paint, grain, 0.05), 0.85)
         for angle in np.linspace(0, 2 * np.pi, 7)[:-1]:         # a whirling star
             for reach in np.linspace(1, r - 4, 7):
-                greenery.dot(pic, int(sx + np.cos(angle + reach * 0.16) * reach),
-                             int(sy + np.sin(angle + reach * 0.16) * reach), OCHRE.glow)
+                dot(pic, int(sx + np.cos(angle + reach * 0.16) * reach),
+                    int(sy + np.sin(angle + reach * 0.16) * reach), OCHRE.glow)
     # A wreath of the last winner, dry by now
     ring = [(cx - 113 + 8.5 * np.cos(a), sill - 56 + 9 * np.sin(a))
             for a in np.linspace(-1.3, 4.4, 16)]
@@ -316,7 +315,7 @@ def _dedications(pic: Picture, cx: float, sill: float, *seed: object) -> None:
         for dy in range(9):
             wide = 1 if dy < 3 else 2
             for dx in range(wide):
-                greenery.dot(pic, px + dx, by + 5 + dy, paint.mid if dy > 2 else joinery.BARK.dark)
+                dot(pic, px + dx, by + 5 + dy, paint.mid if dy > 2 else joinery.BARK.dark)
 
 
 def _column_shade(pic: Picture, x: float, foot: float) -> None:
@@ -345,7 +344,7 @@ def _crepidoma(pic: Picture, cx: float, base: int, *seed: object) -> None:
         dressed(pic, left, right, nose, nose + RISE, 41, "tread", level, *seed, bright=-0.24)
         lip = box(shape, left + 1, nose - 1, 2 * half - 2, 1.4) \
             & (noise(shape, (9, 5), "lip", level, *seed) > 0.18)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.5), pic.color)
+        pic.paint(lip, LIMESTONE.glow, 0.5)
         for _ in range(4):                              # edges knocked off long ago
             px, wide = left + dice.random() * 2 * half, 2 + 3.5 * dice.random()
             hole = dome(shape, px, nose, wide, 2.6, 1) \
@@ -361,7 +360,7 @@ def _crepidoma(pic: Picture, cx: float, base: int, *seed: object) -> None:
         dressed(pic, cx - half, cx + half, foot - 5, foot, 30, "stair", level, *seed, bright=-0.14,
                 rough=1.0)
         lip = box(shape, cx - half + 1, foot - 6, 2 * half - 2, 1.3)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.4), pic.color)
+        pic.paint(lip, LIMESTONE.glow, 0.4)
         pic.shade(box(shape, cx - half, foot - 8.6, 2 * half, 1.4), 0.24)
         for side in (-1, 1):
             edge = cx + side * half
@@ -405,7 +404,7 @@ def _offerings(pic: Picture, cx: float, base: int, *seed: object) -> None:
     pic.shade((dome(shape, cx + 122, top, 11, 4) > 0) & pic.mask, 0.36)
     pottery.hydria(pic, cx + 116, top + 1, 21, *seed)
     for index, (dx, y) in enumerate(((-118, middle), (-109, middle), (-101, middle), (76, low))):
-        _figurine(pic, cx + dx, y, index, *seed)
+        _figurine(pic, cx + dx, y, index)
     for index, dx in enumerate((-48, 47)):              # lamps, burnt out in the night
         pottery.vessel(pic, cx + dx, low + 0.5, ((0, 2.2), (1.4, 3.6), (3, 3.0)),
                        (pottery.TERRACOTTA, pottery.BUFF)[index], *seed, fill=(64, 40, 34))
@@ -432,7 +431,7 @@ def _basket(pic: Picture, cx: float, base: float, *seed: object) -> None:
     pic.paint(rim, tones(0.66 + 0.2 * ((x % 4) < 2) - 0.03 * (x - cx), joinery.WICKER))
 
 
-def _figurine(pic: Picture, cx: float, base: float, index: int, *seed: object) -> None:
+def _figurine(pic: Picture, cx: float, base: float, index: int) -> None:
     """A pressed clay woman, as long as a hand, bought from the potter for a prayer."""
     shape = pic.shape
     y, x = grid(shape)
@@ -473,7 +472,7 @@ PIER = 15                           # px each pier beside the stairs is wide
 
 
 @cached
-def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> object:
+def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Broad stairs of long slabs through a terrace wall of the same height, between piers."""
     pic = Picture(w * T, h * T)
     seed = ("temple steps", w, h, variant)

@@ -8,6 +8,7 @@ shade of the eave over it and at last what the people who live there have put ou
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, household, joinery, pottery, roofing, walls
@@ -22,7 +23,7 @@ SMOKE = (VENT[0], VENT[1] - 3)
 
 
 @cached
-def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object:
+def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> pygame.Surface:
     """The house of a small farmer, designed for 7x6 tiles: one tiled room, one open shed.
 
     ``door`` is the tile column of the door (1 to 3).

@@ -191,9 +191,9 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
     _splashed(pic, left, right, base, *seed)
     joinery.window(pic, window_x, base - 48, 15, 16, *seed, open_=(True, False))
     joinery.door(pic, door_x - 16, base - 51, 32, 50, *seed)
-    niche_x = (door_x + 17 + right) // 2
+    niche_x = right - 11
     if right - door_x > 34:
-        _niche(pic, niche_x, base - 34, *seed)
+        _niche(pic, niche_x, base - 31, *seed)
 
     front = roofing.Slope(crest, edge, roof_left, roof_right, 7.0)
     eave_shade(pic, edge, left, right, 11, *seed)
@@ -201,11 +201,11 @@ def farmhouse(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object
     rafters(pic, edge, ends, *seed)
     _threshold(pic, door_x, base, *seed)
     for index, (x, thing) in enumerate(((window_x + 27, _garlic), (window_x + 34, _herbs),
-                                        (right - 6, _herbs))):
+                                        (window_x - 14, _herbs))):
         if abs(x - door_x) > 19:
             thing(pic, x, int(edge[x]) + 5, *seed, index)
 
-    vent = (roof_left + 48, 62)
+    vent = (roof_left + 49, 62)
     roofing.tile_slope(pic, front, "front", *seed, vent=vent)
     roofing.smoke_vent(pic, *vent, *seed)
     roofing.ridge(pic, crest, roof_left, roof_right, *seed)
@@ -256,8 +256,7 @@ def _niche(pic: Picture, cx: int, y: int, *seed: object) -> None:
     pic.shade((soot > 0) & (py < y - 6), 0.30 * soot, (60, 46, 48))
     arch = ((np.abs(px - cx) < 5) & (py > y - 6) & (py < y + 5)) \
         | (((px - cx) / 5) ** 2 + ((py - y + 6) / 4.6) ** 2 < 1)
-    pic.paint(arch, tones(0.10 + 0.045 * np.clip(px - cx + 5, 0, 10), MUDBRICK))
-    pic.shade(arch & ((px < cx - 3) | (py < y - 8)), 0.45)
+    pic.paint(arch, tones(0.06 + 0.040 * np.clip(px - cx + 5, 0, 10), SHADE_WALL))
     body = (np.abs(px - cx) < 1.6 + 0.10 * (py - y + 5)) & (py > y - 4) & (py < y + 5)
     pic.paint(body, tones(0.62 - 0.14 * (px - cx), pottery.BUFF))
     head = dome(shape, cx, y - 5.4, 1.9, 2.1, 2)
@@ -363,7 +362,7 @@ def _vine(pic: Picture, x: int, base: int, edge: Array, reach: int, *seed: objec
     spots = []
     for cx, cy, rx, ry in clumps:
         spots += greenery.clump(cx, cy, rx, ry, int(rx * ry * 0.36), *seed)
-    for cx, long in ((x - 8, 13), (reach - 3, 17), (reach - 15, 8)):    # canes hang down
+    for cx, long in ((x - 8, 13), (reach - 4, 6), (reach - 15, 8)):    # canes hang down
         for step in range(long // 3):
             spots.append((cx + 2.4 * np.sin(step * 1.7), top + 5 + step * 3.2,
                           0.5 - 0.02 * step + 0.12 * (dice.random() - 0.5)))

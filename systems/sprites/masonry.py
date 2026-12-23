@@ -78,7 +78,7 @@ def lay_courses(left: float, right: float, top: float, foot: float, size: tuple[
                 blocks.append((middle + dice.random() * 2 - 1, y - height * (1 + share) / 2,
                                width / 2, height * (1 - share) / 2, course))
             else:
-                lift = (dice.random() - 0.5) * (2.6 if last else 1.8) * variety
+                lift = (dice.random() - 0.5) * (4.4 if last else 1.8) * variety
                 blocks.append((middle, y - height / 2 - lift / 2, width / 2,
                                (height + lift) / 2, course))
             x += width
@@ -216,18 +216,28 @@ def terrace_wall(w: int, h: int, variant: int = 0) -> object:
     pic.outline(0.42, 0.12)
 
     line = _first(hull)
-    for _ in range(max(1, round(width * h / 190))):         # capers root in the upper joints
+    for _ in range(max(1, round(width * h / 230))):         # capers root in the upper joints
         x0 = 12 + dice.random() * (width - 24)
-        greenery.caper(pic, x0, line[int(x0)] + 7 + dice.random() * 10 * h, 9 + 5 * dice.random(),
+        greenery.caper(pic, x0, line[int(x0)] + 6 + dice.random() * 9 * h, 8 + 6 * dice.random(),
                        *seed)
-    x0 = 1.0
-    while x0 < width - 1:                                   # and the sward hangs over the edge
-        thick = noise((1, width), (1, 40), "sward", *seed)[0, int(x0)]
-        size = 4 + 6 * thick * (0.6 + 0.6 * dice.random())
-        greenery.grass_tuft(pic, x0, line[int(x0)] + 1.5 + dice.random() * 2, size, *seed,
-                            blades=int(3 + 5 * thick), droop=0.9 * dice.random() * (thick > 0.4))
-        x0 += 2.5 + 9 * dice.random() * (1.15 - thick)
+    _sward(pic, line, *seed)
     return pic.surface()
+
+
+def _sward(pic: Picture, line: Array, *seed: object) -> None:
+    """The grass of the field above leans over the edge of the wall, here thick, there thin."""
+    dice = rng("sward", *seed)
+    width = pic.shape[1]
+    thick = fractal((1, width), (1, 34), "sward", *seed, octaves=2)[0]
+    x = 0.5
+    while x < width - 0.5:
+        much = np.clip((thick[int(x)] - 0.22) * 1.7, 0.05, 1)
+        size = 4 + 7 * much * (0.6 + 0.6 * dice.random())
+        colors = greenery.STRAW if dice.random() < 0.3 else greenery.GRASS
+        greenery.grass_tuft(pic, x, line[int(x)] + 1 + 3 * much * dice.random(), size, *seed,
+                            colors=colors, blades=int(3 + 5 * much),
+                            droop=1.5 * dice.random() * (much > 0.35))
+        x += 1.6 + 5 * dice.random() * (1.25 - much)
 
 
 def _fallen(pic: Picture, foot: int, *seed: object) -> None:

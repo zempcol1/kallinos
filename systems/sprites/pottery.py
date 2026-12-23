@@ -176,7 +176,8 @@ def hydria(pic: Picture, cx: float, base: float, tall: float, *seed: object,
     """The water jar carried on the head: two short handles to lift it, one behind to pour."""
     wide = tall * 0.39
     vessel(pic, cx, base, scaled(HYDRIA, tall, wide), colors, "hydria", *seed,
-           bands=((tall * 0.20, tall * 0.25, "line", SLIP), (tall * 0.42, tall * 0.46, "line", SLIP),
+           bands=((tall * 0.20, tall * 0.25, "line", SLIP),
+                  (tall * 0.42, tall * 0.46, "line", SLIP),
                   (tall * 0.49, tall * 0.61, "tongues", SLIP),
                   (tall * 0.84, tall * 1.0, "line", SLIP)),
            handles=((-1, tall * 0.44, tall * 0.60, 1.8), (1, tall * 0.44, tall * 0.60, 1.8)),

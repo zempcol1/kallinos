@@ -152,7 +152,7 @@ def _head(brush: _Brush, look: Look, x: float, y: float, skin: Color, ink: Color
     def at(points: Points) -> Points:
         return [(x + (px - 46) * _HEAD, y + (py - 66) * _HEAD) for px, py in points]
 
-    contour = [*face.brow, *face.upper_lip[1:], *face.lower_lip[1:], *face.jaw[1:]]
+    contour = [*face.forehead, *face.nose, *face.upper_lip, *face.lower_lip[1:], *face.jaw[1:]]
     brush.shape(at([(45, 58), (57, 62), (55.4, 70), (59, 86), (40, 86), (46, 70)]), skin)
     brush.shape([*at(contour), *at([(43, 40), (48, 22)])], skin, rounded=False)
     left, top = face.eye

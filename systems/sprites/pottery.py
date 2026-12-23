@@ -18,9 +18,7 @@ from systems.sprites.palette import Ramp
 
 TERRACOTTA = Ramp((84, 46, 44), (130, 76, 58), (176, 112, 80), (208, 150, 110), (234, 192, 150))
 BUFF = Ramp((98, 70, 56), (144, 110, 80), (190, 154, 112), (218, 188, 144), (240, 218, 180))
-SOOTY = Ramp((48, 34, 38), (76, 54, 50), (112, 80, 66), (146, 110, 88), (186, 150, 120))
 SLIP = (62, 38, 38)                 # iron slip that fires to a brown black
-WHITING = (228, 210, 178)
 
 TILT = 0.24                         # how much of a circle we see from above
 

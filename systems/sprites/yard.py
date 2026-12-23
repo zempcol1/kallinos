@@ -164,7 +164,7 @@ def stone_bench(w: int = 2, h: int = 1, variant: int = 0) -> object:
     dice = rng(*seed)
     y, x = grid(shape)
     width, foot = shape[1], shape[0] - 3
-    seat, front = foot - 20, foot - 12
+    seat, front = foot - 24, foot - 16
     left, right = 3, width - 3
     gap = (x > left + 5) & (x < right - 3) & (y > front + 3) & (y < foot - 2)
     pic.color[gap], pic.alpha[gap] = GAP_SHADE, 0.46
@@ -175,7 +175,7 @@ def stone_bench(w: int = 2, h: int = 1, variant: int = 0) -> object:
         inside = box(shape, bx, front + 2, bw, foot - front - 1 + dice.random() * 2)
         pic.paint(inside, joints(shape, *seed))
         pic.paint(inside & body, color)
-        pic.shade(inside & (y < front + 8), 0.36)
+        pic.shade(inside & (y < front + 9), 0.36)
     bend = 1.8 * (noise((1, width), (1, 9), "edge", *seed)[0] - 0.5)
     ends = 1.6 * (noise((shape[0], 1), (5, 1), "ends", *seed) - 0.5)
     inside = (x > left + ends) & (x < right + ends)

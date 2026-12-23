@@ -13,13 +13,13 @@ def wanted(play) -> list[str]:
     return [name for name, _ in play.game.preloader._wanted]
 
 
-def test_the_title_and_every_map_say_where_it_may_go_next(play):
+def test_the_title_and_every_map_say_where_it_may_go_next(play, unpainted):
     assert wanted(play) == ["tutorial"]
     play.game.state_machine.change("exploration", {"map": "temple"})
     assert wanted(play) == ["village"]
 
 
-def test_a_fight_is_painted_before_it_starts(play, monkeypatch):
+def test_a_fight_is_painted_before_it_starts(play, unpainted, monkeypatch):
     fights = []
     monkeypatch.setattr(exploration, "paint_ahead", lambda *fight: fights.append(fight))
     play.game.state_machine.change("exploration", {"map": "tutorial"})

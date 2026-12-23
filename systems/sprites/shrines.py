@@ -28,8 +28,8 @@ LIMEWASH = Ramp((126, 106, 102), (168, 150, 134), (204, 189, 162), (226, 213, 18
 ASH = Ramp((70, 62, 64), (104, 96, 94), (142, 134, 128), (180, 172, 162), (212, 206, 196))
 BARLEY = Ramp((110, 82, 48), (150, 118, 66), (190, 158, 92), (216, 190, 124), (238, 220, 164))
 
-# The paint is gone from his skin, but a brown shimmer is left in his hair and beard
-PAINTED_HAIR = Ramp((66, 46, 44), (100, 72, 60), (140, 108, 86), (172, 142, 114), (202, 178, 148))
+# One stone: only a brown shimmer of paint is left in his hair and beard
+PAINTED_HAIR = Ramp((72, 55, 53), (108, 84, 73), (147, 121, 99), (178, 154, 127), (206, 187, 158))
 
 # The bearded head of Hermes, in the old style: two rows of snail curls, almond eyes, a wedge
 # of beard. One tone per pixel, dark to light: digits are skin, letters (a to i) are hair.
@@ -41,15 +41,15 @@ _HERMES = (
     ".gfhgfhgfhfedcb.",
     "hchchdidhdgcfbcb",
     "gbgbhbhbgbfbebca",
-    "gd67788887765cba",
-    "fd533377833344ba",
-    "fc621276521254ba",
-    "ed776788777654ba",
-    "dd777788776543ba",
-    "cc67678886654cba",
-    ".chg55444556dcb.",
+    "gd566666655543ba",
+    "fd433456643334ba",
+    "fc521136642113ba",
+    "ed655556645554ba",
+    "dd666656635554ba",
+    "cc56654424554cba",
+    ".chgfgfeefgfdcb.",
     ".dhhgfeeefggdcb.",
-    ".dgf32222dgfcdb.",
+    ".dgfd3332dgfcdb.",
     ".cfghfddfhgedba.",
     "..fghgfhgfedcb..",
     "..egfhgfhefdb...",
@@ -119,6 +119,9 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.paint(shaft & (y < shaft_top + 3), tones(0.86 - 0.02 * x, OLD_MARBLE, grain, 0.04))
     pic.shade(box(shape, 11, shaft_top, 12, 5) & shaft, 0.42)
     _carving(pic, _HERMES, 8, 0, OLD_MARBLE, PAINTED_HAIR)
+    head = box(shape, 8, 0, 16, 24) & pic.mask & ~shaft     # mottled like the shaft
+    pic.color = np.where(head[..., None], pic.color * (0.92 + 0.4 * (vein - 0.5))[..., None],
+                         pic.color)
     lichen = (fractal(shape, 5, "lichen", *seed) > 0.72) & pic.mask & (y > 22)
     pic.color = np.where(lichen[..., None], mix(pic.color, (170, 164, 104), 0.5), pic.color)
 

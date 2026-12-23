@@ -1,118 +1,29 @@
 {
   "name": "tutorial",
   "display_name": "Village of Kyrillos — Garden",
+  "section": {"of": "village", "area": [0, 26, 30, 20], "without": ["garden_gate"]},
   "script": "tutorial",
   "music": "garden",
   "soundscape": "grove",
-  "ambience": {
-    "tint": [
-      255,
-      232,
-      198
-    ],
-    "glow": true,
-    "vignette": true,
-    "leaves": true,
-    "butterflies": 3
-  },
-  "width": 23,
-  "height": 17,
-  "player_start": [
-    11,
-    6
-  ],
-  "ground": [
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,2,2,2,2,1,2,2,2,2,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,2,2,2,2,1,2,2,2,2,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,2,0,0,0,0,0,0],
-    [0,0,0,0,0,2,2,2,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,2,2,2,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,1,0,0,0,0,2,2,2,2,2,0,2,2,2,0],
-    [2,2,2,0,0,0,0,0,1,0,0,0,0,2,2,2,2,2,0,0,0,0,0],
-    [2,2,2,0,0,0,0,0,1,0,0,0,0,2,2,2,2,2,0,0,0,0,0],
-    [2,2,2,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0],
-    [0,0,0,0,0,0,0,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0]
-  ],
+  "ambience": {"tint": [255, 232, 198], "glow": true, "vignette": true, "leaves": true, "butterflies": 5},
+  "player_start": [10.4, 10],
   "objects": [
-    {"type": "stone_wall", "x": 0, "y": 0, "w": 8, "h": 3},
-    {"type": "stone_wall", "x": 15, "y": 0, "w": 8, "h": 3, "variant": 1},
-    {"type": "house", "x": 8, "y": 0, "w": 7, "h": 4, "door": 3},
-    {"type": "fence", "x": 4, "y": 4, "w": 4, "h": 1},
-    {"type": "fence", "x": 15, "y": 4, "w": 4, "h": 1},
-    {"type": "fence", "x": 4, "y": 4, "w": 1, "h": 10},
-    {"type": "fence", "x": 18, "y": 4, "w": 1, "h": 10},
-    {"type": "fence", "x": 4, "y": 13, "w": 15, "h": 1},
-    {"type": "fig_tree", "x": 5, "y": 5, "w": 3, "h": 3, "variant": 1, "harvest": "figs", "harvest_text": "You twist a ripe fig off the branch."},
-    {"type": "fig_tree", "x": 5, "y": 10, "w": 2, "h": 2, "harvest": "figs", "harvest_text": "You pick the softest figs from the bush."},
-    {"type": "olive_tree", "id": "athenas_olive", "x": 14, "y": 7, "w": 3, "h": 3, "variant": 2},
-    {"type": "boulder", "x": 16, "y": 9, "w": 2, "h": 2},
-    {"type": "votive_shrine", "x": 13, "y": 7.6, "w": 1, "h": 2, "examine": ["A little shrine by the old olive tree. The ribbons are new.", "Mother says she doesn't know who ties them."]},
-    {"type": "grape_arbor", "x": 8, "y": 4, "w": 3, "h": 3},
-    {"type": "pithoi", "x": 14, "y": 3.1, "w": 1, "h": 2, "variant": 1, "examine": ["The oil jar. You are not allowed to climb on it. Again."]},
-    {"type": "beehives", "x": 11, "y": 11, "w": 2, "h": 2, "examine": ["Mother's bees. They like her. They put up with you."]},
-    {"type": "bush", "x": 7, "y": 12, "w": 1, "h": 1, "variant": 0},
-    {"type": "bush", "x": 10, "y": 12, "w": 1, "h": 1, "variant": 2},
-    {"type": "bush", "x": 17, "y": 5, "w": 1, "h": 1, "variant": 1},
-    {"type": "bush", "x": 13, "y": 12, "w": 1, "h": 1, "variant": 1},
-    {"type": "cypress", "x": 1, "y": 2, "w": 2, "h": 4},
-    {"type": "cypress", "x": 3, "y": 6, "w": 1, "h": 3, "variant": 1},
-    {"type": "olive_tree", "x": 0, "y": 8, "w": 3, "h": 3, "variant": 3},
-    {"type": "plane_tree", "x": 0, "y": 11, "w": 6, "h": 6},
-    {"type": "aleppo_pine", "x": 19, "y": 0, "w": 4, "h": 5},
-    {"type": "olive_tree", "x": 19, "y": 6, "w": 3, "h": 3, "variant": 4},
-    {"type": "cypress", "x": 21, "y": 9, "w": 2, "h": 5, "variant": 2},
-    {"type": "cypress", "x": 19, "y": 11, "w": 1, "h": 3, "variant": 3},
-    {"type": "olive_tree", "x": 7, "y": 14, "w": 3, "h": 3, "variant": 5},
-    {"type": "aleppo_pine", "x": 13, "y": 12, "w": 4, "h": 5, "variant": 1},
-    {"type": "bush", "x": 11, "y": 15, "w": 1, "h": 1, "variant": 1},
-    {"type": "bush", "x": 18, "y": 15, "w": 1, "h": 1, "variant": 0},
-    {"type": "cypress", "x": 20, "y": 14, "w": 2, "h": 3, "variant": 4}
+    {"type": "wattle_gate", "x": 10, "y": 16, "w": 2, "h": 1, "variant": 1, "examine": ["Shut for the night. The goat of the neighbours is out again."]}
   ],
+  "collisions": [{"x": 10, "y": 16.5, "w": 2.3, "h": 0.4}],
   "npcs": [
-    {
-      "id": "doros",
-      "name": "Doros",
-      "x": 9,
-      "y": 6,
-      "color": [82, 108, 150],
-      "hair": [48, 36, 34],
-      "skin": [218, 172, 128],
-      "hair_style": "short",
-      "face": "worried", "trim": [226, 214, 184],
-      "dialogue": [
-        "Don't look at me like that. Just go check!",
-        "And grab some figs from the tree first. In case you get hungry. Or hurt."
-      ]
-    },
-    {
-      "id": "niko",
-      "name": "Niko",
-      "x": 13,
-      "y": 6,
-      "color": [206, 140, 62],
-      "hair": [142, 62, 34],
-      "skin": [226, 174, 130],
-      "hair_style": "curly",
-      "trim": [112, 62, 46],
-      "face": "bold",
-      "dialogue": []
-    }
-  ],
-  "collisions": [
-    {"x": 0, "y": 0, "w": 23, "h": 3, "note": "terrace walls"}
+    {"id": "doros", "name": "Doros", "x": 12.8, "y": 9, "color": [82, 108, 150], "hair": [48, 36, 34],
+     "skin": [218, 172, 128], "hair_style": "short", "face": "worried", "trim": [226, 214, 184],
+     "dialogue": ["Don't look at me like that. Just go check!",
+                  "And grab some figs from the tree first. In case you get hungry. Or hurt."]},
+    {"id": "niko", "name": "Niko", "x": 15, "y": 9.8, "color": [206, 140, 62], "hair": [142, 62, 34],
+     "skin": [226, 174, 130], "hair_style": "curly", "trim": [112, 62, 46], "face": "bold", "dialogue": []}
   ],
   "triggers": [
-    {"id": "boulder_zone", "x": 15.4, "y": 9.2, "w": 3, "h": 2.6,
+    {"id": "boulder_zone", "x": 21.6, "y": 10, "w": 4, "h": 3.2,
      "script": "boulder", "condition": {"not": {"flag": "frog_beaten"}}}
   ],
   "item_pickups": [
-    {"item_id": "olive_branch", "x": 12, "y": 10, "color": [140, 110, 60]}
+    {"item_id": "olive_branch", "x": 18.4, "y": 12.4, "color": [140, 110, 60]}
   ]
 }

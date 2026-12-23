@@ -15,7 +15,7 @@
         ["Niko", "Watch. I'll prove it."],
         ["Doros", "Niko, wait--"]
       ]},
-      {"move": "niko", "path": [[17, 6], [17, 9]]},
+      {"move": "niko", "path": [[17, 11.8], [21.4, 12.2], [21.8, 10], [23.2, 9.8]]},
       {"hide": "niko", "ms": 400},
       {"set_flag": "niko_vanished"},
       {"toast": "*CROAK!*  ...silence."},
@@ -40,7 +40,7 @@
        "hint": "Choose ATTACK to strike with your weapon."},
       {"set_flag": "frog_beaten"},
 
-      {"place": "niko", "at": [14, 10], "facing": "down"},
+      {"place": "niko", "at": [20.6, 11.6], "facing": "down"},
       {"show": "niko"},
       {"drop": "niko", "tiles": 2},
       {"play_sfx": "thud"},

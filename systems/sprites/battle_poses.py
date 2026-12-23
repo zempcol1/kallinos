@@ -29,7 +29,7 @@ from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_
 from systems.sprites.pixel_art import Color, cached
 from systems.sprites.trees import OLIVE_BARK, OLIVE_LEAF, OLIVE_SILVER
 
-_SPACE = Space(400, 236)        # the soles are in the middle of the lower edge
+_SPACE = Space(400, 252)        # the soles are in the middle of the lower edge
 READY, STRIKE, STRUCK, GUARD, CHEER = "ready", "strike", "struck", "guard", "cheer"
 _GRIP = 30                      # px from the grip: closer hands hold the weapon
 _BODY = 200, 200                # what his body needs of the canvas, around his hips...
@@ -79,6 +79,11 @@ _STANCES = {
         near_leg=((22, 49), (17, 10), (37, 3)), far_leg=((-14, 39), (-44, 14), (-28, 3)),
         near_arm=((-9, 141), (-31, 140)), far_arm=((10, 111), (32, 117)),
         weapon=((-31, 141), 142), nod=2, sway=-0.3),
+    "raise": _Stance(
+        pelvis=(3, 81), chest=(10, 108), shoulders=((21, 117), (2, 119)), head=(22, 146),
+        near_leg=((42, 57), (38, 19), (57, 14)), far_leg=((-12, 41), (-44, 15), (-30, 3)),
+        near_arm=((39, 137), (54, 153)), far_arm=((-16, 105), (-2, 88)),
+        weapon=((54, 153), 64), nod=4, sway=0.4),
     "follow": _Stance(
         pelvis=(15, 76), chest=(31, 99), shoulders=((44, 105), (20, 110)), head=(50, 131),
         near_leg=((51, 48), (43, 10), (64, 3)), far_leg=((-13, 42), (-42, 15), (-29, 3)),
@@ -149,6 +154,16 @@ _STANCES = {
         near_leg=((5, 41), (-32, 28), (-38, 11)), far_leg=((28, 51), (26, 12), (46, 5)),
         near_arm=((8, 100), (18, 80)), far_arm=((-15, 126), (-16, 104)),
         weapon=((18, 80), 156), sway=1.2),
+    "charge": _Stance(
+        pelvis=(6, 84), chest=(18, 109), shoulders=((29, 116), (8, 119)), head=(32, 146),
+        near_leg=((47, 64), (40, 26), (59, 20)), far_leg=((-10, 44), (-44, 24), (-48, 6)),
+        near_arm=((8, 102), (23, 87)), far_arm=((38, 84), (47, 105)),
+        weapon=((23, 88), 5), nod=4, sway=1.0),
+    "back": _Stance(
+        pelvis=(-4, 77), chest=(0, 104), shoulders=((12, 112), (-11, 114)), head=(10, 142),
+        near_leg=((30, 47), (12, 13), (31, 6)), far_leg=((-16, 37), (-46, 14), (-30, 3)),
+        near_arm=((25, 88), (44, 99)), far_arm=((30, 92), (38, 87)),
+        weapon=((41, 93), 66), nod=6, sway=-0.4),
     "lift": _Stance(
         pelvis=(-1, 86), chest=(1, 113), shoulders=((13, 121), (-10, 123)), head=(10, 152),
         near_leg=((22, 48), (12, 10), (32, 3)), far_leg=((-1, 44), (-24, 13), (-6, 3)),
@@ -541,11 +556,22 @@ _OLIVE = Ramp((40, 28, 46), (62, 42, 66), (92, 66, 88), (132, 106, 124), (196, 1
 class _Weapon(NamedTuple):
     """How a weapon is painted: what the fists close around, then what is light and loose."""
 
+    reach: float                # px from the grip to where it hits
     body: Callable[[Model, Spot, float], None]
     trim: Callable[[Model, Spot, float], None] | None = None
 
 
-WEAPONS = {"olive_branch": _Weapon(_olive_branch, _olive_leaves)}
+WEAPONS = {"olive_branch": _Weapon(86, _olive_branch, _olive_leaves)}
+
+
+def reach(pose: str, weapon: str | None = None) -> Spot:
+    """Where a blow in this pose touches the enemy, seen from his feet: (px ahead, px up)."""
+    stance = _STANCES[pose]
+    if weapon in WEAPONS:
+        grip, angle = stance.weapon
+        return _along(grip, angle)(WEAPONS[weapon].reach, 0)
+    x, up = max(stance.near_arm[1], stance.far_arm[1])
+    return x + 5, up
 
 
 @cached

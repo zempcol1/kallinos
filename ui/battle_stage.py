@@ -22,7 +22,7 @@ from systems.sprites import (
     SHADOW_BELOW, battle_pose, battle_poses, cast_shadow, combat_backdrop, creatures, enemy,
     medallion, silhouette,
 )
-from systems.sprites.backdrops import SHADOW_REACH
+from systems.sprites.backdrops import SHADOW_REACH, in_front
 from systems.sprites.pixel_art import cached
 from ui import battle_effects
 from ui.battle_effects import Effect, Spark, Spot
@@ -41,10 +41,13 @@ class Figure(NamedTuple):
     rest: str
     hurt: str
     guard: str
+    air: str                         # its pose when it is off the ground by accident
     dodge: str                       # its motion when a blow goes past
-    way: tuple[int, int]             # px to within reach of the other side
+    way: tuple[int, int]             # px to where a blow touches the other side
+    exit: tuple[int, int]            # px to outside of the picture
     away: tuple[int, int]            # px a blow pushes it back
     face: tuple[int, int]            # from the feet to its eyes
+    mouth: tuple[int, int] = (0, 0)  # (px towards the other one, px up), for a loud voice
     closer: tuple[int, int] = (0, 0)    # px it has to step nearer still to reach the other one
 
 
@@ -97,7 +100,7 @@ class _Popup:
     size: int
 
 
-# The poses in which Kallinos turns his back to the enemy
+# The poses in which somebody turns his back to the other one
 _TURNED = {key.pose for motion in MOTIONS.values() for key in motion.keys if key.turned}
 
 
@@ -119,11 +122,15 @@ def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None
     fight starts without a pause.
     """
     combat_backdrop(BattleStage.PLAYER_FEET, BattleStage.ENEMY_FEET, place)
+    in_front(place)
     sprites = [_kallinos(look, weapon, pose) for pose in battle_poses.POSES]
     sprites += [_kallinos(look, weapon, pose, breath=True) for pose in BattleStage.BREATHING]
-    sprites += [_kallinos(look, weapon, pose, turned=True) for pose in sorted(_TURNED)]
+    sprites += [_kallinos(look, weapon, pose, turned=True) for pose in battle_poses.POSES
+                if pose in _TURNED]
     sprites += [enemy(enemy_id, frame, pose) for pose in creatures.enemy_poses(enemy_id)
                 for frame in range(creatures.enemy_frames(enemy_id, pose))]
+    sprites += [_mirrored(enemy(enemy_id, 0, pose))
+                for pose in creatures.enemy_poses(enemy_id) if pose in _TURNED]
     for sprite in sprites:
         cast_shadow(sprite)
     battle_effects.paint_ahead()
@@ -139,11 +146,13 @@ class BattleStage:
     PLAYER_BODY = (12, -95)
     ENEMY_BODY = (0, -70)
 
-    PLAYER_FIGURE = Figure(battle_poses.READY, battle_poses.STRUCK, battle_poses.GUARD, "dodge",
-                           way=(130, -46), away=(-12, 4), face=(24, 144))
-    BARE_STEP = (82, -20)               # with nothing but his fists he has to step closer
-    ENEMY_FIGURE = Figure(creatures.IDLE, creatures.HURT, creatures.GUARD, "hop_back",
-                          way=(-234, 68), away=(14, -5), face=(-44, 74))
+    PLAYER_FIGURE = Figure(battle_poses.READY, battle_poses.STRUCK, battle_poses.GUARD, "back",
+                           "dodge", way=(134, -54), exit=(-416, 147), away=(-12, 4),
+                           face=(24, 144))
+    BARE_STEP = (92, -14)               # with nothing but his fists he has to step closer
+    ENEMY_FIGURE = Figure(creatures.IDLE, creatures.HURT, creatures.GUARD, "hop",
+                          "hop_back", way=(-244, 68), exit=(580, 24), away=(14, -5),
+                          face=(-44, 74), mouth=(66, 50))
 
     # Animation (ms and screen pixels), per design.md
     INTRO_MS = 700
@@ -166,25 +175,24 @@ class BattleStage:
     FLINCH_MS = 460                 # ...or from dust and noise
     BREATHING = (battle_poses.READY, battle_poses.CHEER)
     BREATH_MS = 1500                # Kallinos breathes in, and out again
-    DEFEAT_FADE_MS = 700
-    CHEER_AFTER_MS = 640            # then the winner straightens up
-    DEFEAT_HOP = (160, 50)          # the beaten enemy hops this far right / this high
-    WREATH_POS = (424, 226)         # the victor's laurel wreath, behind the message
-    WREATH_MS = 900
+    AIR_PX = 5                      # higher than this, nobody stands
+    CHEER_AFTER_MS = 900            # the enemy is on its way: the winner straightens up
+    WREATH_POS = (606, 276)         # the victor's laurel wreath, where the enemy sat
+    WREATH_AFTER_MS, WREATH_MS = 780, 800
     WREATH_DROP = 46
-    WREATH_WORD = "ΝΙΚΗ"
-    WREATH_RADIUS = 78
+    WREATH_WORD, WREATH_SIZE = "ΝΙΚΗ", 30
+    WREATH_RADIUS = 64
     WREATH_MOTES = 12
     POPUP_MS = 900
     POPUP_LIFT = {PLAYER: 112, ENEMY: 66}   # numbers start this far above the body center
     POPUP_RISE = 34
     POPUP_SPREAD = (0, -26, 26, -12, 14)    # x offsets, so numbers of a flurry don't overlap
     NUMBER_SIZE, WORD_SIZE, CRIT_SIZE = 48, 30, 60
-    SPARK_SPOT = {PLAYER: (24, -14), ENEMY: (-44, 16)}  # from the body center to where it is hit
     HP_DRAIN_PER_MS = 0.02          # displayed HP catches up at this rate
     HP_LAG_DELAY_MS = 300           # the pale "damage" trail waits before shrinking
 
     HEAL_COLOR = (130, 220, 120)
+    HEAL_GLOW = (252, 214, 120)     # like honey; green would look like poison
     GUARD_COLOR = (150, 196, 240)
     POPUP_SHADOW = (40, 20, 24)
 
@@ -286,9 +294,7 @@ class BattleStage:
                            else self.STOP_MS)
             self._push(fighter, self.GUARD_PUSH if fighter.view.guarded
                        else self.CRIT_PUSH if crit else 1.0)
-            x, y = self.sides[side].center
-            aside, down = self.SPARK_SPOT[side]
-            self.add(Spark(self.time, (x + aside, y + down), crit))
+            self.add(Spark(self.time, self._touch(self.other(side)), crit))
         fighter.hurt_until = self.beat + self.HURT_MS
         if crit:
             self._crit_at = self.time
@@ -331,6 +337,7 @@ class BattleStage:
 
     def defeat_enemy(self) -> None:
         self._defeated_at = self.time
+        self.act(ENEMY, MOTIONS["hop_away"])
 
     # ── Where things are ─────────────────────────────────────────────────────
 
@@ -353,6 +360,13 @@ class BattleStage:
         rise = 0 if grounded else self._offset(self.sides[side])[2]
         return x + (point[0] if side == PLAYER else -point[0]), y - point[1] - rise
 
+    def _touch(self, side: str) -> Spot:
+        """Where the weapon, the fist or whatever this side hits with is right now."""
+        pose = self._pose(side)[0]
+        reach = (battle_poses.reach(pose, self._weapon(self._player)) if side == PLAYER
+                 else creatures.enemy_reach(self.sides[side].view.sprite, pose))
+        return self.spot(side, reach) if reach else self.sides[self.other(side)].center
+
     def face(self, side: str) -> Spot:
         x, y = self.stands_at(side)
         aside, up = self.sides[side].figure.face
@@ -363,8 +377,12 @@ class BattleStage:
         x = y = up = 0.0
         if fighter.motion:
             moment = fighter.motion.at(self.beat - fighter.motion_beat)
-            x, y = (moment.near * way + max(0.0, moment.near) * step
-                    for way, step in zip(fighter.figure.way, fighter.figure.closer))
+            figure = fighter.figure
+            if fighter.motion.leaves:
+                x, y = (moment.near * way for way in figure.exit)
+            else:
+                x, y = (moment.near * way + max(0.0, moment.near) * step
+                        for way, step in zip(figure.way, figure.closer))
             up = moment.up
         left = 1 - ease_out((self.beat - fighter.drift_beat) / self.DRIFT_MS)
         x, y, up = (now + left * then for now, then in zip((x, y, up), fighter.drift))
@@ -428,10 +446,10 @@ class BattleStage:
         surface.blit(combat_backdrop(self.PLAYER_FEET, self.ENEMY_FEET, self._place), (0, 0))
         slide = round((1 - ease_out(self.time / self.INTRO_MS)) * self.SLIDE_PX)
         self._draw_wreath(surface)
-        self._draw_effects(surface, ground=True)
+        self._draw_effects(surface, below=True)
         self._draw_enemy(surface, slide)
         self._draw_player(surface, -slide)
-        self._draw_effects(surface, ground=False)
+        self._draw_effects(surface, below=False)
         self._draw_popups(surface)
 
     def render_flash(self, surface: pygame.Surface) -> None:
@@ -443,13 +461,22 @@ class BattleStage:
             draw_veil(surface, self.CRIT_FLASH_ALPHA * (1 - since_crit / self.CRIT_FLASH_MS),
                       s.COLOR_WHITE)
 
-    def _draw_effects(self, surface: pygame.Surface, ground: bool) -> None:
+    def _draw_effects(self, surface: pygame.Surface, below: bool) -> None:
         for effect in self._effects:
-            if effect.ground == ground:
+            if effect.below == below:
                 effect.draw(surface, self)
 
     def _pose(self, name: str) -> tuple[str, bool]:
         """The pose a fighter shows now, and whether it has turned its back."""
+        pose, turned = self._planned_pose(name)
+        fighter = self.sides[name]
+        figure = fighter.figure
+        if pose in (figure.rest, figure.hurt, figure.guard) and (
+                self._offset(fighter)[2] > self.AIR_PX):
+            pose = figure.air               # it was hit or skipped in the middle of a leap
+        return pose, turned
+
+    def _planned_pose(self, name: str) -> tuple[str, bool]:
         fighter = self.sides[name]
         figure, view = fighter.figure, fighter.view
         statuses = content.combat_rules()["statuses"]
@@ -496,14 +523,14 @@ class BattleStage:
         """Victory: a wreathed medallion sinks into view with golden motes around it."""
         if self._defeated_at is None or not self._wreathed:
             return
-        since = self.time - self._defeated_at - self.DEFEAT_FADE_MS / 2
+        since = self.time - self._defeated_at - self.WREATH_AFTER_MS
         t = ease_out(since / self.WREATH_MS)
         if t <= 0:
             return
         x, y = self.WREATH_POS
         y -= round((1 - t) * self.WREATH_DROP)
         prize = medallion(self.WREATH_RADIUS).copy()
-        draw_shadowed_text(prize, self.WREATH_WORD, font(self.NUMBER_SIZE),
+        draw_shadowed_text(prize, self.WREATH_WORD, font(self.WREATH_SIZE),
                            prize.get_rect().center, s.COLOR_TITLE_GOLD, anchor="center")
         prize.set_alpha(int(255 * t))
         surface.blit(prize, prize.get_rect(center=(x, y)))
@@ -514,26 +541,16 @@ class BattleStage:
     def _draw_enemy(self, surface: pygame.Surface, slide: int) -> None:
         sprite_id = self.sides[ENEMY].view.sprite
         pose, turned = self._pose(ENEMY)
-        if self._defeated_at is not None:
-            pose = creatures.HURT
         sprite = enemy(sprite_id, int(self.time // self.ENEMY_IDLE_MS)
                        % creatures.enemy_frames(sprite_id, pose), pose)
+        if turned:
+            sprite = _mirrored(sprite)
         x, ground = self.stands_at(ENEMY)
-        x += slide
-        if self._defeated_at is None:
-            if turned:
-                sprite = _mirrored(sprite)
-            self._draw_body(surface, ENEMY, sprite, (x, ground), self._offset(self.sides[ENEMY])[2])
-            return
-        # Turns round and hops away to the right, fading
-        t = min(1.0, (self.time - self._defeated_at) / self.DEFEAT_FADE_MS)
-        x += round(t * self.DEFEAT_HOP[0])
-        hop = round(abs(math.sin(t * math.pi * 2)) * self.DEFEAT_HOP[1])
-        alpha = int(255 * (1 - t))
-        self._draw_shadow(surface, sprite, (x, ground), alpha=alpha)
-        sprite = pygame.transform.flip(sprite, True, False)
-        sprite.set_alpha(alpha)
-        surface.blit(sprite, sprite.get_rect(midbottom=(x, ground - hop)))
+        self._draw_body(surface, ENEMY, sprite, (x + slide, ground),
+                        self._offset(self.sides[ENEMY])[2])
+        nearer = in_front(self._place) if self._defeated_at is not None else None
+        if nearer:                              # on its way out it passes behind this
+            surface.blit(*nearer)
 
     @staticmethod
     def _weapon(player: Player) -> str | None:

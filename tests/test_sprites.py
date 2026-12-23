@@ -248,10 +248,10 @@ def test_what_hangs_in_the_air_draws():
     for paint, steps in ((battle_air.dust_cloud, battle_air.CLOUD_STEPS),
                          (battle_air.dust_clump, battle_air.CLUMPS),
                          (battle_air.kicked_dust, battle_air.KICK_STEPS),
-                         (battle_air.sound_ring, battle_air.RING_STEPS)):
+                         (battle_air.voice_arc, battle_air.ARC_STEPS)):
         assert all(has_pixels(paint(step)) for step in range(steps)), paint.__name__
-    assert all(has_pixels(battle_air.swing_trail(step, 84))
-               for step in range(len(battle_air.TRAIL_STEPS)))
+    for step in range(len(battle_air.TRAIL_STEPS)):         # one half goes behind his body
+        assert any(has_pixels(battle_air.swing_trail(step, 84, beside)) for beside in (True, False))
 
 
 def test_enemies_and_items():

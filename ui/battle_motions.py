@@ -6,7 +6,8 @@ fighter is at that moment, in which pose, and when his hits land. The stage play
 combat screen asks it when the next hit is due. A new motion is one entry in :data:`MOTIONS`;
 its poses are names from ``battle_poses`` (Kallinos) or ``creatures`` (enemies).
 
-``near`` is the way to the other side: 0 at home, 1 within reach of a blow, below 0 back.
+``near`` is the way to the other side: 0 at home, 1 where a blow touches, below 0 back. When
+the fighter ``leaves``, it is the way out of the picture.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple
 
 from systems.battle import ENEMY
-from ui.battle_effects import FlungDust, KickedDust, SoundRings, SwingTrail
+from ui.battle_effects import FlungDust, KickedDust, SwingTrail, Voice
 from ui.effects import ease_out
 
 if TYPE_CHECKING:
@@ -72,6 +73,7 @@ class Motion:
         cues: what else happens on the way, in order: (ms, cue).
         voice: when the action's own sound is heard, in ms.
         stays: he stays as the last key has him, until something else happens.
+        leaves: he goes out of the picture, not to the other one.
     """
 
     keys: tuple[Key, ...]
@@ -79,6 +81,7 @@ class Motion:
     cues: tuple[tuple[int, Cue], ...] = ()
     voice: int = 0
     stays: bool = False
+    leaves: bool = False
 
     @property
     def length(self) -> int:
@@ -115,8 +118,9 @@ def sound(name: str, volume: float = 1.0) -> Cue:
 
 
 def trail(stage: BattleStage, side: str) -> None:
-    """The arc of a wide swing."""
-    stage.add(SwingTrail(stage.time, side, stage.armed(side)))
+    """The sickle of a wide swing, partly behind his body."""
+    for beside in (False, True):
+        stage.add(SwingTrail(stage.time, side, stage.armed(side), beside))
 
 
 def kick_dust(aside: float = 0) -> Cue:
@@ -137,42 +141,42 @@ def flinch(stage: BattleStage, side: str) -> None:
     stage.flinch(stage.other(side))
 
 
-def sound_rings(stage: BattleStage, side: str) -> None:
-    """An enemy's voice rolls over the ground, on to Kallinos."""
-    stage.add(SoundRings(stage.time, stage.spot(side, (10, 0), grounded=True)))
+def voice(stage: BattleStage, side: str) -> None:
+    """An enemy's voice comes out of its open mouth, on to Kallinos."""
+    stage.add(Voice(stage.time, stage.spot(side, stage.sides[side].figure.mouth)))
 
 
 # ── Motions ──────────────────────────────────────────────────────────────────
 
 _TREMBLE = tuple(Key(210 + 45 * i, "croak_2" if i % 2 else "croak", 0.012 if i % 2 else 0.003)
                  for i in range(15))
-_STRIDES = tuple(Key(110 * i, "run_b" if i % 2 else "run_a", -0.32 * i, hop=5, ease=even,
+_STRIDES = tuple(Key(110 * i, "run_b" if i % 2 else "run_a", 0.1 * i, hop=5, ease=even,
                      turned=True) for i in range(10))
 
 MOTIONS: dict[str, Motion] = {
-    # Kallinos: a step in, raised over the shoulder, down, carried on by the blow, back again
+    # Kallinos: runs up, winds up over his shoulder, down, carried on by the blow, back again
     "strike": Motion(
-        (Key(0, "wind"), Key(120, "wind", -0.08, ease=ease_out), Key(205, "strike", 0.8, ease=rush),
-         Key(235, "strike", 1.0, ease=even), Key(290, "follow", 1.05), Key(430, None, 1.05),
-         Key(630, None, hop=7)),
-        lands=(235,), cues=((170, sound("swing")),)),
-    # Winds up with his whole body, turns around himself and can hardly stop
+        (Key(0, "run_b"), Key(55, "run_a", 0.14, ease=even), Key(140, "wind", 0.6, ease=even),
+         Key(215, "raise", 0.84), Key(255, "strike", 0.97, ease=even), Key(275, "strike", 1.0),
+         Key(335, "follow", 1.0), Key(440, "back", 1.02), Key(640, None, hop=8)),
+        lands=(275,), cues=((205, sound("swing")),)),
+    # Winds up with his whole body, runs, turns around himself and can hardly stop
     "sweep": Motion(
         (Key(0, "sweep_back"), Key(170, "sweep_back", -0.17, ease=ease_out),
-         Key(265, "sweep_back", -0.2), Key(325, "sweep", 0.62, ease=rush),
-         Key(380, "sweep", 1.0, ease=even), Key(440, "sweep_end", 1.1),
-         Key(560, "sweep_end", 1.2, up=2), Key(700, "sweep_end", 1.12), Key(740, None, 1.12),
-         Key(960, None, hop=7)),
-        lands=(380,), cues=((240, sound("swoosh")), (275, trail), (700, kick_dust(20)))),
+         Key(225, "run_a", -0.18), Key(320, "sweep", 0.7, ease=rush),
+         Key(375, "sweep", 1.0, ease=even), Key(435, "sweep_end", 1.06),
+         Key(550, "sweep_end", 1.16, up=2), Key(680, "sweep_end", 1.1), Key(720, "back", 1.1),
+         Key(930, None, hop=9)),
+        lands=(375,), cues=((230, sound("swoosh")), (318, trail), (680, kick_dust(20)))),
     "jabs": Motion(
-        (Key(0, "jab_back"), Key(120, "jab_back", 0.82), Key(150, "jab_high", 1.05, ease=rush),
-         Key(205, "jab_high", 1.05), Key(235, "jab_back", 0.84), Key(305, "jab_back", 0.84),
-         Key(330, "jab_low", 1.05, ease=rush), Key(385, "jab_low", 1.05),
-         Key(415, "jab_back", 0.86), Key(485, "jab_back", 0.86),
-         Key(510, "jab_high", 1.12, ease=rush), Key(590, "jab_high", 1.12), Key(620, None, 1.02),
-         Key(800, None, hop=7)),
-        lands=(150, 330, 510),
-        cues=tuple((ms, sound("swing", 0.7)) for ms in (105, 285, 465))),
+        (Key(0, "run_b"), Key(50, "charge", 0.14, ease=even), Key(130, "jab_back", 0.78, ease=even),
+         Key(155, "jab_high", 1.08, ease=rush), Key(210, "jab_high", 1.08),
+         Key(240, "jab_back", 0.9), Key(305, "jab_back", 0.9), Key(330, "jab_low", 1.16, ease=rush),
+         Key(385, "jab_low", 1.16), Key(415, "jab_back", 0.98), Key(480, "jab_back", 0.98),
+         Key(505, "jab_high", 1.2, ease=rush), Key(590, "jab_high", 1.2), Key(620, "back", 1.12),
+         Key(810, None, hop=8)),
+        lands=(155, 330, 505),
+        cues=tuple((ms, sound("swing", 0.7)) for ms in (110, 285, 460))),
     "guard": Motion(
         (Key(0, "guard"), Key(110, "guard", -0.09, ease=ease_out), Key(330, None, -0.09),
          Key(480)),
@@ -184,48 +188,58 @@ MOTIONS: dict[str, Motion] = {
         lands=(300, 680), cues=((40, kick_dust(-4)),)),
     "throw": Motion(
         (Key(0, "scoop"), Key(320, "scoop"), Key(385, "throw", 0.2, ease=ease_out),
-         Key(660, None, 0.2), Key(860, None, hop=4)),
+         Key(660, "back", 0.2), Key(840, None, hop=5)),
         lands=(615,), cues=((120, sound("dust", 0.7)), (130, kick_dust(44)),
                             (385, sound("dust")), (385, fling_dust), (610, flinch))),
     "eat": Motion(
         (Key(0), Key(70, "eat"), Key(300, "eat", -0.012), Key(400, "eat", 0.0),
          Key(500, "eat", -0.012), Key(620)),
         lands=(420,), cues=((150, sound("munch")),)),
-    "flee": Motion((*_STRIDES, Key(1100, "run_a", -3.2, turned=True)), stays=True,
+    "flee": Motion((*_STRIDES, Key(1100, "run_a", 1.0, turned=True)), stays=True, leaves=True,
                    cues=((0, sound("swoosh")), (0, kick_dust(-10)))),
     "balk": Motion(
         (Key(0, "run_a", turned=True), Key(120, "run_b", -0.3, hop=5, turned=True),
          Key(240, "run_a", -0.56, hop=5, turned=True), Key(330, "guard", -0.66, ease=ease_out),
-         Key(620, None, -0.66), Key(840, None, hop=5)),
+         Key(620, "run_b", -0.66), Key(730, "run_a", -0.33, ease=even), Key(840, ease=even)),
         cues=((0, kick_dust(-10)), (330, kick_dust(-30)))),
     # Out of the way of a blow
-    "dodge": Motion((Key(0), Key(100, None, -0.36, hop=9, ease=ease_out), Key(260, None, -0.36),
-                     Key(460, None, hop=5))),
+    "dodge": Motion((Key(0, "back"), Key(100, "guard", -0.36, hop=10, ease=ease_out),
+                     Key(270, "run_b", -0.36), Key(440, ease=even))),
     # The fight is won: he straightens up and holds his weapon out to the wreath
     "cheer": Motion((Key(0), Key(60, "lift"), Key(240, "cheer")), stays=True),
 
     # Creatures: gathers himself, flies at the other one, drops down before him and hops back
     "lunge": Motion(
-        (Key(0, "squat"), Key(150, "leap", -0.05, ease=ease_out),
-         Key(325, "leap", 1.0, up=16, hop=44, ease=even), Key(335, "leap", 1.0, up=16),
-         Key(420, "squat", 0.86, hop=5, ease=rush), Key(530, "squat", 0.86),
-         Key(720, "squat", hop=38), Key(790)),
-        lands=(330,), cues=((150, kick_dust(-20)), (420, kick_dust(0)),
-                            (420, sound("thud", 0.4)), (720, kick_dust(-10)))),
+        (Key(0, "squat"), Key(150, "leap"), Key(325, "leap", 1.0, up=16, hop=44, ease=even),
+         Key(375, "leap", 1.0, up=16), Key(440, "squat", 0.88, ease=rush),
+         Key(550, "hop", 0.88), Key(740, "squat", hop=40, ease=even), Key(820)),
+        lands=(330,), cues=((150, kick_dust(-20)), (440, kick_dust(0)),
+                            (440, sound("thud", 0.4)), (740, kick_dust(-10)))),
     "lash": Motion(
-        (Key(0, "gape"), Key(130, "gape", 0.4, hop=12), Key(185, "gape", 0.4),
-         Key(210, "lash", 0.42), Key(235, "lash_out", 0.44, ease=even), Key(300, "lash_out", 0.44),
-         Key(330, "lash", 0.42), Key(360, "gape", 0.4), Key(440, None, 0.4),
-         Key(620, None, hop=12)),
-        lands=(240,), voice=150),
+        (Key(0, "squat"), Key(60, "hop"), Key(180, "gape", 0.38, hop=16, ease=even),
+         Key(235, "gape", 0.38), Key(260, "lash", 0.4), Key(285, "lash_out", 0.42, ease=even),
+         Key(350, "lash_out", 0.42), Key(380, "lash", 0.4), Key(410, "gape", 0.38),
+         Key(480, "squat", 0.38), Key(530, "hop", 0.38), Key(660, "squat", hop=16, ease=even),
+         Key(730)),
+        lands=(290,), voice=200),
     "swell": Motion((Key(0, "squat"), Key(120, "swell"), Key(215, "guard"), Key(520)),
                     lands=(225,)),
     "croak": Motion((Key(0, "swell"), *_TREMBLE, Key(890)), voice=200,
-                    cues=((215, sound_rings), (480, flinch))),
-    "hop_back": Motion((Key(0), Key(100, None, -0.2, hop=9, ease=ease_out), Key(260, None, -0.2),
-                        Key(440, None, hop=5))),
-    # Nothing in particular: a small hop on the spot
-    "stir": Motion((Key(0), Key(140, None, hop=8), Key(220)), lands=(140,)),
+                    cues=((215, voice), (215 + 370, flinch))),
+    "hop_back": Motion((Key(0, "hop"), Key(110, "squat", -0.2, hop=14), Key(270, "hop", -0.2),
+                        Key(400, "squat", hop=14, ease=even), Key(470))),
+    # Beaten: a moment to understand it, then he turns round and leaves in three leaps
+    "hop_away": Motion(
+        (Key(0), Key(140, "squat", turned=True), Key(270, "leap", turned=True),
+         Key(520, "squat", 0.31, hop=24, ease=even, turned=True),
+         Key(620, "leap", 0.31, turned=True),
+         Key(870, "squat", 0.62, hop=24, ease=even, turned=True),
+         Key(960, "leap", 0.62, turned=True),
+         Key(1220, "leap", 1.0, hop=24, ease=even, turned=True)),
+        stays=True, leaves=True,
+        cues=((270, kick_dust(0)), (520, sound("thud", 0.3)), (870, sound("thud", 0.2)))),
+    # Nothing in particular: half a step ahead and back
+    "stir": Motion((Key(0), Key(140, None, 0.05), Key(280)), lands=(140,)),
 }
 
 

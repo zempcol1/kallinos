@@ -164,8 +164,9 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                               see_through=True, pixel=1, foot="needles"),
     "fig_tree": ObjectType(trees.fig_tree, SORTED, trees.fig_tree_footprint,
                            see_through=True, harvestable=True, pixel=1),
-    "vine": ObjectType(crops.vine, SORTED, crops.vine_footprint, pixel=1),
-    "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, pixel=1),
+    "vine": ObjectType(crops.vine, SORTED, crops.vine_footprint, pixel=1, foot=None),
+    "vegetables": ObjectType(crops.vegetables, GROUND, crops.bed_footprint, pixel=1,
+                             foot=None),
     "bush": ObjectType(plants.bush, SORTED, plants.bush_footprint, pixel=1),
     "boulder": ObjectType(plants.boulder, SORTED, plants.boulder_footprint, pixel=1),
 }

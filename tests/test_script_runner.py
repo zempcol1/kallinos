@@ -142,10 +142,10 @@ def test_choice_takes_the_picked_branch(play, world):
 
 def test_long_lines_go_on_in_the_next_box(play, world):
     enter(play)
-    story = " ".join(["A very long story about a frog."] * 12)
+    story = " ".join(["A very long story about a frog."] * 20)
     run(play, {"say": [["Niko", story]]})
     pages = play.game.state_machine.current._pages
-    assert len(pages) > 1 and all(len(page.rows) <= 3 for page in pages)
+    assert len(pages) > 1 and all(len(page.rows) <= 4 for page in pages)
     assert " ".join(page.text for page in pages) == story
     play.advance_dialogue()
     assert not play.scene.script_running

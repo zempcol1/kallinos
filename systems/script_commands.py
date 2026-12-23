@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 import settings as s
 from systems import audio, conditions, content
-from systems.sprites import DIRECTIONS
+from systems.sprites import DIRECTIONS, MOODS
 from ui.effects import draw_motes, draw_veil
 
 if TYPE_CHECKING:
@@ -101,7 +101,8 @@ def _is_tile(value: object) -> bool:
 
 
 def _is_line(value: object) -> bool:
-    return isinstance(value, list) and len(value) == 2 and all(isinstance(v, str) for v in value)
+    return isinstance(value, list) and len(value) in (2, 3) and \
+        all(isinstance(v, str) for v in value)
 
 
 def _is_list_of(test: Callable[[object], bool]) -> Callable[[object], bool]:
@@ -136,6 +137,20 @@ def _check_facing_target(value: object, names: Names, args: dict) -> str | None:
     return ACTOR(value, names, args)
 
 
+def _check_line(value: object, names: Names, args: dict) -> str | None:
+    """Who says what, and how they look while they say it: ``["Niko", "Ha!", "laughing"]``."""
+    if not _is_line(value):
+        return f'expected a line ["Speaker", "text"] or ["Speaker", "text", "mood"], not {value!r}'
+    unknown = set(value[2:]) - MOODS.keys()
+    return f"unknown mood {unknown.pop()!r}, there is {', '.join(MOODS)}" if unknown else None
+
+
+def _check_lines(value: object, names: Names, args: dict) -> str | None:
+    if not _is_list_of(_is_line)(value):
+        return f'expected lines [["Speaker", "text"], ...], not {value!r}'
+    return next(filter(None, (_check_line(line, names, args) for line in value)), None)
+
+
 def _check_camera_target(value: object, names: Names, args: dict) -> str | None:
     return None if _is_tile(value) else ACTOR(value, names, args)
 
@@ -150,8 +165,6 @@ HEALING = _expect('a whole number or "full"',
 COLOR = _expect("[r, g, b]", lambda v: isinstance(v, list) and len(v) == 3)
 TILE = _expect("a tile [x, y]", _is_tile)
 PATH = _expect("a list of tiles [x, y]", _is_list_of(_is_tile))
-LINE = _expect('a line ["Speaker", "text"]', _is_line)
-LINES = _expect('lines [["Speaker", "text"], ...]', _is_list_of(_is_line))
 FACING = _known("direction", lambda names: DIRECTIONS)
 NPC_ID = _known("npc", lambda names: names.npcs)
 ACTOR = _known("person", lambda names: None if names.npcs is None else {PLAYER, *names.npcs})
@@ -162,6 +175,8 @@ ITEM = _known("item", lambda names: content.items().keys())
 SKILL = _known("skill", lambda names: content.skills().keys())
 ENEMY = _known("enemy", lambda names: content.enemies().keys())
 TRACK = _known("music track", lambda names: audio.TRACK_NAMES)
+LINE = _check_line
+LINES = _check_lines
 CONDITION = _check_condition
 MAP = _check_map
 SPAWN = _check_spawn
@@ -255,14 +270,14 @@ def _wait(run: ScriptRunner, ms: float) -> Wait:
 
 @command("say", lines=LINES)
 def _say(run: ScriptRunner, lines: list[list[str]]) -> object:
-    run.scene.push_dialogue([(speaker, text) for speaker, text in lines], run.resume)
+    run.scene.push_dialogue([tuple(line) for line in lines], run.resume)
     return HOLD
 
 
 @command("choice", options=OPTIONS, ask=LINE)
 def _choice(run: ScriptRunner, options: list[tuple[str, Target | None]], ask: list[str]) -> object:
     """Ask a question; each option may lead somewhere, else the script just goes on."""
-    run.scene.push_choice((ask[0], ask[1]), [text for text, _ in options],
+    run.scene.push_choice(tuple(ask), [text for text, _ in options],
                           lambda index: run.resume(options[index][1]))
     return HOLD
 
@@ -438,11 +453,11 @@ SHAKE_STEP_MS = 50
 
 
 @command("shake", ms=NUMBER, strength=NUMBER)
-def _shake(run: ScriptRunner, ms: float = 300, strength: float = 2) -> Wait:
-    """Shake the camera by ``strength`` logical pixels, calming down toward the end."""
+def _shake(run: ScriptRunner, ms: float = 300, strength: float = 4) -> Wait:
+    """Shake the camera by ``strength`` pixels, calming down toward the end."""
     def step(passed: float) -> None:
         side = 1 if int(passed // SHAKE_STEP_MS) % 2 else -1
-        reach = round(strength * (1 - passed / ms)) * s.SCALE
+        reach = round(strength * (1 - passed / ms))
         run.host.camera_offset = (side * reach, 0)
 
     return timed(ms, step)
@@ -468,7 +483,7 @@ SHIMMER_SETTLE_MS = 250.0       # the glow dies down at the end
 SHIMMER_MOTES = 14
 SHIMMER_RISE_MS = 1600
 SHIMMER_START = 0.55            # motes rise from this height of the sprite
-SHIMMER_SWAY = s.SCALE * 2
+SHIMMER_SWAY = 4
 
 
 @command("shimmer", thing=PROP, ms=NUMBER)
@@ -488,7 +503,7 @@ def _shimmer(run: ScriptRunner, thing: str, ms: float) -> Wait:
         rise = rect.h * SHIMMER_START
         draw_motes(surface, (rect.left, rect.top + rise), (rect.w, rise), time,
                    count=SHIMMER_MOTES, rise_ms=SHIMMER_RISE_MS, sway=SHIMMER_SWAY,
-                   glints=True, snap=True)
+                   glints=True)
 
     return timed(ms, step, draw)
 

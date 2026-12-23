@@ -1,114 +1,172 @@
-"""Neck, shoulders and clothes of the portraits, one function per outfit."""
+"""Neck, shoulders and clothes of the portraits, in the colors the person wears on the map."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import NamedTuple
 
 from systems.sprites.looks import Look
-from systems.sprites.palette import BRONZE
-from systems.sprites.people_tones import Flat, drawn_cloth, drawn_skin
-from systems.sprites.planes import Board, Point
+from systems.sprites.pixel_art import Color, lerp
+from systems.sprites.portrait_brush import INK, Point, Points, Vase, curve
+from systems.sprites.portrait_paints import GOLD, LINEN, WOOD, WOOD_LIGHT, Paints
 
-CORD = (92, 56, 44)
-_CHARM = [".b.", "bLb", "bmb", "bmb", ".b."]        # an olive stone cut from Athena's wood
-_CHARM_COLORS = {"b": (84, 54, 40), "L": (214, 176, 108), "m": (170, 128, 74)}
-_PIN = [".oo.", "oGgo", "oggo", ".oo."]
-_PIN_COLORS = {"o": BRONZE.deep, "G": BRONZE.glow, "g": BRONZE.mid}
-_LINEN = (212, 198, 170)
-
-
-class Build(NamedTuple):
-    """How broad somebody is: where neck and shoulders are, on the left (mirrored at 48)."""
-
-    neck: float
-    collar: Point
-    shoulder: Point
-    arm: Point
+_BOTTOM = 116           # below the picture, however the shoulders are raised or tilted
+_POINTED = ((24, 86.4), (33, 88.6), (41, 91.6), (47, 94.2), (47, 94.2), (53, 91.8), (61, 88.8),
+            (69, 87))                       # the neckline of heavy wool
+_ROUND = ((24, 86.4), (31, 89.6), (38.6, 92), (47, 92.8), (55, 92), (62.4, 89.8), (69, 87))
+_SLEEVES = (((22, 88), (18, 92.6), (17, 100), (17, _BOTTOM)),
+            ((20, 88), (14.4, 92.6), (12, 100), (11, _BOTTOM)),
+            ((71, 88), (75, 92.6), (76, 100), (76, _BOTTOM)),
+            ((73, 88), (79, 92.6), (81.4, 100), (82, _BOTTOM)))
 
 
-CHILD = Build(41, (34, 79), (22, 83), (15, 91))
-WOMAN = Build(41, (34, 78), (21, 82), (12, 90))
-MAN = Build(37, (28, 80), (15, 86), (6, 94))
+def _shoulders(vase: Vase, colors: Paints, slim: float) -> None:
+    """The bare neck and shoulders under the clothes."""
+    vase.fill(curve([(42, 50), (38 + slim * 0.5, 58), (37 + slim, 68), (35.6 + slim, 78),
+                     (29, 84.4), (19, 87.6), (12, 91.6), (8, 100), (7, _BOTTOM), (7, _BOTTOM),
+                     (87, _BOTTOM),
+                     (87, _BOTTOM), (86, 100), (81, 91.6), (74, 87.8), (65, 86),
+                     (57 - slim * 0.6, 82.4), (55 - slim, 76), (56.4 - slim, 60)]), colors.skin)
+    vase.line(curve([(50 - slim, 77), (49 - slim, 81), (47, 85.4)]), (0.8, 1.2, 0.8),
+              colors.muscle)
 
 
-def _shoulders(board: Board, build: Build, skin: Flat) -> None:
-    """Bare neck and shoulders; the head throws its shadow on the neck."""
-    left = [(build.neck, 62), (build.neck, 74), build.collar, build.shoulder, build.arm,
-            (build.arm[0] - 2, 101)]
-    right = [(97 - x, y) for x, y in reversed(left)]
-    inside = board.shape([*left, *right], skin.base, skin.line)
-    x, y = build.shoulder
-    board.fill([(x - 6, y + 8), (x, y + 1), (build.collar[0], y - 2.4),
-                (build.collar[0] + 4, y - 1), (x + 8, y + 5), (x + 2, 101), (x - 10, 101)],
-               skin.light, inside)
-    board.fill([(build.neck, 62), (build.neck, 74), (48, 77), (97 - build.neck, 74),
-                (97 - build.neck, 62)], skin.shade, inside)
+def _folds(vase: Vase, color: Color, *folds: Points) -> None:
+    for fold in folds:
+        vase.line(curve(fold), (0.8, 1.3, 1.3), color)
 
 
-def _exomis(board: Board, look: Look, build: Build) -> None:
-    """The worker's tunic, held on one shoulder."""
-    cloth = drawn_cloth(look.tunic)
-    inside = board.shape([(63, 78), (70, 80.6), (76, 84), (82, 91), (86, 101), (22, 101),
-                          (34, 97), (48, 91), (57, 84)], cloth.base, cloth.line)
-    board.fill([(64, 80), (70, 82), (58, 92), (44, 101), (26, 101), (38, 97), (50, 91)],
-               cloth.light, inside)
-    board.fill([(76, 85), (83, 93), (85, 101), (70, 101), (75, 93)], cloth.shade, inside)
-    board.line([(66, 81), (64, 90), (56, 100)], cloth.shade, inside)
-    board.line([(71, 82), (71, 92), (66, 101)], cloth.shade, inside)
+def _pin(vase: Vase, x: float, y: float) -> None:
+    vase.dot((x, y), 4.8, INK)
+    vase.dot((x, y), 3, GOLD)
 
 
-def _pinned(board: Board, look: Look, build: Build, color: tuple[int, ...] | None = None) -> None:
-    """A chiton or peplos: pinned on both shoulders, hanging in a loop between them."""
-    cloth = drawn_cloth(color or look.tunic)
-    x, y = build.collar
-    sx, sy = build.shoulder
-    neckline = [(x - 5, y), (x + 1, y + 5), (x + 8, 89.6), (49, 92), (89 - x, 89.6),
-                (96 - x, y + 5), (102 - x, y)]
-    inside = board.shape([(build.arm[0] - 1, 101), (build.arm[0] + 1, build.arm[1]), (sx, sy),
-                          (x - 5, y), *neckline, (x - 5 + 2 * (48.5 - x + 5), y), (97 - sx, sy),
-                          (96 - build.arm[0], build.arm[1]), (98 - build.arm[0], 101)],
-                         cloth.base, cloth.line)
-    board.fill([(sx - 8, 101), (sx - 5, sy + 6), (sx + 2, sy), (x - 4, y), (x - 1, y + 5),
-                (sx + 8, 101)], cloth.light, inside)
-    board.fill([(97 - sx - 4, sy), (97 - sx + 8, sy + 8), (100, 101), (90 - sx, 101)],
-               cloth.shade, inside)
-    for start, end in (((x - 3, y + 3), (sx + 9, 101)), ((x, y + 6), (x + 2, 101)),
-                       ((98 - x, y + 3), (86 - sx, 101)), ((97 - x, y + 6), (93 - x, 101))):
-        board.line([start, ((start[0] + end[0]) / 2 + 1, 92), end], cloth.shade, inside)
-    if look.trim and color is None:
-        hem = drawn_cloth(look.trim)
-        board.line([(px, py + 1) for px, py in neckline], hem.base, inside)
-        board.line([(px, py + 2) for px, py in neckline], hem.base, inside)
-    for pin in (x - 6, 100 - x):
-        board.grid(_PIN, _PIN_COLORS, (round(pin), round(y - 0.6)))
+def _hem(vase: Vase, edge: Points, width: float, colors: Paints) -> None:
+    """The woven border along an edge."""
+    vase.line(edge, width + 1.8, INK)
+    vase.line(edge, width, colors.border)
 
 
-def _himation(board: Board, look: Look, build: Build) -> None:
-    """A mantle with a woven border, thrown over the far shoulder; linen under it."""
-    _pinned(board, look, build, _LINEN)
-    cloth, border = drawn_cloth(look.tunic), drawn_cloth(look.trim or look.tunic)
-    inside = board.shape([(66, 76), (76, 81), (87, 89), (93, 101), (40, 101), (50, 94), (60, 86)],
-                         cloth.shade, cloth.line)
-    board.fill([(66, 77), (75, 82), (84, 90), (80, 101), (42, 101), (52, 94), (61, 86)],
-               cloth.base, inside)
-    board.line([(74, 82), (72, 92), (66, 101)], cloth.shade, inside)
-    board.line([(81, 87), (80, 94), (77, 101)], cloth.line, inside)
-    board.fill([(64, 76), (69, 77), (67, 84), (60, 93), (50, 101), (38, 101), (50, 94), (60, 86)],
-               border.base, inside)
-    board.line([(69, 77), (67, 84), (60, 93), (50, 101)], border.shade, inside)
+def _exomis(vase: Vase, colors: Paints, look: Look) -> None:
+    """Pinned on one shoulder, the other one bare."""
+    vase.line(curve([(39, 88.4), (34, 87.4), (28, 88.4), (22, 91)]), (0.9, 1.5, 0.8), INK)
+    vase.fill(curve([(58, 82.6), (65, 85.6), (74, 87.4), (81, 91.4), (86, 100), (87, _BOTTOM),
+                     (87, _BOTTOM), (16, _BOTTOM), (16, _BOTTOM), (33, 102), (48, 93.6),
+                     (55.6, 87.6), (58, 82.6)]), colors.cloth)
+    _hem(vase, curve([(58, 82.4), (55.6, 87.6), (48, 93.6), (33, 102), (18, 112)]), 1.6, colors)
+    _folds(vase, INK, ((65, 89), (60, 94), (52, 99.6), (38, 110)),
+           ((66, 89), (64.4, 95), (60, 101), (54, 112)),
+           ((69, 89), (74.4, 93), (78, 99), (79, 112)))
+    _folds(vase, colors.crease, ((64, 88.6), (57, 93), (47, 98.6), (34, 107)),
+           ((67, 89), (69.4, 95), (69.6, 101), (68, 112)))
+    _pin(vase, 66, 87.2)
 
 
-OUTFITS: dict[str, Callable[[Board, Look, Build], None]] = {
-    "chiton": _pinned, "exomis": _exomis, "peplos": _pinned, "himation": _himation,
+def _himation(vase: Vase, colors: Paints, look: Look) -> None:
+    """A heavy mantle over one shoulder and a fine linen chiton."""
+    crease = lerp(LINEN, INK, 0.45)
+    neck = curve([(26, 84.6), (34, 87.6), (42, 90.6), (50, 90), (58, 84)])
+    vase.fill([*neck, *curve([(66, 84), (88, 100), (88, _BOTTOM)]),
+               *curve([(6, _BOTTOM), (8, 100), (12, 91.6), (18, 87.4), (26, 84.6)])], LINEN)
+    _folds(vase, crease, ((24, 87), (21, 93), (21, 100), (20, 112)),
+           ((21, 88), (15.6, 93), (13.6, 101), (13, 112)),
+           ((28, 88), (28, 94), (31, 102), (32, 112)), ((34, 90), (36, 96), (38, 104)))
+    vase.line(neck, 1.4, INK)
+    _pin(vase, 25, 85.6)
+    _pin(vase, 18.6, 88)
+    edge = curve([(55, 74), (56.4, 82), (51, 90), (40, 97.6), (26, 104), (6, 111)])
+    vase.fill([*edge, (6, _BOTTOM), (94, _BOTTOM),
+               *curve([(94, _BOTTOM), (91, 98), (87, 90), (79, 84.6), (68, 80.6), (55, 74)])],
+              colors.cloth)
+    _folds(vase, INK, ((62, 80), (64, 88), (58, 96), (46, 104), (30, 112)),
+           ((69, 82), (72, 91), (68, 100), (60, 112)), ((78, 85.4), (83, 93), (82, 102), (78, 112)))
+    _folds(vase, colors.crease, ((65.6, 81), (68.6, 90), (63, 98), (52, 107)),
+           ((74, 83.6), (78, 92), (76, 101), (71, 112)))
+    _hem(vase, edge, 4.6, colors)
+
+
+def _pinned(vase: Vase, colors: Paints, neckline: Points, width: float) -> list[Point]:
+    """Cloth hung between two shoulder pins; returns its edge, bordered ``width`` pixels wide."""
+    edge = curve(neckline)
+    vase.fill([*edge, *curve([(69, 87), (75, 88.2), (81, 91.6), (86, 101), (87, _BOTTOM)]),
+               *curve([(7, _BOTTOM), (8, 101), (12, 91.6), (18, 88), (24, 86.4)])], colors.cloth)
+    _folds(vase, INK, *_SLEEVES)
+    _hem(vase, edge, width, colors)
+    return edge
+
+
+def _peplos(vase: Vase, colors: Paints, look: Look) -> None:
+    """Heavy wool, pinned on both shoulders, with a broad woven border."""
+    edge = _pinned(vase, colors, _POINTED, 3.4)
+    for spot in edge[2:-1:4]:
+        vase.speck(spot, colors.dots)
+    _folds(vase, colors.crease, ((28, 91), (33, 96), (40, 103)), ((65, 91), (60, 96), (53, 103)))
+    _pin(vase, 24, 86.6)
+    _pin(vase, 69, 87)
+
+
+def _chiton(vase: Vase, colors: Paints, look: Look) -> None:
+    """Fine cloth in many small folds, buttoned along the shoulders."""
+    edge = _pinned(vase, colors, _ROUND, 1.8)
+    _folds(vase, INK, ((26, 90), (34, 93.6), (42, 99), (45, 106)),
+           ((67, 90), (60, 93.6), (52, 99), (49, 106)))
+    _folds(vase, colors.crease, ((25, 91), (30, 95), (34, 101), (36, 112)),
+           ((68, 91), (64, 95), (60, 101), (58, 112)), ((23, 91), (24, 98), (25, 112)),
+           ((70, 91), (69, 98), (68, 112)))
+    _hem(vase, edge, 1.8, colors)
+    for x, y in ((24, 86.6), (17.6, 88.6), (69, 87), (75.6, 89)):
+        _pin(vase, x, y)
+
+
+OUTFITS: dict[str, Callable[[Vase, Paints, Look], None]] = {
+    "chiton": _chiton, "exomis": _exomis, "peplos": _peplos, "himation": _himation,
 }
 
 
-def paint_body(board: Board, look: Look, build: Build) -> None:
-    """Everything below the chin."""
-    _shoulders(board, build, drawn_skin(look.skin))
-    OUTFITS[look.outfit](board, look, build)
+def paint_body(vase: Vase, colors: Paints, look: Look, slim: float) -> None:
+    """Neck, shoulders and the person's clothes; ``slim`` narrows the neck on both sides."""
+    _shoulders(vase, colors, slim)
+    OUTFITS.get(look.outfit, _chiton)(vase, colors, look)
     if look.charm:
-        board.line([(41, 76), (44, 82), (48, 86)], CORD)
-        board.line([(55, 76), (53, 82), (49, 86)], CORD)
-        board.grid(_CHARM, _CHARM_COLORS, (47, 86))
+        _charm(vase)
+
+
+def _charm(vase: Vase) -> None:
+    """A little charm of olive wood on a cord round the neck."""
+    vase.hair_line(curve([(37, 79.6), (38.6, 86.4), (42.6, 91.6)]), INK)
+    vase.hair_line(curve([(53.4, 81), (50.4, 87), (44.6, 91.6)]), INK)
+    vase.dot((43.6, 93), 5, INK)
+    vase.dot((43.6, 93), 3.2, WOOD_LIGHT)
+
+
+def paint_earring(vase: Vase) -> None:
+    """A golden disc with a drop; drawn in the head's place."""
+    vase.dot((39, 58.6), 4.4, INK)
+    vase.dot((39, 58.6), 2.8, GOLD)
+    vase.line([(39, 60), (39, 64)], (1, 2.4), GOLD)
+
+
+_SLEEVE_TOP = ((58, 90), (66, 86.4), (73, 85.4), (79.4, 87))
+
+
+def paint_staff(vase: Vase, colors: Paints) -> None:
+    """A walking staff and the hand that reaches out of the mantle to hold it."""
+    staff = curve([(86.6, 47), (87.4, 60), (86.4, 78), (87, _BOTTOM)])
+    vase.line(staff, 5, INK)
+    vase.line(staff, 3.2, WOOD)
+    vase.hair_line(staff[2:], WOOD_LIGHT)
+    vase.dot((86.6, 47), 7, INK)
+    vase.dot((86.6, 47), 5, WOOD_LIGHT)
+    palm = curve([(77, 90), (80, 86.6), (86, 85.4), (91.6, 87.6), (92, 93), (89.4, 97), (82, 97.6),
+                  (77, 95), (77, 90)])
+    hand = vase.area(palm)
+    vase.paint(vase.stroke(palm, 1.8), INK)
+    vase.paint(hand, colors.skin)
+    for y in (89.2, 91.8, 94.4):
+        vase.hair_line(curve([(84.6, y), (88, y - 0.4), (91.4, y + 0.4)]), INK)
+    cuff = [(79.4, 87), (81.4, 92), (80, 100), (78, _BOTTOM)]
+    vase.fill([*curve(_SLEEVE_TOP), *curve(cuff), (50, _BOTTOM)], colors.cloth)
+    vase.line(curve(_SLEEVE_TOP), 1.3, INK)
+    _hem(vase, curve(cuff), 1.6, colors)
+    _folds(vase, INK, ((75, 88.6), (69.4, 94), (66, 101), (64, 112)),
+           ((77, 95), (74, 101), (73, 112)))
+    _folds(vase, colors.crease, ((70, 88), (64, 93), (60, 100), (57, 110)))

@@ -20,9 +20,12 @@ T = s.TILE
 # Oak and pine that stood in the sun for years: silvery brown, dark only in the cracks
 TIMBER = Ramp((58, 40, 38), (92, 66, 52), (134, 100, 72), (174, 138, 100), (208, 176, 134))
 OLD_TIMBER = Ramp((54, 42, 42), (86, 70, 62), (124, 106, 90), (162, 144, 120), (196, 180, 152))
+# Beams and furniture indoors: dark from smoke, oil and hands
+SMOKED = Ramp((46, 30, 33), (76, 50, 43), (112, 77, 58), (150, 110, 78), (190, 150, 110))
 DOOR_WOOD = Ramp((44, 32, 34), (74, 56, 50), (106, 84, 72), (138, 116, 98), (172, 152, 130))
 DOOR_PAINT = Ramp((62, 34, 38), (92, 50, 48), (122, 72, 64), (148, 98, 86), (176, 130, 114))
 WICKER = Ramp((78, 52, 38), (120, 86, 54), (162, 122, 74), (198, 160, 102), (226, 196, 138))
+OLD_WITHY = Ramp((66, 50, 44), (104, 84, 66), (144, 120, 90), (178, 154, 118), (208, 186, 150))
 REED = Ramp((86, 66, 50), (126, 102, 70), (164, 138, 94), (196, 172, 122), (222, 204, 158))
 BARK = Ramp((48, 36, 36), (78, 60, 52), (110, 88, 72), (142, 120, 98), (174, 154, 130))
 LOG_PALE = Ramp((104, 74, 54), (146, 110, 76), (186, 148, 104), (214, 182, 136), (234, 212, 172))
@@ -144,25 +147,31 @@ def window(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
     pic.shade(_spot(pic, x - 1, y + h + 3, w + 5, 2), 0.36)
 
 
-def _old_paint(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
-    """Madder red that has worn down to the wood where hands, feet and rain reach."""
+def _old_paint(pic: Picture, x: int, y: int, w: int, h: int, paint: Ramp, care: float,
+               *seed: object) -> None:
+    """A coat of paint that has worn down to the wood where hands, feet and rain reach."""
     part, left, top = pic.cut(x, y, w - 1, h - 1)
     grey = part.color.mean(axis=2) / 255
-    coat = tones(grey * 1.12, DOOR_PAINT, steps=12)
+    coat = tones(grey * 1.12, paint, steps=12)
     wear = fractal(part.shape, (9, 2.6), "paint", *seed)
     down = np.linspace(0, 1, part.shape[0])[:, None]
-    part.paint(wear + 0.30 * down < 0.72, coat, 0.72)
+    part.paint(wear + 0.30 * down < 0.72 + care, coat, 0.72 + 0.5 * care)
     pic.put(part, left, top)
 
 
-def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
-    """A heavy double door in a timber frame; ``x, y, w, h`` is the whole frame."""
+def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
+         paint: Ramp | None = DOOR_PAINT, care: float = 0.0, frame: Ramp = OLD_TIMBER) -> None:
+    """A heavy double door in a timber frame; ``x, y, w, h`` is the whole frame.
+
+    ``paint`` is its color, bare wood if None; ``care`` (0 to 0.3) how fresh the coat is.
+    """
     post, lintel = 4, 6
     inner_x, inner_y = x + post, y + lintel
     inner_w, inner_h = w - 2 * post, h - lintel
     pic.paint(_spot(pic, x + 1, y + 2, w - 2, 8), OLD_TIMBER.deep)
     planks(pic, inner_x, inner_y, inner_w, inner_h, "door", *seed, width=5)
-    _old_paint(pic, inner_x, inner_y, inner_w, inner_h, *seed)
+    if paint:
+        _old_paint(pic, inner_x, inner_y, inner_w, inner_h, paint, care, *seed)
     middle = inner_x + inner_w // 2
     pic.shade(_spot(pic, middle - 1, inner_y, 1, inner_h), 0.75)
     for rail in (inner_y + 5, inner_y + inner_h // 2 - 1, inner_y + inner_h - 9):
@@ -182,9 +191,9 @@ def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
     pic.shade(_spot(pic, inner_x, inner_y + 3, inner_w, 3), 0.28)
     pic.shade(_spot(pic, inner_x, inner_y, 2, inner_h), 0.45)
     pic.shade(_spot(pic, inner_x, inner_y + inner_h - 2, inner_w, 2), 0.35)
-    beam(pic, x, y + 2, post, h - 2, "jamb", *seed, colors=OLD_TIMBER, bright=0.04)
-    beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=OLD_TIMBER)
-    beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=OLD_TIMBER, bright=0.10)
+    beam(pic, x, y + 2, post, h - 2, "jamb", *seed, colors=frame, bright=0.04)
+    beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=frame)
+    beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=frame, bright=0.10)
     pic.shade(_spot(pic, x - 3, y + lintel, w + 9, 2), 0.42)
 
 
@@ -215,22 +224,164 @@ def log_ends(pic: Picture, spots: list[tuple[float, float, float]], *seed: objec
         pic.put(part, left, top)
 
 
-# ── A gate ───────────────────────────────────────────────────────────────────
+# ── Wattle: fences and gates ─────────────────────────────────────────────────
+
+Links = tuple[bool, bool, bool, bool]   # (north, east, south, west): where the fence goes on
+
+FENCE_HIGH = 18                         # px from its foot to the top withy
+FENCE_FOOT = 27                         # where it stands in its tile
+WITHY = 2.6                             # px from one woven row to the next
+STAKE_STEP = 8                          # px between stakes: four to a tile, so tiles meet
+
+
+def _weave(pic: Picture, x0: float, x1: float, foot: float, tall: float, *seed: object,
+           calm: bool = False) -> None:
+    """Withies woven between stakes ``STAKE_STEP`` apart, from x0 to x1.
+
+    ``calm`` straightens the upper edge out towards both ends, where the next tile goes on.
+    """
+    shape = pic.shape
+    y, x = grid(shape)
+    sway = 1.5 * (noise(shape, (4, 9), "withy", *seed) - 0.5)
+    top = 3.4 * (noise(shape, (99, 7), "upper edge", *seed) - 0.6)
+    if calm:
+        still = np.clip(np.minimum(x - x0, x1 - x) / 6, 0, 1)
+        sway, top = sway * still, top * still
+    up = foot - y + sway
+    row = np.floor(up / WITHY)
+    into = up / WITHY - row
+    phase = np.cos(np.pi * (x / STAKE_STEP - 0.5 + row))    # before one stake, behind the next
+    where = (x > x0) & (x < x1) & (up > 0) & (foot - y < tall + top)
+    own = rng("rows", *(("shared",) if calm else seed)).random(16)[row.astype(int) % 16] - 0.5
+    fibre = speckle(shape, "withy", *seed, stretch=(1, 4))
+    tone = 0.47 + 0.19 * phase - 0.44 * np.clip(0.42 - into, 0, 1) - 0.12 * (into > 0.84) \
+        + 0.20 * own - 0.10 * np.clip(1 - up / 5, 0, 1)
+    # Old withies turn grey, here and there somebody has woven in a new one
+    pic.paint(where, tones(tone, OLD_WITHY, fibre, 0.09))
+    fresh = where & (own > 0.16)
+    pic.paint(fresh, tones(tone, WICKER, fibre, 0.09), 0.75)
+    pic.shade(where & (phase < -0.72) & (into > 0.3), 0.18)
+
+
+@cached
+def fence(links: Links, variant: int = 0) -> object:
+    """One tile of a wattle fence; ``links`` say where its neighbours are."""
+    pic = Picture(T, T)
+    shape = pic.shape
+    north, east, south, west = links
+    seed = ("fence", variant)
+    dice = rng(*links, *seed)
+    y, x = grid(shape)
+    middle, top = T / 2, FENCE_FOOT - FENCE_HIGH
+    across = east or west or not (north or south)
+    if north or south:                              # seen along its crown, stake after stake
+        start, end = (-2 if north else top), (T + 2 if south else top + 2)
+        drift = 1.3 * np.sin(np.pi * y / T) * (noise((T, T), (9, 99), "drift", *seed) - 0.5)
+        crown = (np.abs(x - middle - drift) < 3.2) & (y > start) & (y < end)
+        wave = np.cos(np.pi * (y / STAKE_STEP - 0.5))
+        strand = np.abs(((x - middle - drift) + 1.7 * wave) % 2.2 - 1.1)
+        tone = 0.66 - 0.06 * (x - middle) - 0.14 * (strand < 0.5) + 0.05 * wave
+        fibre = speckle(shape, "crown", *seed, stretch=(5, 1))
+        pic.paint(crown, tones(tone, OLD_WITHY, fibre, 0.10))
+        pic.paint(crown, tones(tone, WICKER, fibre, 0.10), 0.45)
+        for sy in np.arange(4, T, STAKE_STEP):
+            if start < sy < end + 1:
+                side = 1.5 if round((sy - 4) / STAKE_STEP) % 2 else -1.5
+                pic.shade((np.abs(x - middle - side) < 2.2) & (np.abs(y - sy - 1) < 1.2) & crown,
+                          0.4)
+                pole(pic, [(middle + side, sy + 0.5, 1.5),
+                           (middle + side + dice.random() - 0.5, sy - 4.6 - dice.random(), 1.3)],
+                     "stake", sy, *seed, colors=OLD_TIMBER)
+    if across:
+        x0, x1 = (0 if west else middle - 4), (T if east else middle + 4)
+        for sx in np.arange(STAKE_STEP / 2, T, STAKE_STEP):
+            if x0 < sx < x1:
+                lean = 1.4 * (dice.random() - 0.5)
+                pole(pic, [(sx, FENCE_FOOT + 1, 1.5),
+                           (sx + lean, top - 2.4 - 2.4 * dice.random(), 1.2)],
+                     "stake", sx, *seed, colors=OLD_TIMBER)
+        stakes = pic.color.copy(), pic.mask
+        _weave(pic, x0, x1, FENCE_FOOT - 1.5, FENCE_HIGH - 1, *seed, calm=True)
+        row = np.floor((FENCE_FOOT - 1.5 - y) / WITHY)
+        before = (np.cos(np.pi * (x / STAKE_STEP - 0.5 + row)) < -0.3) & stakes[1]
+        pic.color = np.where(before[..., None], stakes[0], pic.color)       # stakes in front
+    elif not south:                                 # the near end: its cut side
+        _weave(pic, middle - 3.4, middle + 3.4, FENCE_FOOT - 1.5, FENCE_HIGH - 1, *seed)
+    corner = across and (north or south) or not (north and south or east and west)
+    if corner:                                      # a stout post holds corners and ends
+        lean = 0.8 * (dice.random() - 0.5)
+        pole(pic, [(middle, FENCE_FOOT + 1.4, 2.7), (middle + lean, top - 3.4, 2.4)], "post",
+             *seed)
+        cap = ((x - middle - lean) / 2.6) ** 2 + ((y - top + 4) / 1.6) ** 2 < 1
+        pic.paint(cap, tones(0.76 - 0.06 * (x - middle), LOG_PALE, shape=shape))
+    _open_rim(pic, links)
+    return pic.surface()
+
+
+def _open_rim(pic: Picture, links: Links) -> None:
+    """``Picture.outline`` for a tile: no rim where its neighbours go on."""
+    north, east, south, west = links
+    big = Picture(T + 2, T + 2)
+    big.color[1:-1, 1:-1], big.alpha[1:-1, 1:-1] = pic.color, pic.alpha
+    for on, there, here in ((north, 0, 1), (south, -1, -2)):
+        if on:
+            big.alpha[there] = big.alpha[here]
+    for on, there, here in ((west, 0, 1), (east, -1, -2)):
+        if on:
+            big.alpha[:, there] = big.alpha[:, here]
+    big.outline(0.46, 0.16)
+    pic.color = big.color[1:-1, 1:-1]
+
+
+def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:
+    """A narrow strip under the withies."""
+    north, east, south, west = links
+    middle, back, deep = T // 2, FENCE_FOOT - 7, 7
+    rects = []
+    if east or west or not (north or south):
+        x0, x1 = (0 if west else middle - 4), (T if east else middle + 4)
+        rects.append((x0, back, x1 - x0, deep))
+    if north:
+        rects.append((middle - 4, 0, 8, back + deep if not south else T))
+    elif south:
+        rects.append((middle - 4, back, 8, T - back))
+    return rects
+
 
 @cached
 def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> object:
-    """Two rough posts and a leaf woven of withies, pushed open towards the yard."""
+    """Two rough posts and a leaf woven of withies: 0 pushed open towards the yard, 1 shut."""
     pic = Picture(w * T, h * T)
     seed = ("gate", variant)
+    foot = h * T - 3
+    if variant % 2:
+        _shut_leaf(pic, foot, *seed)
+    else:
+        _open_leaf(pic, foot, *seed)
+    y, x = grid(pic.shape)
+    for px, lean, high in ((5.0, 0.6, 27), (w * T - 5.0, -0.8, 25)):
+        pole(pic, [(px, foot + 1, 3.0), (px + lean * 0.4, foot - high / 2, 2.6),
+                   (px + lean, foot - high, 2.5)], "post", px, *seed)
+        cap = ((x - px - lean) / 2.7) ** 2 + ((y - foot + high) / 1.7) ** 2 < 1
+        pic.paint(cap, tones(0.74 - 0.06 * (x - px), LOG_PALE, shape=pic.shape))
+    ties = [(6.2, foot - 8), (6.2, foot - 19)]      # rope hinges, and a loop that keeps it shut
+    if variant % 2:
+        ties.append((w * T - 6.4, foot - 17))
+    for tx, ty in ties:
+        knot = (np.abs(x - tx) < 3.8) & (np.abs(y - ty) < 1.6)
+        pic.paint(knot, tones(0.60 - 0.3 * ((x + y) % 3 < 1), REED))
+    pic.outline(0.5, 0.2)
+    return pic.surface()
+
+
+def _open_leaf(pic: Picture, foot: float, *seed: object) -> None:
+    """The leaf hangs on the left post and swings away from us: its far end stands higher."""
     shape = pic.shape
     dice = rng(*seed)
     y, x = grid(shape)
-    foot = shape[0] - 3
-    # The leaf hangs on the left post and swings away from us: its far end stands higher
     start, end, rise, tall = 8.0, 29.0, 8.0, 19.0
     along = (x - start) / (end - start)
-    ground = foot - 2 - rise * along
-    up = ground - y
+    up = foot - 2 - rise * along - y
     inside = (along > 0) & (along < 1)
     stakes = 5
     place = along * (stakes - 1)
@@ -248,18 +399,28 @@ def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> object:
              "stake", stake, *seed, colors=OLD_TIMBER)
     front = woven & ((phase > -0.6) | ~pic.mask)
     pic.paint(front, tones(tone, WICKER, speckle(shape, "withy", *seed, stretch=(1, 4)), 0.10))
-    for px, lean, high in ((5.0, 0.6, 27), (w * T - 5.0, -0.8, 25)):
-        pole(pic, [(px, foot + 1, 3.0), (px + lean * 0.4, foot - high / 2, 2.6),
-                   (px + lean, foot - high, 2.5)], "post", px, *seed)
-        cap = ((x - px - lean) / 2.7) ** 2 + ((y - foot + high) / 1.7) ** 2 < 1
-        pic.paint(cap, tones(0.74 - 0.06 * (x - px), LOG_PALE, shape=shape))
-    for tie in (6, 17):                             # rope hinges
-        knot = (np.abs(x - 6.2) < 3.8) & (np.abs(y - foot + tie + 2) < 1.6)
-        pic.paint(knot, tones(0.60 - 0.3 * ((x + y) % 3 < 1), REED))
-    pic.outline(0.5, 0.2)
-    return pic.surface()
+
+
+def _shut_leaf(pic: Picture, foot: float, *seed: object) -> None:
+    """The leaf across the opening, a slanting brace over it, a finger's breadth off the ground."""
+    dice = rng("shut", *seed)
+    left, right = 8.0, pic.shape[1] - 8.0
+    for sx in np.arange(left + 1.4, right, (right - left - 2.8) / 6):
+        pole(pic, [(sx, foot - 1, 1.4), (sx + dice.random() - 0.5, foot - 21 - 2 * dice.random(),
+                                         1.1)], "stake", sx, *seed, colors=OLD_TIMBER)
+    _weave(pic, left, right, foot - 3, 16, *seed)
+    brace = [(left + 1, foot - 4, 1.5), (right - 1, foot - 17, 1.4)]
+    below = limb(pic.shape, [(x + 0.6, y + 1.6, r) for x, y, r in brace]) > 0.3
+    pic.shade(below & pic.mask, 0.34)
+    pole(pic, brace, "brace", *seed)
+
+
+def shut_gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """Nobody gets through."""
+    return [(2, h * T - 10, w * T - 4, 8)]
 
 
 def gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
+
     """The posts and the open leaf; the way between them stays free."""
     return [(2, h * T - 9, 7, 7), (8, h * T - 14, 21, 8), (w * T - 9, h * T - 9, 7, 7)]

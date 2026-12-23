@@ -14,7 +14,8 @@ from systems.sprites import laurel, medallion
 from systems.sprites.status_icons import status_icon
 from ui.portraits import draw_portrait
 from ui.widgets import (
-    draw_bar, draw_meander, draw_panel, draw_selection, draw_shadowed_text, font, wrap_text,
+    draw_bar, draw_meander, draw_panel, draw_selection, draw_shadowed_text, font, hp_color,
+    wrap_text,
 )
 
 if TYPE_CHECKING:
@@ -28,23 +29,19 @@ ENEMY_PANEL = pygame.Rect(20, 42, 300, 84)      # below the hint line
 PLAYER_PANEL = pygame.Rect(20, s.SCREEN_HEIGHT - 134, 388, 114)
 ACTION_PANEL = pygame.Rect(s.SCREEN_WIDTH - 246, s.SCREEN_HEIGHT - 232, 226, 212)
 LIST_PANEL = pygame.Rect(s.SCREEN_WIDTH - 384, s.SCREEN_HEIGHT - 278, 364, 258)
-LEVEL_PANEL = pygame.Rect(s.SCREEN_WIDTH // 2 - 210, 40, 420, 280)
+LEVEL_PANEL = pygame.Rect(s.SCREEN_WIDTH // 2 - 210, 26, 420, 280)
 PADDING = 24                    # text to panel edge, clear of the painted lines
 MENU_ROW_HEIGHT = 33
 MENU_TEXT_X = 72                # option names, right of the laurel
 LIST_ROWS = 4
 MESSAGE_BOTTOM = PLAYER_PANEL.top - 10
-HINT_Y = 13
+HINT_BOTTOM = ENEMY_PANEL.top - 4
 BAR_HEIGHT = 10
 PLAYER_BAR_WIDTH = 118
 FACE_SIZE = 80                  # of the player's portrait
 CURSOR_SWAY_MS = 300
-LEVEL_WREATH = 20                # logical radius of the wreath on the level-up card
+LEVEL_WREATH = 40                # radius of the wreath on the level-up card
 STATUS_CHIP = (48, 28)            # a status icon with its turns, on a scrap of glaze
-
-HP_HIGH = (128, 176, 76)
-HP_MID = (232, 176, 70)
-HP_LOW = s.COLOR_HP_RED
 
 STAT_NAMES = {"max_hp": "Max HP", "max_menos": "Max Menos", "attack": "Attack",
               "defense": "Defense", "speed": "Speed"}
@@ -62,8 +59,7 @@ class Row:
 
 def _hp_bar(surface: pygame.Surface, rect: pygame.Rect, side: Side) -> None:
     shown = side.shown_hp / side.max_hp
-    color = HP_HIGH if shown > 0.5 else HP_MID if shown > 0.25 else HP_LOW
-    draw_bar(surface, rect, shown, color, trail=side.trail_hp / side.max_hp)
+    draw_bar(surface, rect, shown, hp_color(shown), trail=side.trail_hp / side.max_hp)
 
 
 def _statuses(surface: pygame.Surface, side: Side, pos: tuple[int, int]) -> None:
@@ -185,6 +181,16 @@ def draw_message(surface: pygame.Surface, message: str, right_limit: int = s.SCR
                            anchor="midtop")
 
 
+def draw_hint(surface: pygame.Surface, hint: str) -> None:
+    """A tip for the first fight, on a strip along the top."""
+    text_font = font(24)
+    box = pygame.Rect(0, 0, text_font.size(hint)[0] + 2 * PADDING, 34)
+    box.midbottom = (s.SCREEN_WIDTH // 2, HINT_BOTTOM)
+    draw_panel(surface, box)
+    draw_shadowed_text(surface, hint, text_font, (box.centerx, box.centery + 1),
+                       s.COLOR_TITLE_GOLD, anchor="center")
+
+
 def draw_level_up(surface: pygame.Surface, level_up: LevelUp) -> None:
     """The card shown after a win that brought a new level: the number in a laurel wreath."""
     small = font(24)
@@ -192,7 +198,7 @@ def draw_level_up(surface: pygame.Surface, level_up: LevelUp) -> None:
     panel = LEVEL_PANEL.copy()
     panel.h = 212 + len(level_up.stats) * 28 + len(skills) * 78
     draw_panel(surface, panel, ornate=True)
-    prize = medallion(LEVEL_WREATH, 2)
+    prize = medallion(LEVEL_WREATH)
     crown = prize.get_rect(midtop=(panel.centerx, panel.y + 12))
     surface.blit(prize, crown)
     draw_shadowed_text(surface, str(level_up.level), font(56), crown.center, s.COLOR_TITLE_GOLD,

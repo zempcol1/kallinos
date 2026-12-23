@@ -17,12 +17,22 @@ def reach_free_roam(play) -> None:
     play.start_new_game()
     play.wait_for("Dialogue")
     play.advance_dialogue()
-    play.step(300)
+    play.wait_for_script()
 
 
 def pick_up_branch(play) -> None:
-    play.player.place(12, 10)
+    branch = next(pickup for pickup in play.scene._pickups if pickup.item_id == "olive_branch")
+    stand_below(play, branch.interaction_rect())
     play.press(pygame.K_e, settle=2)
+
+
+def stand_below(play, thing: pygame.Rect, gap: int = -4) -> None:
+    """Right in front of something, looking at it (a negative gap: just inside its reach)."""
+    feet = play.player.rect
+    play.player.x += thing.centerx - feet.centerx
+    play.player.y += thing.bottom + gap - feet.top
+    play.player.facing = "up"
+    play.step(2)
 
 
 def walk_into_boulder_zone(play) -> None:
@@ -31,18 +41,20 @@ def walk_into_boulder_zone(play) -> None:
     play.step(2)
 
 
-def leave_by_the_door(play, direction: str, x: int, y: int) -> None:
-    """Walk from a tile through the door next to it, until the next map has faded in."""
-    play.player.place(x, y)
-    play.hold(({"up": pygame.K_UP, "down": pygame.K_DOWN}[direction],), 60)
+def leave_for(play, to_map: str) -> None:
+    """Walk through the door to a map, until that map has faded in."""
+    door = next(warp for warp in play.scene.tile_map.warps if warp.to_map == to_map)
+    down = door.facing == "down"
+    stand_below(play, door.zone, gap=6)
+    if down:
+        play.player.y += door.zone.top - 6 - play.player.rect.bottom
+    play.hold((pygame.K_DOWN if down else pygame.K_UP,), 60)
     play.step(60)
 
 
-def talk_to(play, x: int, y: int, facing: str) -> None:
-    """From a tile, use whoever is in front, and hear them out."""
-    play.player.place(x, y)
-    play.player.facing = facing
-    play.step(2)
+def talk_to(play, npc_id: str) -> None:
+    """Walk up to somebody and hear them out."""
+    stand_below(play, play.scene.get_npc(npc_id).interaction_rect())
     play.press(pygame.K_e, settle=2)
     assert play.state == "Dialogue"
     play.advance_dialogue()
@@ -93,20 +105,14 @@ def test_tutorial_from_title_to_village(play):
     # The branch is picked up and equipped; a fig tree gives figs once
     pick_up_branch(play)
     assert player.inventory.weapon["id"] == "olive_branch"
-    player.place(6, 8)
-    player.facing = "up"
-    play.step(2)
+    fig_tree = next(prop for prop in scene.tile_map.props if prop.type == "fig_tree")
+    stand_below(play, fig_tree.interaction_rect())
     play.press(pygame.K_e, settle=2)
     play.press(pygame.K_e, settle=2)
     assert player.inventory.count("figs") == 1
 
     # Doros has something to say, and stays where he is
-    player.place(9, 7)
-    player.facing = "up"
-    play.step(2)
-    play.press(pygame.K_RETURN, settle=2)
-    assert play.state == "Dialogue"
-    play.advance_dialogue()
+    talk_to(play, "doros")
 
     # Back to the boulder, armed: reveal, then the fight
     walk_into_boulder_zone(play)
@@ -153,25 +159,23 @@ def test_tutorial_from_title_to_village(play):
 
     # A nap in bed heals
     player.hp = 1
-    player.place(9, 4)
-    player.facing = "right"
-    play.step(2)
+    stand_below(play, play.scene.tile_map.get_prop("kallinos_bed").interaction_rect())
     play.press(pygame.K_e, settle=60)
     play.press(pygame.K_e, settle=2)                # finish typing, if it still is
     play.press(pygame.K_e, settle=200)
     assert play.state == "Exploration" and player.hp == player.max_hp
 
     # Out of the door, to Elder Theron: a new quest, and he goes inside
-    leave_by_the_door(play, "down", 5, 8)
+    leave_for(play, "village")
     assert session.current_map == "village"
-    talk_to(play, 16, 7, "up")
-    play.step(200)
+    talk_to(play, "elder_theron")
+    play.wait_for_script()
     assert play.scene._quests.active and not play.scene.get_npc("elder_theron").visible
-    leave_by_the_door(play, "up", 15, 6)
+    leave_for(play, "temple")
     assert session.current_map == "temple"
-    talk_to(play, 8, 6, "up")
+    talk_to(play, "elder_theron")
     assert not play.scene._quests.active and player.xp == 15
-    leave_by_the_door(play, "down", 6, 9)
+    leave_for(play, "village")
     assert session.current_map == "village" and session.current_spawn == "temple"
     assert play.scene.get_npc("elder_theron") is None
 

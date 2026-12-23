@@ -9,16 +9,20 @@ from collections.abc import Callable
 import pygame
 
 import settings as s
+from systems.sprites.palette import tone
+from systems.sprites.pixel_art import from_grid
 
 FADE_SPEED = 0.5       # veil alpha per ms: a full fade takes about half a second
 _MOTE_SPREAD = 0.618   # golden-ratio step: spreads motes evenly without a pattern
 _GLINT_EVERY = 3       # with ``glints``, every third mote is white
 
-# A drifting olive leaf turns through these shapes (offsets in painted pixels)
-_LEAF_TURNS = (((0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0)),
-               ((0, 2), (1, 1), (1, 2), (2, 0), (2, 1)),
-               ((0, 0), (0, 1), (1, 1), (1, 2), (1, 3)),
-               ((0, 0), (1, 0), (1, 1), (2, 1), (2, 2)))
+_MOTE_HALO = 0.35      # how strong the pixels beside a mote's middle are
+
+# A drifting olive leaf turns through these shapes, its (l)ight and its (d)ark half
+_LEAF_TURNS = (("....lll", ".llldd.", "ddd...."),
+               ("....l", "..lld", ".lld.", "ld...", "d...."),
+               ("l..", "ll.", "ld.", ".dd", ".dd", "..d"),
+               ("ll...", ".dll.", "..ddl", "....d"))
 _LEAF_TURN_MS = 260
 
 
@@ -86,8 +90,7 @@ class ScreenFade:
 
 def draw_motes(surface: pygame.Surface, origin: tuple[float, float],
                size: tuple[float, float], time: float, *, count: int, rise_ms: float,
-               sway: float, alpha: int = 255, glints: bool = False,
-               snap: bool = False) -> None:
+               sway: float, alpha: int = 255, glints: bool = False) -> None:
     """Golden motes drifting up through a box: Athena's sign.
 
     Args:
@@ -99,24 +102,32 @@ def draw_motes(surface: pygame.Surface, origin: tuple[float, float],
         sway: how far a mote drifts sideways, in pixels.
         alpha: opacity at the middle of the rise (motes fade in and out).
         glints: make some motes white instead of gold.
-        snap: keep the motes on the world's pixel grid.
     """
     left, bottom = origin
     width, height = size
-    mote = pygame.Surface((s.SCALE, s.SCALE))
     for i in range(count):
         life = (time / rise_ms + i / count) % 1.0
         x = left + width * ((i * _MOTE_SPREAD) % 1.0) + math.sin(life * math.tau + i) * sway
         y = bottom - life * height
-        if snap:
-            x, y = round(x / s.SCALE) * s.SCALE, round(y / s.SCALE) * s.SCALE
-        mote.fill(s.COLOR_WHITE if glints and i % _GLINT_EVERY == 0 else s.COLOR_TITLE_GOLD)
+        mote = _mote(s.COLOR_WHITE if glints and i % _GLINT_EVERY == 0 else s.COLOR_TITLE_GOLD)
         mote.set_alpha(int(math.sin(life * math.pi) * alpha))
-        surface.blit(mote, (round(x), round(y)))
+        surface.blit(mote, (round(x) - 1, round(y) - 1))
+
+
+@functools.cache
+def _mote(color: tuple) -> pygame.Surface:
+    """A bright pixel in a faint cross of light."""
+    halo = (*color[:3], round(255 * _MOTE_HALO))
+    return from_grid((".h.", "hmh", ".h."), {"m": color, "h": halo})
+
+
+@functools.cache
+def _leaf(color: tuple, turn: int) -> pygame.Surface:
+    return from_grid(_LEAF_TURNS[turn], {"l": tone(color, 0.12), "d": tone(color, -0.3)})
 
 
 def draw_leaves(surface: pygame.Surface, time: float, *, count: int, fall_ms: float,
-                colors: tuple[tuple, ...], pixel: int = 1) -> None:
+                colors: tuple[tuple, ...]) -> None:
     """Olive leaves drifting down across the whole surface, carried to the right.
 
     Args:
@@ -124,7 +135,6 @@ def draw_leaves(surface: pygame.Surface, time: float, *, count: int, fall_ms: fl
         count: number of leaves.
         fall_ms: time a leaf takes from top to bottom.
         colors: leaf tones, taken in turn.
-        pixel: size of one painted pixel on this surface.
     """
     width, height = surface.get_size()
     for i in range(count):
@@ -132,7 +142,5 @@ def draw_leaves(surface: pygame.Surface, time: float, *, count: int, fall_ms: fl
         sway = math.sin(life * math.tau * 2 + i * 2) * width * 0.03
         x = (width * ((i * _MOTE_SPREAD * 1.7) % 1.0 + life * 0.45) + sway) % width
         y = life * height * 1.1 - height * 0.05
-        x, y = int(x / pixel) * pixel, int(y / pixel) * pixel
-        color = colors[i % len(colors)]
-        for dx, dy in _LEAF_TURNS[int(time / _LEAF_TURN_MS + i) % len(_LEAF_TURNS)]:
-            surface.fill(color, (x + dx * pixel, y + dy * pixel, pixel, pixel))
+        turn = int(time / _LEAF_TURN_MS + i) % len(_LEAF_TURNS)
+        surface.blit(_leaf(tuple(colors[i % len(colors)]), turn), (int(x), int(y)))

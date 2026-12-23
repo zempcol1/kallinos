@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -15,7 +16,7 @@ from entities.item_pickup import ItemPickup
 from entities.npc import NPC
 from entities.player import Player
 from entities.prop import Prop
-from entities.reactions import spoken
+from entities.reactions import Line, Lines, spoken
 from entities.warp import Warp
 from game.state_machine import State
 from story import MapScript
@@ -25,6 +26,7 @@ from systems.camera import Camera
 from systems.map_system import TileMap
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
+from ui.battle_stage import paint_ahead
 from ui.effects import ScreenFade
 from ui.widgets import draw_fade_strip, draw_shadowed_text, draw_text_box, font
 
@@ -118,7 +120,18 @@ class Exploration(State):
 
         self._script = MapScript(self)
         self._script.on_load()
+        self._look_ahead()
         self._fade.fade_in(self._on_faded_in)
+
+    def _look_ahead(self) -> None:
+        """Have what may come next painted in the background: fights here, maps next door."""
+        weapon = self.player.inventory.weapon
+        fights = [functools.partial(paint_ahead, self.player.look, weapon and weapon["id"],
+                                    enemy.sprite, self._battle_place(enemy))
+                  for enemy in map(self._enemy, sorted(self._script.fights))]
+        ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
+        self.game.preloader.want(
+            ((name, self.game.session.check) for name in dict.fromkeys(ways)), fights)
 
     def resume(self) -> None:
         """Back from an overlay (combat changes the music): the scene's track again."""
@@ -212,6 +225,7 @@ class Exploration(State):
             self.player.inventory.add_item(item_id)
             if self.player.inventory.equipped(item_data["type"]) is None:
                 self.player.inventory.equip(item_id)
+                self._look_ahead()              # fighters are painted with their weapon
         return item_data
 
     def give_xp(self, amount: int) -> None:
@@ -220,13 +234,13 @@ class Exploration(State):
             self.show_toast(f"Level {level_up.level}!")
             self.game.audio.play("victory")
 
-    def push_dialogue(self, lines: list[tuple[str, str]],
+    def push_dialogue(self, lines: Lines,
                       on_complete: Callable[[], None] | None = None) -> None:
         """Show dialogue; ``on_complete`` is called once the last line is dismissed."""
         self._push("dialogue", {"lines": lines, "on_complete": on_complete,
                                 "looks": self._speaker_looks()})
 
-    def push_choice(self, question: tuple[str, str], options: list[str],
+    def push_choice(self, question: Line, options: list[str],
                     on_choice: Callable[[int], None]) -> None:
         """Ask the player something; ``on_choice`` gets the index of their answer."""
         self._push("dialogue", {"lines": [question], "options": options, "on_choice": on_choice,
@@ -241,13 +255,22 @@ class Exploration(State):
     def start_combat(self, enemy_id: str, can_flee: bool = True, hint: str | None = None,
                      on_victory: Callable[[], None] | None = None) -> None:
         """Fight an enemy from enemies.json; ``on_victory`` is called after a win."""
+        enemy = self._enemy(enemy_id)
         self._push("combat", {
             "player": self.player,
-            "enemy": Enemy(content.enemies()[enemy_id]),
+            "enemy": enemy,
+            "place": self._battle_place(enemy),
             "can_flee": can_flee,
             "hint": hint,
             "on_victory": on_victory,
         })
+
+    @staticmethod
+    def _enemy(enemy_id: str) -> Enemy:
+        return Enemy(content.enemies()[enemy_id])
+
+    def _battle_place(self, enemy: Enemy) -> str | None:
+        return enemy.place or self.tile_map.battle_place
 
     def fade_out(self, callback: Callable[[], None]) -> None:
         """Fade to black, then call ``callback``."""
@@ -279,7 +302,8 @@ class Exploration(State):
 
     def _find_target(self) -> Interactable | None:
         """The closest pickup, person or object the player can use from here."""
-        candidates: list[Interactable] = [*self._pickups, *self._npcs, *self.tile_map.props]
+        candidates: list[Interactable] = [*self._pickups, *self._npcs, *self.tile_map.props,
+                                          *self.tile_map.flat_things]
         reach = pygame.Vector2(self.player.reach_rect().center)
         return min((thing for thing in candidates if thing.in_reach(self.player)),
                    key=lambda thing: reach.distance_squared_to(thing.interaction_rect().center),
@@ -368,7 +392,7 @@ class Exploration(State):
             feet = self.player.rect
             bare = self.tile_map.is_bare(feet.centerx, feet.bottom)
             if bare:
-                self._ambience.dust(feet.centerx, feet.bottom - s.SCALE)
+                self._ambience.dust(feet.centerx, feet.bottom - 2)
             # Steps sound firmer on bare ground than on grass
             self.game.audio.play("step" if frame == self.STEP_FRAMES[0] else "step_alt",
                                  1.0 if bare else self.GRASS_STEP_VOLUME)
@@ -388,7 +412,6 @@ class Exploration(State):
         for entity in sorted(entities, key=lambda e: e.depth):
             entity.render(surface, cam_x, cam_y)
 
-        self.tile_map.render_overhead(surface, cam_x, cam_y)
         surface.set_clip(pygame.Rect(-cam_x, -cam_y,           # no light beside a small map
                                      self.tile_map.pixel_width, self.tile_map.pixel_height))
         self._ambience.render(surface, cam_x, cam_y)
@@ -411,7 +434,7 @@ class Exploration(State):
         """A bobbing speech bubble over whatever the interact key would use."""
         x, y = self._target.prompt_anchor
         bubble = interact_bubble()
-        bob = round(math.sin(self._prompt_timer / self.PROMPT_BOB_MS)) * s.SCALE
+        bob = round(math.sin(self._prompt_timer / self.PROMPT_BOB_MS) * 2)
         surface.blit(bubble, bubble.get_rect(midbottom=(x - cam_x, y - cam_y + bob)))
 
     def _render_hud(self, surface: pygame.Surface, show_controls: bool) -> None:

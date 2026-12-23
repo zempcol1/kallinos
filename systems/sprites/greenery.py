@@ -31,8 +31,9 @@ VINE_LEAF_SMALL = ("a.b..", "abbbc", ".bacc", "bbccd", "..d..")
 Spot = tuple[float, float, float]       # x, y, brightness 0 to 1
 
 
-def dot(pic: Picture, x: int, y: int, color: Sequence[float]) -> None:
+def dot(pic: Picture, x: float, y: float, color: Sequence[float]) -> None:
     """One pixel, if it is on the picture."""
+    x, y = int(x), int(y)
     if 0 <= y < pic.shape[0] and 0 <= x < pic.shape[1]:
         pic.color[y, x] = color
         pic.alpha[y, x] = 1.0

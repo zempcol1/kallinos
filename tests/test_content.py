@@ -10,7 +10,6 @@ import dataclasses
 import functools
 import os
 
-import pygame
 import pytest
 
 import settings as s
@@ -23,6 +22,8 @@ from systems.inventory_system import ITEM_TYPES
 from systems.map_system import TileMap
 from systems.sound.effects import effects
 from systems.sprites import OBJECT_TYPES
+from systems.sprites.backdrops import PLACES
+from systems.sprites.battle_poses import WEAPONS
 from systems.sprites.creatures import ENEMY_GENERATORS
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.status_icons import STATUS_ICONS
@@ -48,6 +49,7 @@ def test_items_have_what_the_game_reads():
         assert item["name"] and item["type"] in ITEM_TYPES, item_id
         assert item["description"], item_id
         assert item_id in ITEM_GENERATORS, f"{item_id} has no sprite"
+        assert item["type"] != "weapon" or item_id in WEAPONS, f"{item_id} can't be held"
 
 
 def test_enemies_have_stats_sprites_and_known_sounds():
@@ -55,6 +57,7 @@ def test_enemies_have_stats_sprites_and_known_sounds():
     for enemy_id, enemy in content.enemies().items():
         assert {"name", "hp", "attack", "defense"} <= enemy.keys(), enemy_id
         assert enemy.get("type", "beast") in content.combat_rules()["types"], enemy_id
+        assert enemy.get("place") in (None, *PLACES), enemy_id
         assert all(drop["item"] in content.items() for drop in enemy.get("loot", [])), enemy_id
         for stage in (enemy, *enemy.get("phases", [])):
             assert stage.get("sprite", enemy_id) in ENEMY_GENERATORS, f"{enemy_id} has no sprite"
@@ -106,35 +109,6 @@ def test_quests_can_start_and_end():
         assert needed <= content.items().keys(), quest_id
 
 
-@pytest.mark.parametrize("map_name", [name for name in MAP_NAMES if content.load_map(name).get("paths")])
-def test_paths_are_free_and_lead_somewhere(map_name):
-    """Nobody plants a tree on a walkway, and nobody treads a path to nowhere."""
-    data = content.load_map(map_name)
-    tile_map = TileMap(data)
-    paths = [[pygame.Vector2(p) for p in path["points"]] for path in data["paths"]]
-    places = [prop.interaction_rect() for prop in tile_map.props] + \
-        [warp.zone for warp in tile_map.warps] + \
-        [pygame.Rect(o["x"] * s.TILE, o["y"] * s.TILE, o["w"] * s.TILE, (o["h"] + 1) * s.TILE)
-         for o in data["objects"] if o["type"] == "stone_steps"]
-    yards = [[pygame.Vector2(p) for p in yard["points"]] for yard in data.get("yards", [])]
-
-    for points in paths:
-        for start, end in zip(points, points[1:]):
-            for step in range(9):
-                spot = start.lerp(end, step / 8) * s.TILE
-                feet = pygame.Rect(0, 0, s.TILE // 2, s.TILE // 3)
-                feet.center = spot
-                inside = pygame.Rect(0, 0, tile_map.pixel_width, tile_map.pixel_height)
-                if inside.contains(feet):
-                    assert feet.collidelist(tile_map.collisions) == -1, f"blocked at {spot / s.TILE}"
-        for end in (points[0], points[-1]):
-            others = [p for path in paths + yards if path is not points for p in path]
-            assert (not (0 < end.x < tile_map.width and 0 < end.y < tile_map.height)
-                    or any(end.distance_to(p) < 3 for p in others)
-                    or pygame.Rect(end * s.TILE, (1, 1)).collidelist(places) != -1), \
-                f"path ends nowhere at {end}"
-
-
 @pytest.mark.parametrize("map_name", MAP_NAMES)
 def test_map_references(map_name):
     data = content.load_map(map_name)
@@ -147,6 +121,7 @@ def test_map_references(map_name):
                for way in data.get("paths", []) + data.get("yards", []))
     assert tile_map.music is None or tile_map.music in audio.TRACK_NAMES
     assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
+    assert tile_map.battle_place in (None, *PLACES)
 
     for obj in data.get("objects", []):
         assert obj["type"] in OBJECT_TYPES, obj

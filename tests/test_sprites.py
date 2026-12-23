@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pygame
@@ -9,43 +10,56 @@ import pytest
 
 import settings as s
 from entities.npc import NPC
+from states.main_menu import MainMenu
 from systems import content
 from systems.sprites import (
-    DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
-    app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
+    DIRECTIONS, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
+    app_icon, battle_pose, cast_shadow, character, character_shadow, combat_backdrop,
+    continue_arrow, enemy, fret_corner, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
+from systems.sprites.battle_poses import READY, STRIKE, STRUCK, WEAPONS
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
+from systems.sprites.coiffures import BEARDS as MAP_BEARDS
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
+from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import from_grid
+from systems.sprites.portrait_beards import BEARDS
 from systems.sprites.portrait_dress import OUTFITS
-from systems.sprites.portrait_faces import FACES
+from systems.sprites.portrait_faces import MARKS
 from systems.sprites.portrait_hair import HAIR
+from systems.sprites.portrait_profiles import NOSES, face_of
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
-from systems.sprites.vase_dress import OUTFITS as VASE_OUTFITS
-from systems.sprites.vase_hair import HAIR as VASE_HAIR
-from systems.sprites.vase_portraits import vase_portrait
-from systems.sprites.vase_profiles import MOODS
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
 # One sensible size per object type, as used in the maps
-OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (7, 6),
-                "terrace_wall": (8, 2), "stone_steps": (2, 2), "stone_bench": (2, 1),
-                "firewood": (2, 1), "donkey": (2, 2), "house": (7, 4), "temple": (7, 6),
-                "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3),
-                "cypress": (2, 4), "plane_tree": (7, 8), "aleppo_pine": (4, 5),
-                "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1),
-                "notice_board": (2, 2), "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2),
-                "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),
-                "loom": (2, 2), "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2),
-                "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
-                "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
-                "olive_press": (2, 2), "beehives": (2, 2), "grape_arbor": (3, 3),
-                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1)}
+OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1, 3),
+                "water_basin": (1, 2), "kore": (1, 2), "household_altar": (1, 1),
+                "wattle_gate": (2, 1), "farmhouse": (7, 6), "terrace_wall": (8, 2),
+                "stone_steps": (2, 2), "stone_bench": (2, 1), "firewood": (2, 1), "donkey": (2, 2),
+                "temple": (11, 10), "well": (2, 2), "amphorae": (1, 1),
+                "olive_tree": (3, 3), "cypress": (2, 4), "plane_tree": (7, 8),
+                "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2),
+                "notice_board": (2, 2), "rug": (3, 2), "bed": (2, 3), "table": (2, 1),
+                "stool": (1, 1), "hearth": (3, 3), "shelf": (3, 3), "loom": (3, 4),
+                "chest": (2, 2), "brazier": (1, 3), "column": (1, 4),
+                "athena_statue": (4, 6), "herm": (1, 2), "votive_shrine": (1, 2),
+                "bronze_tripod": (1, 2), "pithoi": (2, 2), "olive_press": (3, 3),
+                "beehives": (2, 2), "grape_arbor": (3, 3), "market_stall": (3, 3), "vine": (1, 1),
+                "vegetables": (4, 1), "puddle": (2, 1), "cart": (3, 2),
+                "drying_rack": (2, 1), "trough": (2, 1),
+                "baskets": (1, 1), "goat": (2, 2), "hens": (1, 1), "dog": (1, 1), "cat": (1, 1),
+                "potters_house": (8, 6), "weavers_house": (6, 6), "tower_house": (6, 8),
+                "fishers_house": (7, 6), "gabled_house": (6, 7), "stable": (5, 4),
+                "wool_basket": (1, 1), "toys": (1, 1), "lampstand": (1, 2), "grain_jars": (2, 2),
+                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2),
+                "temple_curtain": (5, 5), "offering_table": (3, 2), "wall_gifts": (2, 4),
+                "peplos_stand": (1, 2), "small_bronzes": (2, 2), "offering_chest": (1, 1),
+                "fishing_boat": (5, 2), "jetty": (5, 2), "drying_net": (3, 3),
+                "anchor_stones": (1, 1), "threshing_floor": (5, 4), "straw_heap": (2, 2)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -61,8 +75,6 @@ def test_object_types_draw(type_name):
         assert has_pixels(kind.draw(*geometry, variant))
     if kind.footprint:
         assert kind.footprint(*geometry)
-    if kind.shadow:
-        assert kind.shadow(*geometry, 0)
     if kind.harvestable:
         assert has_pixels(kind.draw(*geometry, 0, ripe=False))
     if kind.frames > 1:
@@ -83,46 +95,27 @@ def test_characters_walk_in_all_directions(hair_style):
 
 
 @pytest.mark.parametrize("outfit", sorted(GARMENTS))
-def test_outfits_on_the_map_and_in_battle(outfit):
+def test_outfits_on_the_map(outfit):
     look = Look(tunic=(200, 120, 80), outfit=outfit, wreath=True)
     sizes = {character(look, direction, frame).get_size()
              for direction in DIRECTIONS for frame in range(WALK_FRAMES + 1)}
     assert len(sizes) == 1
-    assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
 
 
-def test_portraits_know_every_style_of_the_map_sprites():
-    assert set(HAIR) == set(HAIR_STYLES)
-    assert set(OUTFITS) == set(GARMENTS)
+def test_the_jar_stands_on_top_of_the_figure():
+    bare = Look(tunic=(200, 120, 80), outfit="peplos", hair_style="braid", headband=(200, 160, 80))
+    carrying = replace(bare, carries="hydria")
+    for direction in DIRECTIONS:
+        sizes = {character(carrying, direction, frame).get_size()
+                 for frame in range(WALK_FRAMES + 1)}
+        assert len(sizes) == 1 and sizes.pop()[1] > character(bare, direction).get_height()
+        assert character(carrying, direction).get_bounding_rect().top > 0
 
 
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "ready"))
-    assert has_pixels(battle_pose(PLAYER_LOOK, "strike"))
     assert has_pixels(character_shadow())
     assert app_icon(s.ICON_SIZE).get_size() == (s.ICON_SIZE, s.ICON_SIZE)
-
-
-@pytest.mark.parametrize("face", sorted(FACES))
-@pytest.mark.parametrize("bearded", (False, True))
-def test_portraits_talk_and_blink(face, bearded):
-    look = Look(tunic=(80, 130, 200), face=face, bearded=bearded, freckles=True)
-    frames = set()
-    for mouth in range(MOUTHS):
-        for lids in range(LIDS):
-            bust = portrait(look, mouth, lids)
-            assert bust.get_size() == (PORTRAIT_SIZE,) * 2
-            frames.add(pygame.image.tobytes(bust, "RGBA"))
-    assert len(frames) == MOUTHS * LIDS     # every step looks different
-
-
-@pytest.mark.parametrize("hair_style", sorted(HAIR))
-@pytest.mark.parametrize("outfit", sorted(OUTFITS))
-def test_portraits_wear_everything(hair_style, outfit):
-    for extras in ({}, {"headband": (180, 60, 50), "charm": True}, {"wreath": True}):
-        look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, **extras)
-        assert has_pixels(portrait(look))
 
 
 def _speakers() -> dict[str, Look]:
@@ -140,8 +133,8 @@ def _fills_its_frame(bust: pygame.Surface) -> bool:
 
 
 @pytest.mark.parametrize("look", _speakers().values(), ids=_speakers())
-def test_vase_portraits_talk_and_blink(look):
-    busts = [vase_portrait(look, mouth, lids) for mouth in range(MOUTHS) for lids in range(LIDS)]
+def test_portraits_talk_and_blink(look):
+    busts = [portrait(look, mouth, lids) for mouth in range(MOUTHS) for lids in range(LIDS)]
     assert all(_fills_its_frame(bust) for bust in busts)
     assert len({pygame.image.tobytes(bust, "RGB") for bust in busts}) == len(busts)
 
@@ -149,23 +142,63 @@ def test_vase_portraits_talk_and_blink(look):
 @pytest.mark.parametrize("bearded", (False, True))
 @pytest.mark.parametrize("hair_style", sorted(HAIR))
 @pytest.mark.parametrize("outfit", sorted(OUTFITS))
-def test_vase_portraits_wear_everything(outfit, hair_style, bearded):
+def test_portraits_wear_everything(outfit, hair_style, bearded):
     look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, bearded=bearded,
                 headband=(180, 60, 50), charm=True, wreath=True)
-    assert hair_style in VASE_HAIR and outfit in VASE_OUTFITS
-    assert _fills_its_frame(vase_portrait(look))
+    assert _fills_its_frame(portrait(look))
+
+
+@pytest.mark.parametrize("cut", sorted(BEARDS))
+@pytest.mark.parametrize("nose", sorted(NOSES))
+@pytest.mark.parametrize("age", (30, 58, 75))
+def test_portraits_of_bearded_men(cut, nose, age):
+    look = Look(tunic=(80, 130, 200), age=age, nose=nose, bearded=True, beard=cut, burly=True)
+    assert _fills_its_frame(portrait(look))
+    assert has_pixels(character(look))
+
+
+def test_every_age_has_a_profile_of_its_own():
+    for outfit, ages in (("chiton", (12, 15, 20, 35, 60, 75)), ("peplos", (10, 15, 28, 45, 70))):
+        faces = {face_of(Look(tunic=(80, 130, 200), outfit=outfit, age=age)) for age in ages}
+        assert len(faces) == len(ages)
+
+
+def test_people_have_known_features_and_a_face_of_their_own():
+    faces = {}
+    for name, look in _speakers().items():
+        assert look.hair_style in HAIR and look.outfit in OUTFITS and look.beard in BEARDS, name
+        assert look.nose in ("", *NOSES) and look.mark in ("", *MARKS), name
+        assert look.carries in ("", "hydria"), name
+        faces.setdefault((face_of(look), look.hair_style, look.bearded and look.beard), name)
+    assert len(faces) == len(_speakers())
+
+
+def test_portraits_know_every_style_of_the_map_sprites():
+    assert set(HAIR) == set(HAIR_STYLES)
+    assert set(BEARDS) == set(MAP_BEARDS)
+    assert set(OUTFITS) == set(GARMENTS)
 
 
 @pytest.mark.parametrize("mood", sorted(MOODS))
-def test_vase_portraits_show_moods(mood):
-    calm = pygame.image.tobytes(vase_portrait(PLAYER_LOOK), "RGB")
-    assert pygame.image.tobytes(vase_portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
+def test_portraits_show_moods(mood):
+    calm = pygame.image.tobytes(portrait(PLAYER_LOOK), "RGB")
+    assert pygame.image.tobytes(portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
+
+
+@pytest.mark.parametrize("pose", (READY, STRIKE, STRUCK))
+def test_kallinos_fights_with_every_weapon(pose):
+    bare = battle_pose(PLAYER_LOOK, pose)
+    assert has_pixels(cast_shadow(bare))
+    for weapon in WEAPONS:
+        armed = battle_pose(PLAYER_LOOK, pose, weapon)
+        assert armed.get_size() == bare.get_size()      # he stays put when the pose changes
+        assert pygame.image.tobytes(armed, "RGBA") != pygame.image.tobytes(bare, "RGBA")
 
 
 def test_enemies_and_items():
     for enemy_id in ENEMY_GENERATORS:
         for frame in range(ENEMY_IDLE_FRAMES[enemy_id]):
-            assert has_pixels(enemy(enemy_id, frame, s.COMBAT_SCALE))
+            assert has_pixels(enemy(enemy_id, frame))
         idle = enemy(enemy_id)
         for pose in POSES:                              # poses share the idle frame's canvas
             assert enemy(enemy_id, pose=pose).get_size() == idle.get_size()
@@ -173,14 +206,6 @@ def test_enemies_and_items():
     for item_id in ITEM_GENERATORS:
         assert has_pixels(item(item_id))
     assert item("not_drawn_yet") is None                # callers fall back to a color
-
-
-@pytest.mark.parametrize("tile_id", sorted(i for i, kind in GROUND_TYPES.items() if kind.draw))
-def test_ground_types_draw(tile_id):
-    kind = GROUND_TYPES[tile_id]
-    for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
-        for roll in range(5):
-            assert kind.draw(surround, roll).get_size() == (s.TILE, s.TILE)
 
 
 @pytest.mark.parametrize("kind", sorted(SCATTER))
@@ -192,15 +217,31 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
 
 def test_tiles_icons_and_scenes():
     for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
-                    title.sky(), title.sea(), title.islands(), title.headland(),
-                    title.foreground(), title.logo(), title.gull(0), title.cloud(40, 1)):
+                    title.sky(), title.far_shore(), title.sea(), title.ship(),
+                    title.headland()[0], title.foreground()[0]):
         assert has_pixels(surface)
     backdrop = combat_backdrop((190, 410), (566, 252))
     assert backdrop.get_size() == (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
 
 
+def test_what_moves_on_the_title():
+    assert len(MainMenu.CLOUDS) == title.CLOUDS
+    pictures = [title.drifting_cloud(number) for number in range(title.CLOUDS)]
+    pictures += [title.boy(frame) for frame in range(title.BOY_FRAMES)]
+    assert all(has_pixels(picture) for picture in [*pictures, *map(title.gull, range(3))])
+    for land, place in (title.headland(), title.foreground()):      # only the sea glints
+        rock, area = pygame.mask.from_surface(land), land.get_rect(topleft=place)
+        assert not any(rock.get_at((glint.left - area.x, glint.y - area.y))
+                       for glint in title.glints() if area.collidepoint(glint.left, glint.y))
+
+
+def test_the_logo_is_gilded():
+    logo, faces = gilded(MainMenu.LOGO), letter_faces(MainMenu.LOGO)
+    assert has_pixels(logo) and logo.get_size() == faces.get_size()
+
+
 def test_ornaments():
-    assert has_pixels(wreath()) and has_pixels(medallion(20, 2)) and has_pixels(ground_shadow(17))
+    assert has_pixels(wreath()) and has_pixels(medallion(40))
     assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
     for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
         assert width - meander(10).get_width() < meander(width).get_width() <= width
@@ -217,7 +258,7 @@ def test_pixel_font_draws_every_glyph():
         assert small.render(ch).get_height() == small.get_height()
     assert small.size("") == (0, small.get_height())
     assert small.render("ж").get_size() == small.render("?").get_size()   # unknown → "?"
-    assert font(30).scale > small.scale
+    assert font(30).get_height() > small.get_height()
 
 
 def test_wrap_text_fits_the_width():

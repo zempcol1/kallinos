@@ -117,6 +117,17 @@ def test_objects_can_be_examined(play, rooms):
     assert play.state == "Dialogue"
 
 
+def test_what_lies_flat_on_the_ground_can_be_examined(play, rooms):
+    rooms["hall"]["objects"] = [
+        {"type": "puddle", "x": 2, "y": 3, "w": 2, "h": 1, "examine": ["It has not rained."]},
+        {"type": "puddle", "x": 5, "y": 3, "w": 2, "h": 1}]
+    enter(play, "hall")
+    play.player.facing = "down"
+    play.press(pygame.K_e)
+    assert play.state == "Dialogue"
+    assert len(play.scene.tile_map.flat_things) == 1    # the other has nothing to say
+
+
 def test_the_closest_of_several_things_is_used(play, rooms):
     rooms["hall"].update(
         npcs=[{**NPC, "x": 2, "y": 3, "dialogue": ["Hello."]}],

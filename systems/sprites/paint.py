@@ -16,6 +16,7 @@ Arrays are indexed ``[y, x]``; ``shape`` is always ``(height, width)``.
 
 from __future__ import annotations
 
+import functools
 import zlib
 from collections.abc import Sequence
 
@@ -31,6 +32,7 @@ SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little
 AMBIENT = 0.34                  # brightness of a face turned away from the sun
 SHADOW_TINT = (0.56, 0.57, 0.68) # what is left of the light in a cast shadow (r, g, b)
 TONE_STEPS = 9                  # brightness levels a ramp is painted in
+SMALL = 40_000                  # px: pictures up to this size share their coordinates
 
 
 def rng(*parts: object) -> np.random.Generator:
@@ -41,9 +43,20 @@ def rng(*parts: object) -> np.random.Generator:
 # ── Fields ───────────────────────────────────────────────────────────────────
 
 def grid(shape: Shape) -> tuple[Array, Array]:
-    """The (y, x) coordinates of every pixel's center."""
-    y, x = np.mgrid[0:shape[0], 0:shape[1]]
-    return y + 0.5, x + 0.5
+    """The (y, x) coordinates of every pixel's center. Shared, so read-only."""
+    return _small_grid(tuple(shape)) if shape[0] * shape[1] <= SMALL else _grid(shape)
+
+
+def _grid(shape: Shape) -> tuple[Array, Array]:
+    return _part((slice(0, shape[0]), slice(0, shape[1])))
+
+
+def _lines(shape: Shape) -> tuple[Array, Array]:
+    """The y of every row and the x of every column: :func:`grid` for sums that broadcast."""
+    return np.arange(shape[0])[:, None] + 0.5, np.arange(shape[1])[None, :] + 0.5
+
+
+_small_grid = functools.lru_cache(maxsize=256)(_grid)       # sprites ask for the same few sizes
 
 
 def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Array:
@@ -86,6 +99,15 @@ def speckle(shape: Shape, *seed: object, stretch: Shape = (1, 1)) -> Array:
     return (smeared - smeared.min()) / (spread or 1) * 2 - 1
 
 
+def enlarge(field: Array, times: int, shape: Shape) -> Array:
+    """A smooth field measured every ``times`` px, with the values in between filled in."""
+    rows, columns = np.arange(shape[0]) / times, np.arange(shape[1]) / times
+    iy, ix = rows.astype(int), columns.astype(int)
+    fy, fx = (rows - iy)[:, None], (columns - ix)[None, :]
+    across = field[:, ix] * (1 - fx) + field[:, ix + 1] * fx
+    return across[iy] * (1 - fy) + across[iy + 1] * fy
+
+
 def blur(field: Array, radius: int) -> Array:
     """A soft box blur, twice; edges count as more of the same."""
     result = field.astype(float)
@@ -103,13 +125,13 @@ def blur(field: Array, radius: int) -> Array:
 
 def polygon(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
     """The pixels inside a polygon of (x, y) points."""
-    y, x = grid(shape)
+    y, x = _lines(shape)
     inside = np.zeros(shape, bool)
     for (x0, y0), (x1, y1) in zip(points, [*points[1:], points[0]]):
         rows = _between(y0, y1, shape[0])
         if y0 != y1:
             crosses = (y0 > y[rows]) != (y1 > y[rows])
-            inside[rows] ^= crosses & (x[rows] < (x1 - x0) * (y[rows] - y0) / (y1 - y0) + x0)
+            inside[rows] ^= crosses & (x < (x1 - x0) * (y[rows] - y0) / (y1 - y0) + x0)
     return inside
 
 
@@ -119,28 +141,52 @@ def _between(a: float, b: float, size: int, margin: float = 1) -> slice:
     return slice(int(min(max(low, 0), size)), int(min(max(high, 0), size)))
 
 
+def _part(here: tuple[slice, slice]) -> tuple[Array, Array]:
+    """:func:`grid` for a part of a picture. One row and one column, repeated without copies."""
+    y, x = (np.arange(side.start, side.stop) + 0.5 for side in here)
+    shape = len(y), len(x)
+    return np.broadcast_to(y[:, None], shape), np.broadcast_to(x, shape)
+
+
 def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
     """The pixels of an upright rectangle."""
     py, px = grid(shape)
     return (px > x) & (px < x + w) & (py > y) & (py < y + h)
 
 
+def ellipse(shape: Shape, cx: float, cy: float, rx: float, ry: float) -> Array:
+    """The pixels of a flat ellipse."""
+    y, x = grid(shape)
+    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
+
+
 def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float = 1.0) -> Array:
     """A height field bulging like half a ball (0 outside its ellipse)."""
-    y, x = grid(shape)
-    return height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
+    field = np.zeros(shape)
+    here, (y, x) = np.s_[:, :], grid(shape)
+    if not any(np.ndim(size) for size in (cx, cy, rx, ry)):     # they may differ per column
+        here = _between(cy - ry, cy + ry, shape[0]), _between(cx - rx, cx + rx, shape[1])
+        y, x = y[here], x[here]
+    field[here] = height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
+    return field
 
 
 def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
     """A tapering round branch or arm through (x, y, radius) points, as a height field."""
-    y, x = grid(shape)
+    return limbs(shape, [points])
+
+
+def limbs(shape: Shape, paths: Sequence[Sequence[tuple[float, float, float]]]) -> Array:
+    """Several limbs grown together, as one height field."""
     field = np.zeros(shape)
-    for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
-        dx, dy = x1 - x0, y1 - y0
+    for (x0, y0, r0), (x1, y1, r1) in (part for path in paths for part in zip(path, path[1:])):
+        dx, dy, reach = x1 - x0, y1 - y0, max(r0, r1) + 1
+        here = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
+        y, x = _part(here)
         along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
         radius = r0 + (r1 - r0) * along
         away = np.hypot(x - x0 - along * dx, y - y0 - along * dy)
-        field = np.maximum(field, np.sqrt(np.clip(radius ** 2 - away ** 2, 0, None)))
+        field[here] = np.maximum(field[here], np.sqrt(np.clip(radius ** 2 - away ** 2, 0, None)))
     return field
 
 
@@ -150,11 +196,11 @@ def distance(shape: Shape, points: Sequence[tuple[float, float]],
 
     Pixels further than ``reach`` just count as that far, which is much quicker on big pictures.
     """
-    y, x = grid(shape)
+    y, x = _lines(shape)
     nearest = np.full(shape, reach)
     for (x0, y0), (x1, y1) in zip(points, points[1:] or points):
         near = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
-        from_x, from_y = x[near] - x0, y[near] - y0
+        from_x, from_y = x[:, near[1]] - x0, y[near[0]] - y0
         dx, dy = x1 - x0, y1 - y0
         along = np.clip((from_x * dx + from_y * dy) / (dx * dx + dy * dy or 1), 0, 1)
         away = np.hypot(from_x - along * dx, from_y - along * dy)
@@ -162,10 +208,14 @@ def distance(shape: Shape, points: Sequence[tuple[float, float]],
     return nearest
 
 
-def grow(mask: Array, pixels: int = 1) -> Array:
-    """The mask with its border moved outwards (no diagonal steps)."""
+def grow(mask: Array, pixels: int = 1, corners: bool = False) -> Array:
+    """The mask with its border moved outwards; ``corners`` keeps right angles square."""
     for _ in range(pixels):
         padded = np.pad(mask, 1)
+        if corners:
+            padded = padded[:, 1:-1] | padded[:, :-2] | padded[:, 2:]
+            mask = padded[1:-1] | padded[:-2] | padded[2:]
+            continue
         mask = (padded[1:-1, 1:-1] | padded[:-2, 1:-1] | padded[2:, 1:-1]
                 | padded[1:-1, :-2] | padded[1:-1, 2:])
     return mask
@@ -240,6 +290,26 @@ class Picture:
         color = np.broadcast_to(np.asarray(color, float), self.color.shape)[here]
         self.color[here] = mix(self.color[here], color, np.where(alpha > 0, cover, where))
         self.alpha[here] = np.maximum(alpha, cover)
+
+    def mould(self, field: Array, colors: Ramp, bright: Array | float = 0.0,
+              grain: Array | None = None, texture: float = 0.05, above: float = 0.4,
+              opacity: float = 1.0) -> None:
+        """Paint a height field in the sun where it is higher than ``above``.
+
+        Works only on the part of the picture it covers, so small things stay quick.
+        """
+        rows, columns = _bounds(field > above)
+        here = (slice(max(0, rows.start - 2), rows.stop + 2),
+                slice(max(0, columns.start - 2), columns.stop + 2))
+        part = field[here]
+        if min(part.shape) < 2:
+            return
+        value = light(part) + (bright[here] if np.ndim(bright) else bright)
+        where = np.zeros(self.shape, bool)
+        where[here] = part > above
+        color = np.zeros((*self.shape, 3))
+        color[here] = tones(value, colors, None if grain is None else grain[here], texture)
+        self.paint(where, color, opacity)
 
     def shade(self, where: Array, amount: Array | float,
               tint: Sequence[float] = (46, 34, 62)) -> None:

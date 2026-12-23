@@ -19,13 +19,14 @@ import pygame
 import settings as s
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, Shape, distance, dome, fractal, grid, light, limb, noise, picture_of, rng,
-    speckle, tones,
+    Array, Picture, Shape, blur, distance, dome, fractal, grid, light, limbs, noise, picture_of,
+    rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached, from_grid
 
 T = s.TILE
+ROOTS = 64                          # px above the foot where the roots of a big tree begin
 Rect = tuple[int, int, int, int]
 Tier = tuple[float, float, float, float]        # (x, y, rx, ry) of a pad of leaves
 Path = Sequence[tuple[float, float, float]]     # (x, y, radius) along a limb
@@ -120,25 +121,6 @@ def _tier(layer: Leaves, habit: Habit, tier: Tier, low: float, high: float) -> N
                         droop=habit.droop, tilt=0.3 * aside * abs(aside), shade=0.72 * habit.shade)
 
 
-def _limbs(shape: Shape, paths: Sequence[Path]) -> Array:
-    """Several branches grown together, as one height field."""
-    field = np.zeros(shape)
-    for path in paths:
-        for a, b in zip(path, path[1:]):
-            reach = max(a[2], b[2]) + 1
-            top, bottom = (max(0, int(min(a[1], b[1]) - reach)),
-                           min(shape[0], int(max(a[1], b[1]) + reach) + 1))
-            left, right = (max(0, int(min(a[0], b[0]) - reach)),
-                           min(shape[1], int(max(a[0], b[0]) + reach) + 1))
-            if top >= bottom or left >= right:
-                continue
-            here = np.s_[top:bottom, left:right]
-            part = limb((bottom - top, right - left),
-                        [(x - left, y - top, r) for x, y, r in (a, b)])
-            field[here] = np.maximum(field[here], part)
-    return field
-
-
 def _root(x0: float, y0: float, r0: float, x1: float, y1: float) -> Path:
     """A root from high on the trunk (radius ``r0``) that dives, then creeps along the ground."""
     steps = np.linspace(0, 1, 7)
@@ -195,7 +177,7 @@ def plane_tree(w: int = 7, h: int = 8, variant: int = 0) -> pygame.Surface:
         _tier(back, _PLANE_HABIT._replace(spray=(22, 14)), tier, 0.0, 0.45)
     back.onto(pic, PLANE_LEAF)
 
-    wood = _limbs(pic.shape, design.paths((*_PLANE_TRUNK, *_PLANE_LIMBS)))
+    wood = limbs(pic.shape, design.paths((*_PLANE_TRUNK, *_PLANE_LIMBS)))
     _plane_bark(pic, wood, variant)
 
     front = Leaves(pic.shape, "plane front", w, h, variant)
@@ -336,13 +318,13 @@ def olive_tree(w: int = 4, h: int = 4, variant: int = 0) -> pygame.Surface:
         _tier(back, habit, tier, 0.05, 0.4)
     back.onto(pic, OLIVE_LEAF)
 
-    wood = _limbs(pic.shape, design.paths(form.limbs))
+    wood = limbs(pic.shape, design.paths(form.limbs))
     grooves = np.zeros(pic.shape, bool)
     for i, stem in enumerate(design.paths(form.stems)):
         strands, valleys = _twisted(pic.shape, stem, ("olive", variant, i))
         grooves = np.where(strands > wood, valleys, grooves)
         wood = np.maximum(wood, strands)
-    split = _limbs(pic.shape, design.paths([form.split])) if form.split else None
+    split = limbs(pic.shape, design.paths([form.split])) if form.split else None
     _old_bark(pic, wood, grooves, split, variant)
 
     front = Leaves(pic.shape, "olive front", w, h, variant)
@@ -361,20 +343,20 @@ def _twisted(shape: Shape, path: Path, seed: object) -> tuple[Array, Array]:
     steps = np.linspace(0, 1, 14)
     knots = np.linspace(0, 1, len(path))
     x, y, r = (np.interp(steps, knots, [point[i] for point in path]) for i in range(3))
-    field = 0.7 * _limbs(shape, [path])
+    field = 0.7 * limbs(shape, [path])
     grooves = np.zeros(shape, bool)
     rises = np.clip(0.2 + 3 * steps, 0, 1)                  # flat at the foot, where roots join
     for i in range(strands):
         phase = start + math.tau * i / strands + turn * steps + 0.3 * np.sin(5 * steps + i)
         width = r * random.uniform(0.42, 0.6)
-        strand = _limbs(shape, [list(zip(x + (r - 0.8 * width) * np.sin(phase), y, width))])
+        strand = limbs(shape, [list(zip(x + (r - 0.8 * width) * np.sin(phase), y, width))])
         front = np.interp(np.arange(shape[0]), y[::-1], (r * rises * np.cos(phase))[::-1])
         field = np.maximum(field, np.where(strand > 0, strand + 0.8 * front[:, None], 0))
         between = phase + math.pi / strands
         line = list(zip(x + 0.9 * r * np.sin(between), y))
         for a, b, facing in zip(line, line[1:], np.cos(between)):
             if facing > 0.1:                                # on our side of the stem
-                grooves |= distance(shape, [a, b]) < 0.4 + 0.45 * facing
+                grooves |= distance(shape, [a, b], reach=1) < 0.4 + 0.45 * facing
     return field, grooves
 
 
@@ -405,6 +387,23 @@ def _old_bark(pic: Picture, wood: Array, grooves: Array, split: Array | None,
     pic.shade(where & (wood < 2.4), 0.24)
 
 
+def settle_roots(tree: Picture, ground: Array) -> None:
+    """Bend the roots of a big tree down until each lies on the ground, however it falls away.
+
+    ``ground`` is the row of the sprite where the ground is, for every column.
+    """
+    height, width = tree.shape
+    wood = tree.mask[height - ROOTS:]
+    columns = np.flatnonzero(wood.any(axis=0))
+    lowest = height - 1 - np.argmax(wood[::-1, columns], axis=0)
+    gaps = np.interp(np.arange(width), columns, np.maximum(ground[columns] - lowest, 0))
+    gaps = blur(gaps[None, :], 4)[0]
+    y, x = np.mgrid[:height, :width]
+    low = np.clip((y - height + ROOTS) / (ROOTS - 16), 0, 1)
+    source = np.clip(np.round(y - low * gaps).astype(int), 0, height - 1)
+    tree.color, tree.alpha = tree.color[source, x], tree.alpha[source, x]
+
+
 def olive_tree_footprint(w: int, h: int) -> list[Rect]:
     pw, ph = w * T, h * T
     half = round(pw * 0.19)
@@ -422,8 +421,8 @@ def cypress(w: int = 2, h: int = 5, variant: int = 0) -> pygame.Surface:
     middle, lean = width / 2, random.uniform(-0.03, 0.03) * width
     half = width * (0.31 if w > 1 else 0.36) * random.uniform(0.92, 1.08)
     foot, top = height - 10, 9
-    wood = _limbs(pic.shape, [((middle, height - 4, 5), (middle, height - 30, 3.5)),
-                              _root(middle, height - 13, 4.5, middle - 9, height - 3),
+    wood = limbs(pic.shape, [((middle, height - 4, 5), (middle, height - 30, 3.5)),
+                             _root(middle, height - 13, 4.5, middle - 9, height - 3),
                               _root(middle, height - 13, 4.5, middle + 9, height - 3)])
     grain = speckle(pic.shape, "cypress bark", variant, stretch=(4, 1))
     pic.paint(wood > 0.6, tones(light(wood) * 0.8, CYPRESS_BARK, grain, 0.14))
@@ -506,7 +505,7 @@ def aleppo_pine(w: int = 4, h: int = 5, variant: int = 0) -> pygame.Surface:
         _tier(back, _PINE_HABIT, tier, 0.03, 0.42)
     back.onto(pic, PINE_LEAF)
 
-    wood = _limbs(pic.shape, design.paths(_PINE_WOOD))
+    wood = limbs(pic.shape, design.paths(_PINE_WOOD))
     plates = fractal(pic.shape, (8, 5), "pine plates", variant, octaves=2)
     grain = speckle(pic.shape, "pine bark", variant, stretch=(3, 1))
     bright = 0.48 + (light(wood + 3 * plates) - 0.6) * 1.3
@@ -573,7 +572,7 @@ def fig_tree(w: int = 3, h: int = 3, variant: int = 0, ripe: bool = True) -> pyg
         _tier(back, habit, tier, 0.03, 0.4)
     back.onto(pic, FIG_LEAF)
 
-    wood = _limbs(pic.shape, design.paths(_FIG_WOOD))
+    wood = limbs(pic.shape, design.paths(_FIG_WOOD))
     grain = speckle(pic.shape, "fig bark", variant, stretch=(1, 2))
     bright = 0.46 + (light(wood + 1.5 * fractal(pic.shape, (9, 4), "fig", variant)) - 0.6) * 1.3
     pic.paint(wood > 0.6, tones(bright, FIG_BARK, grain, 0.08))

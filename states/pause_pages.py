@@ -16,13 +16,15 @@ import pygame
 import settings as s
 from systems import content, controls, item_effects, save
 from systems.inventory_system import SLOTS
-from systems.preferences import PORTRAIT_STYLES, TEXT_SPEEDS, VOLUME_STEPS
+from systems.preferences import TEXT_SPEEDS, VOLUME_STEPS
 from systems.quests import QuestLog
 from systems.sprites import PORTRAIT_SIZE, laurel
 from systems.sprites import item as item_sprite
 from ui.menu import Menu
 from ui.portraits import draw_portrait
-from ui.widgets import draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font
+from ui.widgets import (
+    draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font, hp_color,
+)
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -106,7 +108,7 @@ def draw_slot(surface: pygame.Surface, center: tuple[int, int], sprite: pygame.S
     """A square niche for an item's picture, empty without a sprite."""
     niche = pygame.Rect(0, 0, size, size)
     niche.center = center
-    pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG if sprite else s.COLOR_GLAZE, niche)
+    pygame.draw.rect(surface, s.COLOR_NICHE if sprite else s.COLOR_GLAZE, niche)
     pygame.draw.rect(surface, s.COLOR_RULE, niche, 2)
     if sprite:
         surface.blit(sprite, sprite.get_rect(center=center))
@@ -138,7 +140,7 @@ class ItemsPage(NoticePage):
     ROWS = 6
     ROW_HEIGHT = 36
     DETAIL_HEIGHT = 142
-    PICTURE = 58                    # the niche around the chosen item's picture
+    PICTURE = 46                    # the niche around the chosen item's picture
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
@@ -294,7 +296,7 @@ class EquipmentPage(Page):
             item = inventory.equipped(slot)
             y = rows.y + i * self.ROW_HEIGHT
             draw_slot(surface, (rows.right - self.PICTURE // 2, y + 12),
-                      item_sprite(item["id"], 2) if item else None, self.PICTURE)
+                      item_sprite(item["id"]) if item else None, self.PICTURE)
             draw_shadowed_text(surface, item["name"] if item else "Empty", font(24),
                                (rows.right - self.PICTURE - 12, y + 4),
                                s.COLOR_TEXT_LIGHT if item else s.COLOR_TEXT_DISABLED,
@@ -335,8 +337,9 @@ class StatusPage(Page):
         draw_shadowed_text(surface, f"Level {player.level}", font(24), (area.right, frame.y + 6),
                            s.COLOR_SAND, anchor="topright")
         for y, label, value, limit, color in (
-                (frame.y + 42, "HP", player.hp, player.max_hp, s.COLOR_HP_RED),
-                (frame.y + 72, "XP", player.xp, player.xp_to_next, s.COLOR_XP_GREEN)):
+                (frame.y + 42, "HP", player.hp, player.max_hp,
+                 hp_color(player.hp / player.max_hp)),
+                (frame.y + 72, "XP", player.xp, player.xp_to_next, s.COLOR_XP_GOLD)):
             draw_shadowed_text(surface, label, font(22), (x, y), s.COLOR_SAND)
             bar = pygame.Rect(x + 36, y + 4, 180, 10)
             draw_bar(surface, bar, min(1.0, value / max(1, limit)), color)
@@ -504,17 +507,17 @@ def _neighbour(options: Sequence[str], current: str, step: int) -> str:
 
 
 class SettingsPage(Page):
-    """Volumes, text speed and portrait style; every change shows at once and is kept."""
+    """Volumes and text speed; every change shows at once and is kept."""
 
     title = "Settings"
     hint = "Up / Down  choose     Left / Right  change     Esc  back"
-    MUSIC, EFFECTS, TEXT, PORTRAITS = "Music", "Effects", "Text speed", "Portraits"
+    MUSIC, EFFECTS, TEXT = "Music", "Effects", "Text speed"
     ROW_HEIGHT = 52
     BAR = (190, 14)
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
-        self._rows = Menu(self.game.audio, [self.MUSIC, self.EFFECTS, self.TEXT, self.PORTRAITS])
+        self._rows = Menu(self.game.audio, [self.MUSIC, self.EFFECTS, self.TEXT])
 
     def step_in(self) -> bool:
         return True
@@ -532,17 +535,15 @@ class SettingsPage(Page):
             prefs.music = max(0, min(VOLUME_STEPS, prefs.music + step))
         elif self._rows.choice == self.EFFECTS:
             prefs.effects = max(0, min(VOLUME_STEPS, prefs.effects + step))
-        elif self._rows.choice == self.TEXT:
-            prefs.text_speed = _neighbour(tuple(TEXT_SPEEDS), prefs.text_speed, step)
         else:
-            prefs.portraits = _neighbour(PORTRAIT_STYLES, prefs.portraits, step)
+            prefs.text_speed = _neighbour(tuple(TEXT_SPEEDS), prefs.text_speed, step)
         self.game.apply_preferences()
         prefs.store()
         self.game.audio.play("menu_move")
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, active: bool) -> None:
         prefs = self.game.preferences
-        rows = pygame.Rect(area.x, area.y + 14, area.w, 4 * self.ROW_HEIGHT)
+        rows = pygame.Rect(area.x, area.y + 14, area.w, 3 * self.ROW_HEIGHT)
         draw_list(surface, self._rows, rows, self.ROW_HEIGHT, self.shell.time, active)
         for i, level in enumerate((prefs.music, prefs.effects)):
             y = rows.y + i * self.ROW_HEIGHT
@@ -550,13 +551,9 @@ class SettingsPage(Page):
             draw_bar(surface, bar, level / VOLUME_STEPS, s.COLOR_ACCENT_GOLD)
             draw_shadowed_text(surface, str(level), font(24), (rows.right, y + 4),
                                s.COLOR_TEXT_LIGHT, anchor="topright")
-        for i, choice in enumerate((prefs.text_speed, prefs.portraits), start=2):
-            draw_shadowed_text(surface, f"<  {choice}  >", font(24),
-                               (rows.right, rows.y + i * self.ROW_HEIGHT + 4), s.COLOR_TEXT_LIGHT,
-                               anchor="topright")
-        frame = pygame.Rect(0, rows.bottom + 14, PORTRAIT_SIZE, PORTRAIT_SIZE)
-        frame.right = rows.right - 2
-        draw_portrait(surface, frame, self.player.look)
+        draw_shadowed_text(surface, f"<  {prefs.text_speed}  >", font(24),
+                           (rows.right, rows.y + 2 * self.ROW_HEIGHT + 4), s.COLOR_TEXT_LIGHT,
+                           anchor="topright")
 
 
 class QuitPage(Page):

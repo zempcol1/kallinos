@@ -29,7 +29,7 @@ ASH = Ramp((70, 62, 64), (104, 96, 94), (142, 134, 128), (180, 172, 162), (212, 
 BARLEY = Ramp((110, 82, 48), (150, 118, 66), (190, 158, 92), (216, 190, 124), (238, 220, 164))
 
 # One stone: only a brown shimmer of paint is left in his hair and beard
-PAINTED_HAIR = Ramp((72, 55, 53), (108, 84, 73), (147, 121, 99), (178, 154, 127), (206, 187, 158))
+PAINTED_HAIR = Ramp((78, 64, 60), (120, 101, 87), (161, 140, 116), (191, 171, 141), (215, 199, 170))
 
 # The bearded head of Hermes, in the old style: two rows of snail curls, almond eyes, a wedge
 # of beard. One tone per pixel, dark to light: digits are skin, letters (a to i) are hair.
@@ -42,15 +42,15 @@ _HERMES = (
     "hchchdidhdgcfbcb",
     "gbgbhbhbgbfbebca",
     "gd566666655543ba",
-    "fd433456643334ba",
-    "fc521136642113ba",
-    "ed655556645554ba",
-    "dd666656635554ba",
-    "cc56654424554cba",
-    ".chgfgfeefgfdcb.",
-    ".dhhgfeeefggdcb.",
-    ".dgfd3332dgfcdb.",
-    ".cfghfddfhgedba.",
+    "fd554456544443ba",
+    "fc532246532233ba",
+    "ed654456544443ba",
+    "dd666656555543ba",
+    "cc56654444543cba",
+    ".chgfeddeefgdcb.",
+    ".dghihgeghhgdcb.",
+    ".dgfhc322cgfcdb.",
+    ".cfghgffghgedba.",
     "..fghgfhgfedcb..",
     "..egfhgfhefdb...",
     "...fghgefedc....",

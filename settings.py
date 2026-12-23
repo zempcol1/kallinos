@@ -20,12 +20,6 @@ PLAYER_SPEED = 84       # Canvas pixels per second
 WALK_FRAME_MS = 85      # One of the six frames of the walk
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
 
-# Art from before the single pixel grid: drawn for 16 px tiles and enlarged. New art is
-# drawn at canvas size and never scaled; these go once nothing uses them.
-TILE_SIZE = 16
-SCALE = TILE // TILE_SIZE
-COMBAT_SCALE = 4        # fighters
-
 # ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit
 AUDIO_BUFFER = 512
@@ -62,11 +56,11 @@ COLOR_TEXT_LIGHT = (250, 240, 218)     # values and running text
 COLOR_TEXT_DIM = (184, 162, 142)       # hints
 COLOR_TEXT_DISABLED = (146, 126, 114)  # menu options that can't be chosen
 COLOR_RULE = (104, 60, 42)             # quiet dividing lines
-COLOR_PORTRAIT_BG = (54, 38, 33)       # behind portraits: thin glaze, lets dark hair stand out
+COLOR_NICHE = (54, 38, 33)             # behind pictures of items: thin glaze
 
 COLOR_HP_RED = (206, 66, 50)
 COLOR_MP_BLUE = (74, 134, 186)
-COLOR_XP_GREEN = (134, 168, 78)
+COLOR_XP_GOLD = (222, 160, 84)
 
 COLOR_DIALOGUE_BG = (*COLOR_GLAZE, 248)
 COLOR_TOAST_BG = (*COLOR_GLAZE, 232)

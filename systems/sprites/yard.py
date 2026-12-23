@@ -11,7 +11,8 @@ import settings as s
 from systems.sprites import joinery, pottery
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
+    Array, Picture, box, distance, dome, ellipse, fractal, grid, light, mix, noise, rng, speckle,
+    tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -25,11 +26,6 @@ CARVED = Ramp((88, 76, 72), (134, 120, 106), (178, 163, 138), (208, 195, 168), (
 ROPE = Ramp((84, 62, 46), (126, 98, 66), (168, 138, 94), (200, 174, 126), (224, 204, 160))
 WET = (52, 50, 66)
 GAP_SHADE = (34, 26, 40)            # under a bench: see-through, the ground shows
-
-
-def _ellipse(pic: Picture, cx: float, cy: float, rx: float, ry: float) -> Array:
-    y, x = grid(pic.shape)
-    return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
 
 
 def _rope(pic: Picture, points: list[tuple[float, float]]) -> None:
@@ -79,7 +75,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     pic.shade((step_top | step_face) & (splash > 0.42), 0.22, WET)
     glint = (splash > 0.42) & step_top & (noise(shape, (1.5, 6), "glint", *seed) > 0.72)
     pic.paint(glint, (160, 172, 180), 0.6)
-    pic.shade(_ellipse(pic, cx + 2, cy + 1.5, 21.5, 10) & step_top, 0.34)
+    pic.shade(ellipse(pic.shape, cx + 2, cy + 1.5, 21.5, 10) & step_top, 0.34)
 
     # The wellhead, one block of limestone with a moulding below its rim
     tall = 25
@@ -95,8 +91,8 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     crack = [(cx + 9, mouth_y + 7), (cx + 11, mouth_y + 14), (cx + 8.5, mouth_y + 19),
              (cx + 10, cy + 6)]
     pic.shade((distance(shape, crack) < 0.6) & drum, 0.4)
-    ring = _ellipse(pic, cx, mouth_y, 19.8, 8.4)
-    hole = _ellipse(pic, cx, mouth_y + 0.5, 13.8, 5.4)
+    ring = ellipse(pic.shape, cx, mouth_y, 19.8, 8.4)
+    hole = ellipse(pic.shape, cx, mouth_y + 0.5, 13.8, 5.4)
     worn = light(1.8 * fractal(shape, 5, "rim", *seed)) + 0.05 - 0.004 * (x - cx)
     pic.paint(ring, tones(worn, CARVED, speckle(shape, "rim", *seed), 0.05))
     depth = np.clip((y - mouth_y + 5) / 10, 0, 1)
@@ -112,20 +108,20 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     # The rope hangs down one of the grooves, its coil lies on the rim
     _rope(pic, [(cx - 13, mouth_y - 1.5), (cx - 9, mouth_y - 0.5), (cx - 6.5, mouth_y + 2),
                 (cx - 6, mouth_y + 5)])
-    _coil(pic, cx - 13.5, mouth_y + 0.5)
+    rope_coil(pic, cx - 13.5, mouth_y + 0.5)
 
     # Women set their jars down where the stone is flat
-    pic.shade(_ellipse(pic, 50, h * T - 7.5, 9, 3.4) & pic.mask, 0.34)
+    pic.shade(ellipse(pic.shape, 50, h * T - 7.5, 9, 3.4) & pic.mask, 0.34)
     pottery.hydria(pic, 56, h * T - 9, 23, *seed)
     pottery.hydria(pic, 44.5, h * T - 4, 19, *seed, colors=pottery.BUFF)
     pic.outline(0.5, 0.2)
     return pic.surface()
 
 
-def _coil(pic: Picture, cx: float, cy: float) -> None:
+def rope_coil(pic: Picture, cx: float, cy: float) -> None:
     """A coil of rope: loose turns lying on each other around a dark middle."""
     y, x = grid(pic.shape)
-    pic.shade(_ellipse(pic, cx + 1, cy + 1.6, 8.4, 4.4) & pic.mask, 0.45)
+    pic.shade(ellipse(pic.shape, cx + 1, cy + 1.6, 8.4, 4.4) & pic.mask, 0.45)
     for rx, ry, lift in ((7.6, 3.8, 0.0), (6.8, 3.3, 1.4), (5.6, 2.6, 2.4)):
         away = np.sqrt(((x - cx) / rx) ** 2 + ((y - cy + lift) / ry) ** 2)
         strand = (away > 0.66) & (away < 1)
@@ -133,7 +129,7 @@ def _coil(pic: Picture, cx: float, cy: float) -> None:
         pic.paint(strand, tones(0.70 - 0.035 * (x - cx) - 0.20 * twist - 0.05 * (y - cy + lift),
                                 ROPE))
         pic.shade((away > 1) & (away < 1.22) & (y > cy - lift) & pic.mask, 0.34)
-    pic.shade(_ellipse(pic, cx, cy - 2.2, 3.4, 1.5), 0.62)
+    pic.shade(ellipse(pic.shape, cx, cy - 2.2, 3.4, 1.5), 0.62)
 
 
 def _moved_up(mask: Array) -> Array:
@@ -299,13 +295,19 @@ def jars_footprint(w: int, h: int) -> Rects:
 
 @cached
 def pithoi(w: int = 2, h: int = 2, variant: int = 0) -> object:
-    """Man-high storage jars; one is dug into the ground up to its shoulders and covered."""
+    """Man-high storage jars; one is dug into the ground up to its shoulders and covered.
+
+    On a single tile there is only the big one.
+    """
     pic = Picture(w * T, h * T)
     seed = ("pithoi", variant)
     foot = h * T - 3
-    pottery.pithos(pic, 19, foot - 10, 44, *seed)
-    pottery.pithos(pic, 46, foot - 7, 36, *seed, colors=pottery.BUFF, lean=-2)
-    _sunken_jar(pic, 29, foot, *seed)
+    if w == 1:
+        pottery.pithos(pic, 16, foot - 4, 42, *seed)
+    else:
+        pottery.pithos(pic, 19, foot - 10, 44, *seed)
+        pottery.pithos(pic, 46, foot - 7, 36, *seed, colors=pottery.BUFF, lean=-2)
+        _sunken_jar(pic, 29, foot, *seed)
     pic.outline(0.5, 0.14)
     return pic.surface()
 
@@ -315,8 +317,8 @@ def _sunken_jar(pic: Picture, cx: float, base: float, *seed: object) -> None:
     pottery.vessel(pic, cx, base, ((0, 13), (5, 12), (9, 8.5), (11, 8.4), (13, 9.5)),
                    pottery.TERRACOTTA, "sunken", *seed,
                    bands=((2.5, 4.5, "line", pottery.TERRACOTTA.dark),))
-    lid = _ellipse(pic, cx, base - 13, 10, 4.4)
-    side = _ellipse(pic, cx, base - 11.4, 10, 4.4) & ~lid
+    lid = ellipse(pic.shape, cx, base - 13, 10, 4.4)
+    side = ellipse(pic.shape, cx, base - 11.4, 10, 4.4) & ~lid
     pic.paint(side, tones(0.30, FIELDSTONES[2], shape=pic.shape))
     pic.paint(lid, tones(light(1.4 * fractal(pic.shape, 5, "lid", *seed)) + 0.02,
                          FIELDSTONES[2], speckle(pic.shape, "lid"), 0.06))

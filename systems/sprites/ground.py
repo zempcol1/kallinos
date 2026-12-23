@@ -16,6 +16,7 @@ from systems.sprites.paint import (
     Array, Shape, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
+from systems.sprites.sea import SAND, Sea, paint_beach
 
 # Late summer in the hills: olive grass, straw, a little deeper green where it is damp
 MEADOW = Ramp((58, 72, 44), (88, 99, 53), (115, 123, 64), (141, 147, 78), (171, 174, 103))
@@ -32,6 +33,7 @@ WORN_IN = 22                    # px from the border until the ground is fully t
 SLAB_CELL = (14, 20)            # paving stones: average height and width,
 SLAB_SPREAD = 7.0               # and how much bigger one is than its neighbour, px
 SLAB_GAP = 1.5                  # half the joint between two stones, px
+SEA_BED = 20                    # px into the water from where on there is only sand
 NOWHERE = -999.0
 
 
@@ -42,6 +44,7 @@ class Ground:
     color: Array                # (h, w, 3), 0 to 255
     bare: Array                 # trodden earth or paving, no grass
     edge: Array                 # wear of the bare ground in px, with its bent border
+    shore: Array | None = None  # px inside the water, negative on land; None without a sea
 
 
 def bend(wear: Array, *seed: object) -> Array:
@@ -61,10 +64,17 @@ def _grass(shape: Shape, seed: str) -> Array:
     color = tones(brightness, MEADOW, grain, 0.17, steps=11)
     dry = fractal(shape, 110, "dry", seed) + 0.10 * blades + 0.16 * (clumps - 0.5)
     damp = fractal(shape, 90, "damp", seed) + 0.10 * fine + 0.16 * (clumps - 0.5)
-    straw = tones(brightness + 0.03, STRAW, grain, 0.17, steps=11)
-    green = tones(brightness, DAMP, grain, 0.17, steps=11)
-    color = mix(color, green, np.clip((damp - 0.6) * 8, 0, 0.6))
-    return mix(color, straw, np.clip((dry - 0.44) * 6, 0, 0.78))
+    _blend(color, np.clip((damp - 0.6) * 8, 0, 0.6), brightness, DAMP, grain)
+    _blend(color, np.clip((dry - 0.44) * 6, 0, 0.78), brightness + 0.03, STRAW, grain)
+    return color
+
+
+def _blend(color: Array, share: Array, brightness: Array, colors: Ramp, grain: Array) -> None:
+    """Blend another kind of grass into the picture, only where there is any of it."""
+    here = share > 0
+    share = share[here][:, None]
+    grass = tones(brightness[here], colors, grain[here], 0.17, steps=11)
+    color[here] = color[here] * (1 - share) + grass * share
 
 
 def _earth(wear: Array, seed: str) -> Array:
@@ -138,8 +148,46 @@ def _around(mask: Array, margin: int = 24) -> tuple[slice, slice]:
             slice(max(0, columns[0] - margin), columns[-1] + margin))
 
 
-def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: str) -> Ground:
-    """The ground of a map from the wear fields of its bare earth and its paving."""
+def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: str,
+                 sea: Sea | None = None) -> Ground:
+    """The ground of a map from the wear fields of its bare earth and its paving, and its sea."""
+    if sea is None:
+        return _paint_land(shape, earth, slabs, seed)
+    # Where there is nothing but water, up to the edge of the map, no grass needs painting
+    dry = np.flatnonzero((sea.depth < SEA_BED).any(axis=0))
+    width = sea.left + int(dry[-1]) + 1 if len(dry) else shape[1]
+    part = np.s_[:, :width]
+    land = _paint_land((shape[0], width), *(None if field is None else field[part]
+                                            for field in (earth, slabs)), seed)
+    ground = Ground(np.zeros((*shape, 3)), np.zeros(shape, bool), np.full(shape, NOWHERE))
+    ground.color[part], ground.bare[part], ground.edge[part] = land.color, land.bare, land.edge
+    _lay_beach(ground, sea, seed)
+    return ground
+
+
+def _lay_beach(ground: Ground, sea: Sea, seed: str) -> None:
+    """Let the grass, and every path, run out into sand towards the water."""
+    here = sea.window
+    sand, inside = paint_beach(sea.depth, seed)
+    shape = inside.shape
+    fray = speckle(shape, "beach fray", seed, stretch=(4, 1)) * BORDER_FRAY
+    islands = np.clip((fractal(shape, 12, "beach islands", seed) - 0.56) * 90, 0, None)
+    sandy = inside + fray - islands * np.clip(1.3 - inside / WORN_IN, 0, 1) > 0
+    # Sand blows into the grass, and over the end of a path
+    dusty = np.clip(1 + inside / 30, 0, 1) * 0.5 * noise(shape, 9, "blown", seed)
+    color = mix(ground.color[here], SAND.mid, dusty)
+    above = np.zeros(shape, bool)
+    above[2:] = ~sandy[:-2]
+    sand = mix(sand, (92, 72, 58), np.where(above & sandy, 0.28, 0))
+    ground.color[here] = np.where(sandy[..., None], sand, color)
+    ground.bare[here] |= sandy
+    ground.edge[here] = np.maximum(ground.edge[here], inside)
+    ground.shore = np.full(ground.bare.shape, NOWHERE)
+    ground.shore[here] = sea.depth
+
+
+def _paint_land(shape: Shape, earth: Array | None, slabs: Array | None, seed: str) -> Ground:
+    """Grass, earth and paving."""
     color = _grass(shape, seed)
     if earth is None and slabs is None:
         return Ground(color, np.zeros(shape, bool), np.full(shape, NOWHERE))
@@ -159,9 +207,12 @@ def paint_ground(shape: Shape, earth: Array | None, slabs: Array | None, seed: s
     # The sward is a little higher than the path: it shades the earth right below it
     above = np.zeros(shape, bool)
     above[2:] = ~bare[:-2]
-    soil = mix(soil, (74, 52, 48), np.where(above & bare, 0.3, 0.0))
+    below = above & bare
+    soil[below] = mix(soil[below], (74, 52, 48), 0.3)
     # Around the path the grass is trampled and dusty
     dusty = np.clip(1 + wear / 26, 0, 1) * 0.45 * noise(shape, 12, "dusty", seed)
-    color = mix(color, tones(0.5, STRAW, speckle(shape, "dust blades", seed, stretch=(3, 1)),
-                             0.2, shape=shape), dusty)
-    return Ground(mix(color, soil, bare.astype(float)), bare, wear)
+    here = dusty > 0
+    blades = speckle(shape, "dust blades", seed, stretch=(3, 1))[here]
+    dusty = dusty[here][:, None]
+    color[here] = color[here] * (1 - dusty) + tones(0.5, STRAW, blades, 0.2) * dusty
+    return Ground(np.where(bare[..., None], soil, color), bare, wear)

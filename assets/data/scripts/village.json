@@ -1,11 +1,16 @@
 {
   "scripts": {
+    "too_far": [
+      {"say": [["", "The road to everywhere else. Not before breakfast."]]}
+    ],
+
     "theron_invites": [
       {"say": [
-        ["Elder Theron", "Kallinos. Come find me at the temple. There is something you must know."]
+        ["Elder Theron", "There you are, Kallinos. Come inside, there is something you must know."],
+        ["Elder Theron", "Not out here. Even a tripod has ears."]
       ]},
       {"set_flag": "theron_invited"},
-      {"move": "elder_theron", "path": [[15, 6]]},
+      {"move": "elder_theron", "path": [[31.5, 11.8], [31.5, 10.4]]},
       {"face": "elder_theron", "to": "up"},
       {"play_sfx": "door"},
       {"hide": "elder_theron", "ms": 300}

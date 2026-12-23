@@ -20,7 +20,6 @@ from ui import battle_hud as hud
 from ui.battle_hud import Row
 from ui.battle_stage import BattleStage
 from ui.menu import Menu
-from ui.widgets import draw_shadowed_text, font
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -84,7 +83,8 @@ class Combat(State):
         params = params or {}
         battle = Battle(params["player"], params["enemy"], params.get("can_flee", True))
         self._battle = battle
-        self._stage = BattleStage(battle.player, battle.views(), battle.enemy.max_hp)
+        self._stage = BattleStage(battle.player, battle.views(), battle.enemy.max_hp,
+                                  params.get("place"))
         self._actions.reset()
         self._on_victory = params.get("on_victory")
         self._hint = params.get("hint")
@@ -324,9 +324,7 @@ class Combat(State):
             if note_up:
                 hud.draw_message(surface, self._message, hud.ACTION_PANEL.left - 10)
             if self._hint:
-                draw_shadowed_text(surface, self._hint, font(26),
-                                   (s.SCREEN_WIDTH // 2, hud.HINT_Y), s.COLOR_TITLE_GOLD,
-                                   anchor="midtop")
+                hud.draw_hint(surface, self._hint)
         elif self._phase == self.PHASE_LIST:
             hud.draw_list_menu(surface, self._list, self._rows, stage.time)
             if note_up:

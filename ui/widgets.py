@@ -6,11 +6,13 @@ import functools
 import math
 from collections.abc import Sequence
 
+import numpy as np
 import pygame
 
 import settings as s
 from systems.sprites import fret_corner, laurel, meander
-from systems.sprites.palette import tone
+from systems.sprites.paint import Picture, grid, noise, tones
+from systems.sprites.palette import Ramp, tone
 from systems.sprites.pixel_art import lerp
 from ui.menu import Menu
 from ui.pixel_font import PixelFont
@@ -25,26 +27,25 @@ BAR_BORDER = 2           # bars: dark frame around the track
 BAR_FRAME = (12, 8, 8)
 BAR_BACK = (70, 48, 42)
 BAR_TRAIL = (250, 226, 190)
+HP_HIGH = (128, 176, 76)
+HP_MID = (232, 176, 70)
 SELECTION_ALPHA = 150    # clay glow behind the selected row, fading to the right
 SELECTION_PADDING = 12   # taller than the text by this much
 CURSOR_SWAY_MS = 300
 TOAST_PADDING = (40, 22)
-VASE_BLOCK = 4           # full-screen glaze: size of one painted pixel,
-VASE_TONES = 7           # steps of its shine,
-VASE_SHINE = (52, 34, 28)
+VASE_SHINE = Ramp((12, 8, 8), (20, 13, 12), (28, 18, 16), (38, 25, 21), (54, 36, 29))
 VASE_MARGIN = 28         # and distance of the key bands from the screen's edge
 
 
-# Nominal font size → pixel scale of the pixel font (≤ 26 → 2×, ≤ 40 → 3×, ...)
-FONT_SCALES = ((26, 2), (40, 3), (56, 4))
-FONT_MAX_SCALE = 5
+# Nominal font size → how tall its capitals are, in px (≤ 26 → 14, ≤ 40 → 21, ...)
+FONT_CAPS = ((26, 14), (40, 21), (56, 28))
+FONT_MAX_CAPS = 35
 
 
 @functools.cache
 def font(size: int) -> PixelFont:
     """The game's pixel font for a nominal size, shared (created once per size)."""
-    scale = next((sc for limit, sc in FONT_SCALES if size <= limit), FONT_MAX_SCALE)
-    return PixelFont(scale)
+    return PixelFont(next((caps for limit, caps in FONT_CAPS if size <= limit), FONT_MAX_CAPS))
 
 
 @functools.lru_cache(maxsize=64)
@@ -102,6 +103,11 @@ def draw_panel(surface: pygame.Surface, rect: pygame.Rect,
     """
     surface.blit(_panel(tuple(rect.size), tuple(fill), border and tuple(border), border_width,
                         ornate), rect)
+
+
+def hp_color(ratio: float) -> tuple[int, int, int]:
+    """What a bar of life looks like: green, then gold, then red when it gets dangerous."""
+    return HP_HIGH if ratio > 0.5 else HP_MID if ratio > 0.25 else s.COLOR_HP_RED
 
 
 def draw_bar(surface: pygame.Surface, rect: pygame.Rect, ratio: float, color: tuple,
@@ -179,7 +185,7 @@ def draw_shadowed_text(surface: pygame.Surface, text: str, text_font: PixelFont,
     """
     label = text_font.render(text, True, color)
     rect = label.get_rect(**{anchor: pos})
-    offset = text_font.scale
+    offset = text_font.shadow
     surface.blit(text_font.render(text, True, s.COLOR_BLACK), rect.move(offset, offset))
     return surface.blit(label, rect)
 
@@ -228,16 +234,13 @@ def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height
 @functools.cache
 def _vase(size: tuple[int, int]) -> pygame.Surface:
     w, h = size
-    surf = pygame.Surface(size)
-    # The glaze shines a little where the light falls on the round body
-    small = pygame.Surface((w // VASE_BLOCK, h // VASE_BLOCK))
-    sw, sh = small.get_size()
-    for y in range(sh):
-        for x in range(sw):
-            shine = max(0.0, 1 - math.hypot((x / sw - 0.42) * 1.7, (y / sh - 0.4) * 1.5))
-            step = round(shine * VASE_TONES) / VASE_TONES
-            small.set_at((x, y), lerp(BAR_FRAME, VASE_SHINE, step))
-    pygame.transform.scale(small, size, surf)
+    pic = Picture(w, h)
+    y, x = grid(pic.shape)
+    # The glaze shines a little where the light falls on the round body, turned on the wheel
+    shine = 1 - np.hypot((x / w - 0.42) * 1.7, (y / h - 0.4) * 1.5)
+    brushed = noise(pic.shape, (14, 380), "glaze") + noise(pic.shape, (5, 160), "wheel") - 1
+    pic.paint(np.ones(pic.shape, bool), tones(0.9 * shine + 0.05 * brushed, VASE_SHINE, steps=30))
+    surf = pic.surface()
     band = meander(w + 6 * PIXEL * 2, s.COLOR_ACCENT_GOLD)
     for y in (VASE_MARGIN, h - VASE_MARGIN - band.get_height()):
         surf.blit(band, band.get_rect(midtop=(w // 2, y)))
@@ -271,7 +274,7 @@ def draw_text_box(surface: pygame.Surface, text: str, text_font: PixelFont,
     box.center = center
     draw_panel(surface, box, fill=fill)
     # The descender rows make a line look high in its box: nudge it down by one pixel
-    draw_shadowed_text(surface, text, text_font, (center[0], center[1] + text_font.scale),
+    draw_shadowed_text(surface, text, text_font, (center[0], center[1] + text_font.shadow),
                        color, anchor="center")
 
 

@@ -473,6 +473,7 @@ DUSK_LEAF = Ramp((24, 26, 40), (40, 46, 54), (68, 74, 66), (112, 106, 78), (190,
 DUSK_BARK = Ramp((28, 22, 40), (52, 40, 56), (88, 66, 70), (138, 98, 82), (222, 152, 104))
 RIM = (255, 196, 118)
 
+ROOTS = 64                                      # the olive's roots begin this high
 _LEDGE_X = (0, 60, 130, 190, 226, 250, 286, 293, 306, 326, 344)
 _LEDGE_Y = (384, 376, 380, 392, 403, 408, 411, 424, 464, 504, 545)
 
@@ -487,11 +488,23 @@ def foreground() -> tuple[pygame.Surface, tuple[int, int]]:
     ledge = np.interp(columns, _LEDGE_X, _LEDGE_Y) - top + 5 * (fractal(
         (1, width), (1, 17), "ledge")[0] - 0.5)
 
-    tree = _against_the_light(olive_tree(11, 10, 2))
-    pic.stamp(tree, -72, round(ledge[70]) - tree.shape[0] + 9)
+    tree, left = _against_the_light(olive_tree(11, 10, 2)), -72
+    foot = round(ledge[70])
+    under = np.clip(np.arange(tree.shape[1]) + left, 70, width - 1)
+    _bend_roots(tree, ledge[under] - foot + np.clip((under - 90) / 4, 0, 8))
+    pic.stamp(tree, left, foot - tree.shape[0] + 9)
     _near_rock(pic, ledge)
     _tall_grass(pic, ledge)
     return pic.surface(), (0, top)
+
+
+def _bend_roots(tree: Picture, falls: Array) -> None:
+    """Let the roots follow the ground, which ``falls`` so many pixels below each column."""
+    height, width = tree.shape
+    y, x = np.mgrid[:height, :width]
+    low = np.clip((y - height + ROOTS) / ROOTS, 0, 1)
+    source = np.clip(np.round(y - low * np.maximum(falls, 0)).astype(int), 0, height - 1)
+    tree.color, tree.alpha = tree.color[source, x], tree.alpha[source, x]
 
 
 def _against_the_light(sprite: pygame.Surface) -> Picture:

@@ -50,7 +50,7 @@ class Exploration(State):
     HUD_SHOW_MS = 9000    # how long HUD text stays after arriving, then the picture is free...
     HUD_STILL_MS = 10000  # ...until the player has stood still for this long
     HUD_FADE_MS = 700
-    STEP_FRAMES = (1, 3)  # walk-cycle frames where a foot touches down
+    STEP_FRAMES = (1, 4)  # walk-cycle frames where a foot touches down
     GRASS_STEP_VOLUME = 0.5
     QUEST_TOASTS = {STARTED: "New quest: {}", ADVANCED: "Quest updated: {}",
                     COMPLETED: "Quest complete: {}"}

@@ -44,7 +44,7 @@
     {"type": "bush", "x": 35, "y": 15.4, "w": 2, "h": 1},
     {"type": "bush", "x": 21, "y": 24.2, "w": 2, "h": 1},
     {"type": "bush", "x": 26.6, "y": 23.4, "w": 1, "h": 1, "variant": 2},
-    {"type": "donkey", "x": 14, "y": 13.6, "w": 2, "h": 2, "examine": ["The neighbour's donkey. It found the figs before anyone else was up."]},
+    {"type": "donkey", "x": 13.6, "y": 14.4, "w": 2, "h": 2, "examine": ["The neighbour's donkey. It found the figs before anyone else was up."]},
     {"type": "household_altar", "x": 7.8, "y": 15.6, "w": 1, "h": 1, "examine": ["Barley and a little oil for Hestia, still warm. Mother was up before the sun."]},
     {"type": "wattle_gate", "x": 9, "y": 19, "w": 2, "h": 1},
     {"type": "fig_tree", "x": 10, "y": 14, "w": 3, "h": 3, "harvest": "figs", "harvest_text": "Picked a handful of warm figs"},

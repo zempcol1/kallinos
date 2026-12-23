@@ -143,13 +143,14 @@ class Exploration(State):
         self.game.audio.play_music(self._music)
 
     def _stand_at(self, position: list | None) -> None:
-        """Back to where a manual save was made, unless the map has changed there since."""
+        """Back to where a manual save was made, unless nobody can stand there any more."""
         if not position:
             return
-        player = self.player
+        player, tile_map = self.player, self.tile_map
         spawn = player.x, player.y, player.facing
         player.x, player.y, player.facing = position
-        if player.rect.collidelist(self.tile_map.collisions) != -1:
+        inside = pygame.Rect(0, 0, tile_map.pixel_width, tile_map.pixel_height)
+        if not inside.contains(player.rect) or player.rect.collidelist(tile_map.collisions) != -1:
             player.x, player.y, player.facing = spawn
 
     @property

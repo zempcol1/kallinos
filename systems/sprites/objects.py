@@ -9,7 +9,16 @@ import pygame
 
 import settings as s
 from systems.sprites import (
-    dwellings, furniture, house, masonry, plants, sanctuary, structures, temple, trees, village,
+    dwellings,
+    furniture,
+    house,
+    masonry,
+    plants,
+    sanctuary,
+    structures,
+    temple,
+    trees,
+    village,
 )
 
 # Layers, bottom to top

@@ -389,8 +389,11 @@ class Exploration(State):
             entity.render(surface, cam_x, cam_y)
 
         self.tile_map.render_overhead(surface, cam_x, cam_y)
+        surface.set_clip(pygame.Rect(-cam_x, -cam_y,           # no light beside a small map
+                                     self.tile_map.pixel_width, self.tile_map.pixel_height))
         self._ambience.render(surface, cam_x, cam_y)
         self._ambience.render_light(surface)
+        surface.set_clip(None)
         self._script.render(surface, cam_x, cam_y)
         on_top = self.game.state_machine.current is self
         if self._target is not None and on_top:

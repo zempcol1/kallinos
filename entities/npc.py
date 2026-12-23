@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from typing import TYPE_CHECKING
 
 import pygame
@@ -20,9 +21,7 @@ class NPC(Character):
     """A non-player character that stands on the map and can be talked to."""
 
     STROLL = 0.8        # walks this much slower than the player
-    _LOOK_COLORS = ("hair", "skin", "trim", "headband")   # map JSON keys copied into the Look
-    _LOOK_STYLES = ("hair_style", "age", "nose", "bearded", "beard", "face", "freckles", "mark",
-                    "outfit", "burly", "wreath", "staff", "carries")
+    LOOK_KEYS = {spec.name for spec in fields(Look)} - {"tunic"}   # which is called ``color``
 
     def __init__(self, npc_id: str, name: str, tile_x: int, tile_y: int,
                  look: Look, dialogue: list | None = None, facing: str = "down") -> None:
@@ -37,9 +36,10 @@ class NPC(Character):
     @classmethod
     def from_data(cls, data: dict) -> NPC:
         """Build an NPC from a map JSON entry; keys it leaves out use ``Look``'s defaults."""
-        colors = {key: tuple(data[key]) for key in cls._LOOK_COLORS if key in data}
-        styles = {key: data[key] for key in cls._LOOK_STYLES if key in data}
-        look = Look(tunic=tuple(data["color"]), **colors, **styles)
+        given = {key: data[key] for key in cls.LOOK_KEYS & data.keys()}
+        look = Look(tunic=tuple(data["color"]), **{
+            key: tuple(value) if isinstance(value, list) else value      # a color
+            for key, value in given.items()})
         return cls(data["id"], data["name"], data["x"], data["y"], look,
                    data.get("dialogue"), data.get("facing", "down"))
 

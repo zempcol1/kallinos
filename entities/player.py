@@ -29,7 +29,7 @@ class Player(Character):
     CRIT_CHANCE = 0.06
     # Attributes a save file stores (all plain JSON values)
     SAVED_STATS = ("max_hp", "hp", "attack", "defense", "speed", "max_menos", "level", "xp",
-                   "xp_to_next", "drachma", "skills")
+                   "drachma", "skills")
     _FACING_STEP = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
                     "up_left": (-0.7, -0.7), "up_right": (0.7, -0.7),
                     "down_left": (-0.7, 0.7), "down_right": (0.7, 0.7)}
@@ -49,12 +49,16 @@ class Player(Character):
         self.max_menos = 10         # battle fury: every fight starts without any
         self.level = 1
         self.xp = 0                 # toward the next level
-        self.xp_to_next = progression.xp_to_next(self.level)
         self.drachma = 0
         self.skills: list[str] = progression.skills_at(self.level)   # known skill ids
 
         self.inventory = Inventory()
         self._diagonal_grace = 0.0
+
+    @property
+    def xp_to_next(self) -> int:
+        """What it takes to get from this level to the next one, from the level's start."""
+        return progression.xp_to_next(self.level)
 
     @property
     def attack_power(self) -> int:

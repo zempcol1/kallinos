@@ -14,13 +14,14 @@ from collections.abc import Sequence
 import pytest
 
 import settings as s
+from entities.npc import NPC
 from entities.player import Player
 from story import load_story
 from systems import audio, content, progression
 from systems.actions import Action, Move
 from systems.battle import ENEMY, PLAYER, Battle
 from systems.conditions import validate
-from systems.inventory_system import ITEM_TYPES
+from systems.inventory_system import GEAR_STATS, ITEM_TYPES
 from systems.map_system import TileMap
 from systems.sound.effects import effects
 from systems.sound.jingles import JINGLES
@@ -51,6 +52,8 @@ def test_items_have_what_the_game_reads():
         assert item["name"] and item["type"] in ITEM_TYPES, item_id
         assert item["description"], item_id
         assert item_id in ITEM_GENERATORS, f"{item_id} has no sprite"
+        bonuses = {key.removesuffix("_bonus") for key in item if key.endswith("_bonus")}
+        assert bonuses <= set(GEAR_STATS), item_id
         if item["type"] == "weapon":
             assert item_id in WEAPONS, f"{item_id} can't be held"
             check_motion(Action("", power=1, motion=item.get("motion")), PLAYER, POSES)
@@ -113,6 +116,7 @@ def test_combat_tables():
             assert len(status["tick"]) == 2, status_id
         assert all(len(status.get(key, ("", ""))) == 2 for key in ("start", "end")), status_id
     assert all(hasattr(Player(0, 0), stat) for stat in rules["levels"]["stats"])
+    assert rules["levels"]["stats"].keys() <= progression.STAT_NAMES.keys()
     stages = rules["levels"]["stages"]
     since, ages, tall = zip(*((stage["level"], stage["age"], stage["stature"])
                               for stage in stages))
@@ -162,6 +166,9 @@ def test_map_references(map_name):
         assert obj.get("harvest", "figs") in content.items(), obj
     for pickup in data.get("item_pickups", []):
         assert pickup["item_id"] in content.items(), pickup
+    npc_keys = NPC.LOOK_KEYS | {"id", "name", "x", "y", "color", "facing", "dialogue", "condition"}
+    for npc in data.get("npcs", []):
+        assert npc.keys() <= npc_keys, npc["id"]
     npc_ids = [npc["id"] for npc in data.get("npcs", [])]
     assert len(npc_ids) == len(set(npc_ids))
 

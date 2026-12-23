@@ -25,12 +25,11 @@ from systems import content, controls, progression, rewards, save
 from systems.ambience import Ambience
 from systems.camera import Camera
 from systems.map_system import TileMap
-from systems.progression import LevelUp
+from systems.progression import STAT_NAMES, LevelUp
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
 from ui.battle_stage import paint_ahead
 from ui.effects import ScreenFade
-from ui.rewards import STAT_NAMES
 from ui.toasts import Toast, Toasts
 from ui.widgets import draw_fade_strip, draw_shadowed_text, font
 
@@ -245,7 +244,7 @@ class Exploration(State):
 
     def _show_growth(self, level_ups: list[LevelUp]) -> None:
         for level_up in level_ups:
-            grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
+            grown = "   ".join(f"{STAT_NAMES[stat]} +{new - old}"
                                for stat, (old, new) in level_up.stats.items())
             self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
                             heading=level_up.grown or "You are getting stronger")

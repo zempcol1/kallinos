@@ -6,6 +6,8 @@ from systems import content
 
 # Equipment slots; an item's ``type`` names the slot it goes into
 SLOTS = ("weapon", "armor", "accessory")
+# What gear can improve, with a key ``<stat>_bonus``
+GEAR_STATS = ("attack", "defense")
 # Every item type. Quest items can't be used, equipped or sold.
 ITEM_TYPES = ("consumable", *SLOTS, "quest")
 

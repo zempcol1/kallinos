@@ -32,21 +32,22 @@ from ui.widgets import font, wrap_text
 OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1, 3),
                 "water_basin": (1, 2), "kore": (1, 2), "household_altar": (1, 1),
                 "wattle_gate": (2, 1), "farmhouse": (7, 6), "terrace_wall": (8, 2),
-                "stone_steps": (2, 2), "stone_bench": (2, 1), "firewood": (2, 1),
-                "donkey": (2, 2), "temple": (11, 10), "stone_wall": (8, 3), "well": (2, 2),
-                "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
-                "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1),
-                "boulder": (2, 2), "notice_board": (2, 2), "rug": (3, 2), "bed": (1, 2),
-                "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),
-                "loom": (2, 2), "chest": (1, 1), "altar": (2, 2), "brazier": (1, 2),
-                "column": (1, 3), "athena_statue": (3, 4), "herm": (1, 2),
-                "votive_shrine": (1, 2), "bronze_tripod": (1, 2), "pithoi": (2, 2),
-                "olive_press": (3, 3), "beehives": (2, 2), "grape_arbor": (3, 3),
-                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1), "cart": (3, 2),
-                "drying_rack": (2, 1), "trough": (2, 1), "baskets": (1, 1), "goat": (2, 2),
-                "hens": (1, 1), "dog": (1, 1), "cat": (1, 1), "potters_house": (8, 6),
-                "weavers_house": (6, 6), "tower_house": (6, 8), "fishers_house": (7, 6),
-                "gabled_house": (6, 7), "stable": (5, 4)}
+                "stone_steps": (2, 2), "stone_bench": (2, 1), "firewood": (2, 1), "donkey": (2, 2),
+                "temple": (11, 10), "stone_wall": (8, 3), "well": (2, 2), "amphorae": (1, 1),
+                "olive_tree": (3, 3), "cypress": (2, 4), "plane_tree": (7, 8),
+                "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1), "boulder": (2, 2),
+                "notice_board": (2, 2), "rug": (3, 2), "bed": (2, 3), "table": (2, 1),
+                "stool": (1, 1), "hearth": (3, 3), "shelf": (3, 3), "loom": (3, 4),
+                "chest": (2, 2), "altar": (2, 2), "brazier": (1, 2), "column": (1, 3),
+                "athena_statue": (3, 4), "herm": (1, 2), "votive_shrine": (1, 2),
+                "bronze_tripod": (1, 2), "pithoi": (2, 2), "olive_press": (3, 3),
+                "beehives": (2, 2), "grape_arbor": (3, 3), "market_stall": (3, 3), "vine": (1, 1),
+                "vegetables": (4, 1), "cart": (3, 2), "drying_rack": (2, 1), "trough": (2, 1),
+                "baskets": (1, 1), "goat": (2, 2), "hens": (1, 1), "dog": (1, 1), "cat": (1, 1),
+                "potters_house": (8, 6), "weavers_house": (6, 6), "tower_house": (6, 8),
+                "fishers_house": (7, 6), "gabled_house": (6, 7), "stable": (5, 4),
+                "wool_basket": (1, 1), "toys": (1, 1), "lampstand": (1, 2), "grain_jars": (2, 2),
+                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:
@@ -195,7 +196,7 @@ def test_pixel_font_draws_every_glyph():
         assert small.render(ch).get_height() == small.get_height()
     assert small.size("") == (0, small.get_height())
     assert small.render("ж").get_size() == small.render("?").get_size()   # unknown → "?"
-    assert font(30).scale > small.scale
+    assert font(30).get_height() > small.get_height()
 
 
 def test_wrap_text_fits_the_width():

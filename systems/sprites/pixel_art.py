@@ -11,6 +11,7 @@ import functools
 import random
 from collections.abc import Callable, Sequence
 
+import numpy as np
 import pygame
 
 import settings as s
@@ -119,18 +120,16 @@ def outline(surf: pygame.Surface, color: Color) -> pygame.Surface:
 def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) -> pygame.Surface:
     """A soft, flattened pool of light to add (BLEND_RGB_ADD) around a fire.
 
-    ``radius`` is in logical pixels; the light falls off in a few steps, so it
-    stays pixel art.
+    ``radius`` is in logical pixels, but the light falls off evenly from one canvas pixel to
+    the next: no rings on the floor.
     """
-    steps = 6
-    surf = pygame.Surface((radius * 2, radius * 2 * 3 // 4))
-    for i in range(steps):
-        k = strength * (i + 1) / steps
-        area = surf.get_rect().inflate(-surf.get_width() * i // steps,
-                                       -surf.get_height() * i // steps)
-        pygame.draw.ellipse(surf, tuple(int(c * k) for c in color), area)
-    big = pygame.transform.scale_by(surf, s.SCALE)
-    return big.convert() if pygame.display.get_surface() else big
+    width, height = radius * 2 * s.SCALE, radius * 2 * s.SCALE * 3 // 4
+    y, x = np.mgrid[0:height, 0:width]
+    away = np.hypot((x + 0.5) / width * 2 - 1, (y + 0.5) / height * 2 - 1)
+    level = strength * np.clip(1 - away, 0, 1) ** 1.3
+    pixels = np.round(level[..., None] * np.array(color)).astype(np.uint8)
+    surf = pygame.image.frombytes(pixels.tobytes(), (width, height), "RGB")
+    return surf.convert() if pygame.display.get_surface() else surf
 
 
 def seeded(*parts: object) -> random.Random:

@@ -26,12 +26,12 @@ from systems.sprites.paint import (
     Array, Picture, blur, distance, dome, fractal, grid, light, mix, noise, tones,
 )
 from systems.sprites.palette import BRONZE, Ramp
-from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import Color, cached
 from systems.sprites.trees import OLIVE_BARK, OLIVE_LEAF, OLIVE_SILVER
 
 _CANVAS = 400, 252              # px; the soles are in the middle of the lower edge
-READY, STRIKE, STRUCK, GUARD, CHEER = "ready", "strike", "struck", "guard", "cheer"
+READY, STRUCK, GUARD, CHEER = "ready", "struck", "guard", "cheer"
 _GRIP = 30                      # px from the grip: closer hands hold the weapon
 _NECK = -3, -12                 # from the middle of the head to where it sits on the neck
 _BODY = 200, 200                # what his body needs of the canvas, around his hips...
@@ -97,7 +97,7 @@ _STANCES = {
         near_leg=((25, 48), (17, 10), (37, 3)), far_leg=((-22, 47), (-44, 14), (-28, 3)),
         near_arm=((26, 95), (45, 107)), far_arm=((30, 100), (39, 95)),
         weapon=((42, 101), 62), nod=4),
-    STRIKE: _Stance(
+    "strike": _Stance(
         pelvis=(12, 78), chest=(26, 103), shoulders=((38, 110), (17, 113)), head=(45, 137),
         near_leg=((48, 47), (43, 10), (64, 3)), far_leg=((-14, 45), (-46, 14), (-33, 3)),
         near_arm=((60, 100), (82, 97)), far_arm=((-6, 106), (-24, 119)),
@@ -237,7 +237,7 @@ class _Figure(Model):
         super().__init__(Space(width, height, scale=(build.wide, build.tall)))
         self.look, self.build = look, build
         self.skin, self.cloth = skin_tones(look.skin), cloth_tones(look.tunic)
-        self.hair = hair_tones(look.hair)
+        self.hair = hair_of(look)
 
 
 # ── Body ─────────────────────────────────────────────────────────────────────

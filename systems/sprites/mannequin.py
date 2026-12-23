@@ -123,7 +123,7 @@ class Mannequin:
         near = self._hits(origin, sight)
         first = near.argmax(0)
         depth = near.max(0)
-        seen = np.isfinite(depth)
+        seen = depth > _FAR
 
         rows, columns = np.nonzero(seen)
         bead = first[seen]
@@ -149,25 +149,32 @@ class Mannequin:
         return pic
 
     def _hits(self, origin: np.ndarray, sight: np.ndarray) -> np.ndarray:
-        """How near to the viewer every bead is met by every line of sight (-inf: not at all)."""
+        """How near to the viewer every bead is met by every line of sight (_FAR: not at all)."""
         shape = origin.shape[1:]
         rays = origin.reshape(3, -1).astype(np.float32)
         inverse = 1 / np.array(self.radii, np.float32)              # beads × 3
         v = inverse * sight.astype(np.float32)
         middle = np.array(self.centers, np.float32) * inverse
-        # |ray / radii - center / radii + t v| = 1, solved for t, written out for speed
+        # |ray / radii - center / radii + t v| = 1, solved for t. Most of the time to paint a
+        # person goes in here, hence written out, in place and rooted only where there is a hit
         a = (v * v).sum(1)[:, None]
-        b = (v * inverse) @ rays - (v * middle).sum(1)[:, None]
-        c = (inverse * inverse) @ (rays * rays) - 2 * (inverse * middle) @ rays \
-            + (middle * middle).sum(1)[:, None] - 1
-        inside = b * b - a * c
-        near = np.where(inside > 0, (np.sqrt(np.maximum(inside, 0)) - b) / a, _FAR)
+        b = (v * inverse) @ rays
+        b -= (v * middle).sum(1)[:, None]
+        c = (inverse * inverse) @ (rays * rays)
+        c -= 2 * (inverse * middle) @ rays
+        c += (middle * middle).sum(1)[:, None]
+        c -= 1
+        c *= a
+        inside = b * b
+        inside -= c
+        met = np.nonzero(inside > 0)
+        near = np.full(inside.shape, _FAR, np.float32)
+        near[met] = (np.sqrt(inside[met]) - b[met]) / a[met[0], 0]
         for bead, halves in self.cuts.items():
             for l, f, u, least in halves:
                 along = (rays[0] * l + rays[1] * f + rays[2] * u
                          + near[bead] * (sight[0] * l + sight[1] * f + sight[2] * u))
                 near[bead] = np.where(along >= least, near[bead], _FAR)
-        near[near <= _FAR / 2] = -np.inf
         return near.reshape(-1, *shape)
 
     @staticmethod

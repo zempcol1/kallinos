@@ -184,8 +184,9 @@ _OWL = (".o....o.....",           # Athena's owl looks at you, an olive sprig be
 
 
 @cached
-def coin(radius: int = 12) -> pygame.Surface:
+def coin() -> pygame.Surface:
     """A silver drachma with Athena's little owl."""
+    radius = 12
     pic = Picture(2 * radius + 2, 2 * radius + 2)
     middle = radius + 1
     y, x = grid(pic.shape)

@@ -17,7 +17,6 @@ import numpy as np
 import pygame
 
 from systems.sprites import coiffures
-from systems.sprites.coiffures import HAIR
 from systems.sprites.looks import Look
 from systems.sprites.mannequin import FACINGS, Half, Mannequin, Mark, Spot
 from systems.sprites.palette import BRONZE, FOLIAGE, LINEN, ramp
@@ -25,7 +24,6 @@ from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_ton
 from systems.sprites.pixel_art import Color, cached, lerp
 
 DIRECTIONS = tuple(FACINGS)
-HAIR_STYLES = tuple(HAIR)
 SIZE = (32, 48)
 _HEADROOM = {"bun": 4, "hydria": 17}    # px on top of that, for what towers over a head
 WALK_FRAMES = 6         # one step with each leg; frame 0 is standing, 1-6 are the walk
@@ -304,7 +302,7 @@ def _ramps(look: Look) -> dict[str, tuple[Color, ...]]:
         "hair": (hair.gap, hair.dark, hair.mid, hair.light, hair.shine),
         "cloth": cloth_tones(look.tunic), "hem": trim, "linen": LINEN,
         "belt": ramp(look.belt), "sandal": ramp(look.sandal), "leaf": FOLIAGE[:4],
-        "staff": ramp(_OLIVE_WOOD), "jar": ramp(_CLAY), "glaze": ramp(_GLAZE), "pad": LINEN,
+        "staff": ramp(_OLIVE_WOOD), "jar": ramp(_CLAY), "glaze": ramp(_GLAZE),
         "band": cloth_tones(look.headband or look.hair)[:4],
     }
 
@@ -326,7 +324,7 @@ def character(look: Look, direction: str = "down", frame: int = 0,
     if look.burly:
         model.widen(_BURLY)
     _head(model, look, pose.rise)
-    HAIR[look.hair_style](model, look, pose.sway, z)
+    coiffures.HAIR[look.hair_style](model, look, pose.sway, z)
     if look.bearded:
         coiffures.beard(model, look.beard, z)
     if look.wreath:

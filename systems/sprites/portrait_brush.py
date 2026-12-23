@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 import pygame
 
+from systems.sprites.paint import Array, grow
 from systems.sprites.pixel_art import Color
 
 FINE = 8
@@ -21,7 +22,6 @@ GROUND = (28, 19, 17)           # the glaze around the figures
 SHEEN = (42, 29, 25)            # where it catches the light
 INK = (24, 15, 13)              # relief lines
 
-Array = np.ndarray
 Point = tuple[float, float]
 Points = Sequence[Point]
 Width = float | Sequence[float]         # one width, or widths spread along the line
@@ -80,7 +80,7 @@ def beside(line: Points, *offsets: float) -> list[Point]:
     return shifted
 
 
-def wavy(points: Points, height: float, waves: float, phase: float = 0.0) -> list[Point]:
+def wavy(points: Points, height: float, waves: float, phase: float) -> list[Point]:
     """A curve that swings ``height`` to both sides of its way, ``waves`` times."""
     way = curve(points)
     return beside(way, *(height * math.sin(phase + i / (len(way) - 1) * waves * math.tau)
@@ -89,11 +89,7 @@ def wavy(points: Points, height: float, waves: float, phase: float = 0.0) -> lis
 
 def rim(mask: Array) -> Array:
     """The pixels just outside a mask, a line one pixel wide."""
-    pad = np.pad(mask, 1)
-    near = np.zeros_like(pad)
-    for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        near |= np.roll(pad, step, axis)
-    return (near & ~pad)[1:-1, 1:-1]
+    return grow(mask) & ~mask
 
 
 def solid(mask: Array) -> Array:
@@ -112,10 +108,10 @@ def solid(mask: Array) -> Array:
 class Vase:
     """A square of black glaze to paint on. ``place`` moves everything drawn after it is set."""
 
-    def __init__(self, size: int, ground: Color) -> None:
+    def __init__(self, size: int) -> None:
         self.size = size
         self.rgb = np.empty((size, size, 3))
-        self.rgb[:] = ground
+        self.rgb[:] = GROUND
         self.place: Callable[[Point], Point] = lambda point: point
         self._sheet = pygame.Surface((size * FINE, size * FINE), depth=8)
 

@@ -21,7 +21,7 @@ TAIL = 7
 
 
 @cached
-def interact_bubble(key: str = "E") -> pygame.Surface:
+def interact_bubble() -> pygame.Surface:
     """A little scroll of papyrus with the interact key, shown over whatever is in reach."""
     pic = Picture(*BUBBLE)
     w, h = BUBBLE[0], BUBBLE[1] - TAIL
@@ -33,9 +33,9 @@ def interact_bubble(key: str = "E") -> pygame.Surface:
     pic.paint(round_corner | tail, tones(0.84 - 0.008 * y, LINEN, grain, 0.05))
     pic.outline(0.72, 0.5)
     surf = pic.surface()
-    letter = PixelFont(CAPS).render(key, color=GLAZE.light)
+    letter = PixelFont(CAPS).render("E", color=GLAZE.light)
     ink = letter.get_bounding_rect()
-    surf.blit(letter, ((w - ink.w) // 2 - ink.x, (h - ink.h) // 2 - ink.y), None)
+    surf.blit(letter, ((w - ink.w) // 2 - ink.x, (h - ink.h) // 2 - ink.y))
     return surf
 
 

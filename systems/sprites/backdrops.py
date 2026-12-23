@@ -1,8 +1,8 @@
 """Where fights take place: full-screen views, painted back to front at canvas size.
 
-A place is a function in :data:`PLACES` that gets the spots where the fighters stand (their
-feet) and returns the finished :class:`~systems.sprites.paint.Picture`. A map names its place
-with ``battle_place``, an enemy with ``place``; without either it is the :data:`GARDEN`.
+A :class:`Place` in :data:`PLACES` is a function that gets the spots where the fighters stand
+(their feet) and returns the finished :class:`~systems.sprites.paint.Picture`. A map names its
+place with ``battle_place``, an enemy with ``place``; without either it is the :data:`GARDEN`.
 
 Distance is made of three things: the ground is painted with the tools of the maps and then
 laid back (:func:`_lie_back`: its rows move together, nothing is ever enlarged), what is far
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 import numpy as np
 import pygame
@@ -53,7 +54,7 @@ AFTERNOON = Hour(
     door=((112, 66, 62), (66, 46, 58)), gold=(246, 206, 126), sunny=0.8, shady=0.36)
 
 
-# ── Tools for any place ──────────────────────────────────────────────────────
+# ── Tools for any place in the light of the late afternoon ───────────────────
 
 def _hazed(picture: Picture, amount: Array | float) -> Picture:
     """What is painted, seen through ``amount`` (0 to 1) of evening air."""
@@ -169,8 +170,7 @@ def _bay(pic: Picture) -> None:
     """The wine-dark sea with the light of the west on it, and the hills across the water."""
     shape = pic.shape
     y, x = grid(shape)
-    for number, (level, tall, start, haze) in enumerate(((0.62, 30, 500, 0.42),
-                                                         (0.5, 20, 640, 0.24))):
+    for number, (tall, start, haze) in enumerate(((30, 500, 0.42), (20, 640, 0.24))):
         ridge = fractal((1, shape[1]), (1, 90 - 25 * number), "ridge", number, octaves=5)[0]
         rise = tall * np.clip((np.arange(shape[1]) - start) / 170, 0, 1) * (0.35 + 1.2 * ridge)
         hills = (y < _HORIZON + 1) & (y > _HORIZON - rise[None, :])
@@ -437,26 +437,39 @@ def _foreground(pic: Picture, spots: Sequence[Point]) -> None:
             pic.stamp(stone, round(x - stone.shape[1] / 2), round(y - stone.shape[0] / 2))
 
 
-PLACES: dict[str, Callable[[Sequence[Point]], Picture]] = {GARDEN: _garden}
+def _nearer_twigs() -> tuple[pygame.Surface, tuple[int, int]]:
+    """The great olive once more, without the twigs that hang behind the enemy."""
+    tree = _great_olive()
+    y, x = grid(tree.shape)
+    twigs = fractal(tree.shape, (6, 9), "olive twigs", octaves=2)
+    tree.alpha[(x < 92 + 40 * twigs) & (y < tree.shape[0] - 86)] = 0
+    return tree.surface(), (_TREE[0] - tree.shape[1] // 2, _TREE[1] - tree.shape[0])
+
+
+# ── All places ───────────────────────────────────────────────────────────────
+
+class Place(NamedTuple):
+    """What is seen of a place, and what of it stands nearer than the enemy (at its top left)."""
+
+    view: Callable[[Sequence[Point]], Picture]
+    front: Callable[[], tuple[pygame.Surface, tuple[int, int]]] | None = None
+
+
+PLACES = {GARDEN: Place(_garden, _nearer_twigs)}
 
 
 @cached
 def combat_backdrop(player_feet: tuple[int, int], enemy_feet: tuple[int, int],
                     place: str | None = None) -> pygame.Surface:
     """The view of a place (see :data:`PLACES`) with room where the fighters stand."""
-    return PLACES[place or GARDEN]((player_feet, enemy_feet)).surface()
+    return PLACES[place or GARDEN].view((player_feet, enemy_feet)).surface()
 
 
 @cached
 def in_front(place: str | None = None) -> tuple[pygame.Surface, tuple[int, int]] | None:
     """What of a place stands nearer than the enemy, and its top left: he passes behind it."""
-    if (place or GARDEN) != GARDEN:
-        return None
-    tree = _great_olive()
-    y, x = grid(tree.shape)
-    twigs = fractal(tree.shape, (6, 9), "olive twigs", octaves=2)
-    tree.alpha[(x < 92 + 40 * twigs) & (y < tree.shape[0] - 86)] = 0    # these hang behind him
-    return tree.surface(), (_TREE[0] - tree.shape[1] // 2, _TREE[1] - tree.shape[0])
+    front = PLACES[place or GARDEN].front
+    return front() if front else None
 
 
 # ── Shadows of the fighters ──────────────────────────────────────────────────

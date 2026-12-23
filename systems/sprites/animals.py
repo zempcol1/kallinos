@@ -12,8 +12,8 @@ import settings as s
 from systems.sprites import greenery
 from systems.sprites.foliage import Leaves
 from systems.sprites.paint import (
-    Array, Picture, blur, distance, dome, fractal, grid, light, limb, noise, polygon, speckle,
-    tones,
+    Array, Picture, blur, distance, dome, fractal, grid, light, limb, limbs, noise, polygon,
+    speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -62,10 +62,7 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
         return (width - x if right else x), y + down
 
     def lay(*paths: Path) -> Array:
-        field = np.zeros(pic.shape)
-        for path in paths:
-            field = np.maximum(field, limb(pic.shape, [(*at(x, y), r) for x, y, r in path]))
-        return field
+        return limbs(pic.shape, [[(*at(x, y), r) for x, y, r in path] for path in paths])
 
     eating = variant % 2 == 0
     chew = frame % 2 if frame < 8 else 0
@@ -96,7 +93,7 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     tail = ((57, 31, 1.6), (60, 38, 1.4), (59.5 + sway * 0.4, 45, 1.3))
     _fur(pic, lay(tail), variant, dim=0.06)
     _brush(pic, [at(59.5 + sway * 0.4, 45), at(59 + sway, 54)], 2.2, variant)
-    far_ear = _ear(poll, along, eating, spread=-2.2, back=0.0)
+    far_ear = _ear(poll, eating, spread=-2.2, back=0.0)
     _fur(pic, lay(far_ear), variant, dim=0.22)
 
     body = np.maximum(lay(_BODY, neck), lay(*_NEAR_LEGS))
@@ -117,8 +114,7 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
                  ((*(np.array(nose) - along * 1.4 + jaw_drop), 2.4),))
     pic.paint(there & (muzzle > 0), tones(light(face) * 0.94, PALE), 0.9)
     _mane(pic, [at(*spot) for spot in _crest(neck, poll)], variant)
-    _fur(pic, lay(_ear(poll, along, eating, spread=1.2, back=0.75 if flick else 0.0)), variant,
-         lift=0.06)
+    _fur(pic, lay(_ear(poll, eating, spread=1.2, back=0.75 if flick else 0.0)), variant, lift=0.06)
     _face_details(pic, at, np.array(poll), np.array(nose), along, chin, asleep=not eating
                   and frame in (3, 4, 5, 6))
     hooves = (y > down + 59.5) & pic.mask
@@ -127,6 +123,13 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     if eating and frame < 8:
         _leaves_in_mouth(pic, at(nose[0] - 0.5, nose[1] + 1.5), right, frame)
     return pic.surface()
+
+
+def _touch(pic: Picture, x: float, y: float, color: Sequence[float], opacity: float = 1.0) -> None:
+    """One pixel of color over what is painted there."""
+    x, y = int(x), int(y)
+    if 0 <= y < pic.shape[0] and 0 <= x < pic.shape[1]:
+        pic.color[y, x] = pic.color[y, x] * (1 - opacity) + np.array(color) * opacity
 
 
 def _fur(pic: Picture, field: Array, seed: int, dim: float = 0.0, lift: float = 0.0) -> Array:
@@ -139,8 +142,7 @@ def _fur(pic: Picture, field: Array, seed: int, dim: float = 0.0, lift: float = 
     return where
 
 
-def _ear(poll: tuple[float, float], along: Array, eating: bool, spread: float,
-         back: float) -> Path:
+def _ear(poll: tuple[float, float], eating: bool, spread: float, back: float) -> Path:
     """One long ear; ``back`` 0 to 1 lays it back along the neck."""
     x, y = poll[0] + 1.5 + spread * 0.6, poll[1] - 2.5
     angle = math.radians((-62 if eating else -74) + 6 * spread + 46 * back)
@@ -171,11 +173,6 @@ def _brush(pic: Picture, line: Sequence[tuple[float, float]], wide: float, seed:
 def _face_details(pic: Picture, at, poll: Array, nose: Array, along: Array, chin: Array,
                   asleep: bool) -> None:
     """Eye, nostril and the halter: a band over the nose, one behind the cheek, its rope."""
-    def dot(spot: Array, color: Sequence[float], opacity: float = 1.0) -> None:
-        x, y = (int(part) for part in at(*spot))
-        if 0 <= y < pic.shape[0] and 0 <= x < pic.shape[1]:
-            pic.color[y, x] = np.array(pic.color[y, x]) * (1 - opacity) + np.array(color) * opacity
-
     def band(start: Array, end: Array) -> None:
         line = distance(pic.shape, [at(*start), at(*end)])
         pic.shade(pic.mask & (line < 1.5), 0.25)
@@ -187,10 +184,10 @@ def _face_details(pic: Picture, at, poll: Array, nose: Array, along: Array, chin
     band(poll + along * 1.8 + chin * 3.8, strap + chin * 3.4)
     eye = poll + along * 3.8 - chin * 1.0
     for offset in (np.zeros(2), along * 1.0):
-        dot(eye + offset, COAT.dark if asleep else INK)
-    dot(eye - chin * 1.0, PALE.mid, 0.7)
-    dot(eye + chin * 1.2, PALE.mid if not asleep else INK, 0.55)
-    dot(nose + along * 0.6 - chin * 0.6, INK, 0.8)
+        _touch(pic, *at(*(eye + offset)), COAT.dark if asleep else INK)
+    _touch(pic, *at(*(eye - chin * 1.0)), PALE.mid, 0.7)
+    _touch(pic, *at(*(eye + chin * 1.2)), PALE.mid if not asleep else INK, 0.55)
+    _touch(pic, *at(*(nose + along * 0.6 - chin * 0.6)), INK, 0.8)
 
 
 def _leaves_in_mouth(pic: Picture, mouth: tuple[float, float], right: bool, frame: int) -> None:
@@ -237,10 +234,7 @@ def goat(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.Sur
         return (shape[1] - x if right else x), y + down
 
     def lay(*paths: Path) -> Array:
-        field = np.zeros(shape)
-        for path in paths:
-            field = np.maximum(field, limb(shape, [(*at(x, y), r) for x, y, r in path]))
-        return field
+        return limbs(shape, [[(*at(x, y), r) for x, y, r in path] for path in paths])
 
     def coat(field: Array, dim: float = 0.0, colors: Ramp = GOAT) -> Array:
         where = field > 0.5
@@ -308,19 +302,15 @@ def goat(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.Sur
                                  PALE))
     pic.outline(0.42, 0.14)
 
-    def dot(dx: float, dy: float, color: Sequence[float], opacity: float = 1.0) -> None:
-        px, py = int(hx + dx), int(hy + dy)
-        pic.color[py, px] = pic.color[py, px] * (1 - opacity) + np.array(color) * opacity
-
     for dx in (-4, 3):                              # eyes far apart, bars for pupils
-        dot(dx, -1, INK)
-        dot(dx + (1 if dx < 0 else -1), -1, INK, 0.75)
-        dot(dx, 0, (196, 146, 74))
-        dot(dx, -2, GOAT.dark)
-    for dx, dy in ((-2, 6), (1, 6)):
-        dot(dx, dy, INK, 0.7)
-    dot(-1 + 0.8 * chew, 8, INK, 0.5)
-    dot(0.8 * chew, 8, INK, 0.5)
+        _touch(pic, hx + dx, hy - 1, INK)
+        _touch(pic, hx + dx + (1 if dx < 0 else -1), hy - 1, INK, 0.75)
+        _touch(pic, hx + dx, hy, (196, 146, 74))
+        _touch(pic, hx + dx, hy - 2, GOAT.dark)
+    for dx in (-2, 1):                              # nostrils
+        _touch(pic, hx + dx, hy + 6, INK, 0.7)
+    for dx in (-1, 0):                              # the mouth goes with the jaw
+        _touch(pic, hx + dx + 0.8 * chew, hy + 8, INK, 0.5)
     # The rope, bitten off, and the bell that gives it away
     collar = distance(shape, [at(15.6, 25), at(20, 27.6), at(25.4, 24.6)])
     pic.shade(body & (collar < 1.8), 0.3)
@@ -466,10 +456,7 @@ def dog(w: int = 1, h: int = 1, variant: int = 0, frame: int = 0) -> pygame.Surf
     twitch = frame in (12, 13)
 
     def lay(*paths: Path) -> Array:
-        field = np.zeros(shape)
-        for path in paths:
-            field = np.maximum(field, limb(shape, [(cx + x, base + y, r) for x, y, r in path]))
-        return field
+        return limbs(shape, [[(cx + x, base + y, r) for x, y, r in path] for path in paths])
 
     def coat(field: Array, dim: float = 0.0, colors: Ramp = HOUND) -> Array:
         where = field > 0.5
@@ -531,10 +518,7 @@ def cat(w: int = 1, h: int = 1, variant: int = 0, frame: int = 0) -> pygame.Surf
     pic.shade(face & (distance(shape, [(cx + 6, front), (cx + 4.6, base)]) < 0.6), 0.42)
 
     def lay(*paths: Path) -> Array:
-        field = np.zeros(shape)
-        for path in paths:
-            field = np.maximum(field, limb(shape, [(cx + px, front + py, r) for px, py, r in path]))
-        return field
+        return limbs(shape, [[(cx + x, front + y, r) for x, y, r in path] for path in paths])
 
     def coat(field: Array, dim: float = 0.0) -> Array:
         where = field > 0.5

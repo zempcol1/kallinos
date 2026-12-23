@@ -45,8 +45,6 @@ OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (
                 "hens": (1, 1), "dog": (1, 1), "cat": (1, 1), "potters_house": (8, 6),
                 "weavers_house": (6, 6), "tower_house": (6, 8), "fishers_house": (7, 6),
                 "gabled_house": (6, 7), "stable": (5, 4)}
-                "olive_press": (2, 2), "beehives": (2, 2), "grape_arbor": (3, 3),
-                "market_stall": (3, 3), "vine": (1, 1), "vegetables": (4, 1)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

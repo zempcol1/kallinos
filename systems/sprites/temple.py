@@ -15,7 +15,7 @@ from systems.sprites.doric import (
     BLUE, HONEY, LIMESTONE, OCHRE, RED, STUCCO, bare, column, cuts, dressed, fillet,
     hanging, swag, weathered,
 )
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, shifted
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng,
@@ -162,9 +162,7 @@ def _porch(pic: Picture, cx: float, base: int, beam_foot: float, *seed: object) 
     depth = 0.46 + 0.16 * np.clip(up / 90, 0, 1)
     dark &= ~((np.abs(x - cx) < 10.5) & (up > 0) & (up < DOOR))      # the lamps light this
     pic.shade(dark, depth, (54, 32, 46))
-    soft = np.zeros(shape, bool)
-    soft[:, 1:] = dark[:, :-1]
-    pic.shade(soft & ~dark, 0.24, (54, 32, 46))
+    pic.shade(shifted(dark, 1, 0) & ~dark, 0.24, (54, 32, 46))
     pic.shade(up > 84, 0.35, (30, 20, 34))
     pic.alpha[(np.abs(x - cx) > inner) & (up > 0)] = 0
     whole.put(pic, cut_x, cut_y)

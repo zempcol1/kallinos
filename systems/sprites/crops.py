@@ -11,6 +11,7 @@ import pygame
 
 import settings as s
 from systems.sprites.foliage import Leaves
+from systems.sprites.marks import dot
 from systems.sprites.paint import (
     Array, Picture, fractal, grid, light, limb, noise, picture_of, rng, speckle, tones,
 )
@@ -202,8 +203,8 @@ def _leek(pic: Picture, x: float, foot: float, size: float, random: np.random.Ge
         _stroke(pic, bx, by, tones(bright, LEEK), wide=steps < 0.75)
     for rise in range(5):
         for dx in (0, 1):
-            _dot(pic, x + dx - 0.5, foot - rise, np.array(ONION_WHITE) * (0.94 - 0.16 * dx
-                                                                        - 0.06 * (rise == 0)))
+            dot(pic, x + dx - 0.5, foot - rise, np.array(ONION_WHITE) * (0.94 - 0.16 * dx
+                                                                       - 0.06 * (rise == 0)))
 
 
 def _cabbage(pic: Picture, x: float, foot: float, size: float,
@@ -225,15 +226,9 @@ def _cabbage(pic: Picture, x: float, foot: float, size: float,
 
 def _stroke(pic: Picture, x: Array, y: Array, color: Array, wide: Array) -> None:
     for px, py, tone, broad in zip(x, y, color, wide):
-        _dot(pic, px, py, tone)
+        dot(pic, px, py, tone)
         if broad:
-            _dot(pic, px + 1, py, tone * 0.86)
-
-
-def _dot(pic: Picture, x: float, y: float, color: Array) -> None:
-    row, column = int(y), int(x)
-    if 0 <= row < pic.shape[0] and 0 <= column < pic.shape[1]:
-        pic.color[row, column], pic.alpha[row, column] = color, 1
+            dot(pic, px + 1, py, tone * 0.86)
 
 
 def bed_footprint(w: int, h: int) -> list[Rect]:

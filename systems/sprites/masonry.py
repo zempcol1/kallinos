@@ -15,6 +15,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery
+from systems.sprites.marks import front_of, shifted
 from systems.sprites.paint import (
     Array, Picture, Shape, dome, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
@@ -308,9 +309,7 @@ def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> object:
             cy -= hh * 1.75
         cheek = fit(pic.shape, blocks, "cheek", side, *seed)
         color, body = stonework(cheek, "cheek", side, *seed, bright=0.02)
-        shadow = np.zeros(pic.shape, bool)
-        shadow[1:, 2:] = body[:-1, :-2]
-        pic.shade(shadow & pic.mask, 0.38)
+        pic.shade(shifted(body, 2, 1) & pic.mask, 0.38)
         pic.paint(grow(body) & (cheek.depth > -0.6), joints(pic.shape, "cheek", *seed))
         pic.paint(body, color)
     pic.outline(0.42, 0.12)
@@ -375,10 +374,7 @@ def field_wall(links: Links, variant: int = 0) -> object:
         arm = (x > T / 2 - half + drift[:, 1][:, None]) & (x < T / 2 + half + drift[:, 2][:, None])
         arm &= (y < T if south else y < back + _WALL_THICK) & (y > (0 if north else back))
     crown = beam | arm
-    face = np.zeros(pic.shape, bool)
-    for drop in range(1, _WALL_HIGH + 1):
-        face[drop:] |= crown[:-drop]
-    face &= ~crown
+    face = front_of(crown, _WALL_HIGH)
 
     face_blocks = _shared_blocks((7.0, 11.0), _WALL_FOOT - _WALL_HIGH - 0.5, _WALL_FOOT + 1.5,
                                  "face", *seed)
@@ -403,9 +399,7 @@ def field_wall(links: Links, variant: int = 0) -> object:
         pic.shade(turned, 0.30)
         lit = arm & ~beam & (x < T / 2 - half + 1.6 + drift[:, 1][:, None])
         pic.color = np.where(lit[..., None], mix(pic.color, FIELDSTONES[0].glow, 0.22), pic.color)
-    lip = np.zeros(pic.shape, bool)
-    lip[1:] = crown[:-1]
-    pic.shade(lip & face, 0.36)
+    pic.shade(shifted(crown, 0, 1) & face, 0.36)
     pic.shade(face & (y > _WALL_FOOT - 4), 0.2)
     _rim(pic, links)
     dice = rng("weeds", *links, variant)

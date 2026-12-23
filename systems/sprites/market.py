@@ -13,7 +13,7 @@ import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery, wares
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, drawing
 from systems.sprites.paint import (
     Array, Picture, box, distance, fractal, grid, light, noise, rng, speckle, tones,
 )
@@ -256,10 +256,7 @@ def _plate(pic: Picture, cx: float, base: float, r: float, *seed: object) -> Non
     ring = (away > r - 2.8) & (away < r - 1.6)
     pic.paint(ring, pottery.SLIP, 0.85)
     hare = ("......dd", ".ddddd.d", "ddddddd.", "d.d..d.d")
-    for j, row in enumerate(hare):
-        for i, mark in enumerate(row):
-            if mark == "d":
-                dot(pic, int(cx) - 4 + i, int(cy) - 2 + j, pottery.SLIP)
+    drawing(pic, hare, int(cx) - 4, int(cy) - 2, {"d": pottery.SLIP})
 
 
 def _cup(pic: Picture, cx: float, base: float, r: float, *seed: object) -> None:

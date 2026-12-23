@@ -13,6 +13,7 @@ import pygame
 
 import settings as s
 from systems.sprites.foliage import Leaves
+from systems.sprites.marks import dot, shifted
 from systems.sprites.paint import (
     Array, Picture, Shape, distance, fractal, grid, light, noise, rng, speckle, tones,
 )
@@ -173,10 +174,8 @@ def _lavender(w: int, h: int, variant: int) -> Picture:
             continue
         y, lean = rows[0] + random.uniform(1, 5), random.normal(0, 0.16) + (x / width - 0.5) * 0.5
         for step in range(int(random.integers(5, 9))):
-            row, column = int(y - step), int(x + lean * step)
-            if 0 <= row < height and 0 <= column < width:
-                tone = SPIKE[int(random.integers(1, 4))] if step > 2 else SAGE.light
-                pic.color[row, column], pic.alpha[row, column] = tone, 1
+            tone = SPIKE[int(random.integers(1, 4))] if step > 2 else SAGE.light
+            dot(pic, x + lean * step, y - step, tone)
     return pic
 
 
@@ -250,9 +249,7 @@ def paint_rock(pic: Picture, rock: Array, seed: object) -> None:
     pic.paint(where, tones(bright, ROCK, grain, 0.07))
     crack = _cracks(rock, seed) & (rock > 1.5)
     pic.shade(where & crack, 0.55)
-    lit_lip = np.zeros(shape, bool)
-    lit_lip[1:, 1:] = crack[:-1, :-1] & ~crack[1:, 1:]
-    pic.paint(where & lit_lip, ROCK.glow, 0.25)
+    pic.paint(where & shifted(crack, 1, 1) & ~crack, ROCK.glow, 0.25)      # its lit lip
     spots = noise(shape, 5, "lichen", seed) * (0.7 + 0.5 * noise(shape, 14, "lichens", seed))
     pic.paint(where & (spots > 0.66) & (bright > 0.4), LICHEN, 0.45)
     pic.paint(where & (spots < 0.10) & (bright > 0.4), PALE_LICHEN, 0.5)

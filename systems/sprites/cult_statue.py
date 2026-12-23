@@ -11,7 +11,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites.doric import BLUE, OCHRE, RED, STUCCO
-from systems.sprites.marks import dot, ramp_color
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, limb, noise, speckle, tones,
 )
@@ -266,7 +266,7 @@ def _aegis(pic: Picture, cx: float, foot: float, *seed: object) -> None:
         for px, py, tone in ((0, 0, 0.7), (1, 1, 0.55), (0, 2, 0.6), (-1, 2, 0.8)):
             dot(pic, sx + px, sy + py, ramp_color(SERPENT, tone))
     colors = {"g": GOLD.light, "G": GOLD.dark, "w": IVORY.glow, "k": LINE, "r": RED.mid}
-    _grid(pic, _GORGON, int(cx) - 4, int(foot - 88), colors)
+    drawing(pic, _GORGON, int(cx) - 4, int(foot - 88), colors)
     collar = skin & (np.abs(np.hypot(dx / 7.5, (up - 101) / 5.5) - 1) < 0.16)
     pic.paint(collar, tones(0.72 - 0.03 * dx, GOLD))
 
@@ -302,10 +302,9 @@ def _head(pic: Picture, cx: float, chin: float, *seed: object) -> None:
             pic.mould(lock, GOLD, -0.08 - 0.06 * side - 0.20 * (np.floor(y) % 3 == 0), above=0.3)
     skull = dome(shape, cx, chin - 10.5, 10.2, 11.4, 9) * (y < chin - 5)
     pic.mould(skull, GOLD, 0.02, grain, 0.03, above=0.5)
-    skin = [ramp_color(IVORY, tone / 8) for tone in range(9)]
-    colors = {**{str(tone): color for tone, color in enumerate(skin)}, "b": (134, 92, 74),
-              "k": LINE, "e": IVORY.glow, "r": (164, 84, 72)}
-    _grid(pic, _FACE, int(cx) - 7, int(chin) - 15, colors)
+    skin = {str(tone): ramp_color(IVORY, tone / 8) for tone in range(9)}
+    colors = {**skin, "b": (134, 92, 74), "k": LINE, "e": IVORY.glow, "r": (164, 84, 72)}
+    drawing(pic, _FACE, int(cx) - 7, int(chin) - 15, colors)
     # The brow of the helmet rises to a point; its cheek pieces are folded up
     brow = 12.2 + 2.6 * np.clip(1 - np.abs(x - cx) / 7, 0, 1)
     dome_ = (skull > 0.5) & (chin - y > brow)
@@ -382,12 +381,3 @@ def _snake(pic: Picture, cx: float, foot: float) -> None:
               above=0.2)                                # a beard: he is a holy snake
     dot(pic, cx - 4.4, foot - 42.4, RED.mid)
     dot(pic, cx - 1.4, foot - 42.6, RED.mid)
-
-
-def _grid(pic: Picture, rows: tuple[str, ...], left: int, top: int,
-          colors: dict[str, tuple[float, ...]]) -> None:
-    """Paint a small drawing, one letter per pixel."""
-    for row, marks in enumerate(rows):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                dot(pic, left + column, top + row, colors[mark])

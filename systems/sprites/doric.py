@@ -12,7 +12,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from systems.sprites import greenery
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, shifted
 from systems.sprites.paint import (
     AMBIENT, SUN, Array, Picture, distance, fractal, grid, light, mix, noise, rng, speckle,
     tones,
@@ -103,12 +103,8 @@ def bare(pic: Picture, where: Array, limit: float, *seed: object, cell: float = 
                   speckle(shape, "stone", *seed), 0.07)
     pic.paint(gone, stone)
     shell = where & ~gone
-    under = np.zeros(shape, bool)
-    under[1:, 1:] = shell[:-1, :-1]
-    pic.shade(gone & under, 0.30)
-    rim = np.zeros(shape, bool)
-    rim[:-1, :-1] = gone[1:, 1:]
-    pic.color = np.where((rim & shell)[..., None], mix(pic.color, STUCCO.glow, 0.35), pic.color)
+    pic.shade(gone & shifted(shell, 1, 1), 0.30)
+    pic.paint(shell & shifted(gone, -1, -1), STUCCO.glow, 0.35)
 
 
 def column(pic: Picture, cx: float, foot: float, tall: float, low: float, high: float,

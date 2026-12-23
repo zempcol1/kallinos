@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     SHADOW_TINT, Array, Picture, Shape, enlarge, fractal, grid, grow, light, mix,
     noise, rng, speckle, tones,
@@ -164,8 +165,7 @@ def _wrack(ground: Array, land: Array, inside: Array, seed: str) -> Array:
     loose = (np.abs(off - 1) < 3 + 8 * mats) & (leaves > 0.60 - 0.16 * mats)    # single leaves
     weed = ((body > 0) | loose) & (inside > 6)
     height = np.where(body > 0, np.sqrt(np.clip(body, 0, 9)) * 0.7 + 1.5 * tufts, 0)
-    below = np.zeros(shape, bool)
-    below[2:, 1:] = (weed & (body > 0.8))[:-2, :-1]
+    below = shifted(weed & (body > 0.8), 1, 2)
     ground = mix(ground, (84, 64, 58), np.where(below & ~weed, 0.34, 0))
     return np.where(weed[..., None], tones(light(height) - 0.26, WRACK, leaves, 0.24), ground)
 

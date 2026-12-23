@@ -13,7 +13,7 @@ from systems.sprites.doric import (
     BLUE, LAUREL, LIMESTONE, OCHRE, RED, STUCCO, bare, column, dressed, fillet, hanging, swag,
     weathered,
 )
-from systems.sprites.marks import dot, ramp_color
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, limb, mix, noise, rng, speckle,
     tones,
@@ -420,15 +420,10 @@ def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
         lock = limb(shape, [(cx + dx * 0.95, head + 7, 1.3), (cx + dx * 0.9, neck + 8, 1.0)])
         waves = 0.18 * (np.floor(y) % 3 == 0)
         pic.mould(lock, FADED_HAIR, -0.02 - waves, above=0.3)
-    skin = [ramp_color(_PARIAN, tone / 8 - 0.06) for tone in range(9)]
-    for row, marks in enumerate(_MAIDEN):
-        for column_, mark in enumerate(marks):
-            if mark == ".":
-                continue
-            color = skin[int(mark)] if mark.isdigit() else \
-                {"k": (92, 70, 64), "e": (158, 130, 112), "b": (172, 146, 120),
-                 "r": (186, 124, 102), "p": (220, 184, 156)}[mark]
-            dot(pic, int(cx) - 6 + column_, int(head) + 1 + row, color)
+    skin = {str(tone): ramp_color(_PARIAN, tone / 8 - 0.06) for tone in range(9)}
+    drawing(pic, _MAIDEN, int(cx) - 6, int(head) + 1,
+            {**skin, "k": (92, 70, 64), "e": (158, 130, 112), "b": (172, 146, 120),
+             "r": (186, 124, 102), "p": (220, 184, 156)})
     fringe = limb(shape, [(cx - 5, head + 2.4, 1.2), (cx, head + 0.8, 1.5),
                           (cx + 5, head + 2.4, 1.2)])
     pic.mould(fringe, FADED_HAIR, 0.02 - 0.14 * (np.floor(x) % 2 == 0), above=0.3)

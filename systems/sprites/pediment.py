@@ -15,7 +15,7 @@ from systems.sprites import greenery, roofing
 from systems.sprites.doric import (
     BLUE, GREEN, LIMESTONE, OCHRE, RED, STUCCO, bare, cuts, weathered,
 )
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, shifted
 from systems.sprites.paint import (
     Array, Picture, box, dome, fractal, grid, light, limb, mix, noise, polygon, rng,
     speckle, tones,
@@ -151,9 +151,7 @@ def pediment(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
     _branches(relief, gable, floor, *seed)
     _serpents(relief, gable, floor)
     owl(relief, gable.cx, floor - 1, *seed)
-    fallen = np.zeros(shape, bool)
-    fallen[2:, 2:] = relief.mask[:-2, :-2]
-    pic.shade(field & fallen, 0.42)
+    pic.shade(field & shifted(relief.mask, 2, 2), 0.42)
     relief.outline(0.45, 0.10)
     relief.alpha *= field
     pic.stamp(relief, 0, 0)
@@ -346,9 +344,7 @@ def palmette(pic: Picture, cx: float, base: float, tall: float, *seed: object) -
     knob = dome(shape, *heart, 2.6, 2.6, 2.4)
     whole.mould(knob, OCHRE)
     whole.outline(0.62, 0.34)
-    fallen = np.zeros(shape, bool)
-    fallen[:, 3:] = whole.mask[:, :-3]
-    pic.shade(fallen & pic.mask, 0.30)
+    pic.shade(shifted(whole.mask, 3, 0) & pic.mask, 0.30)
     pic.stamp(whole, 0, 0)
 
 

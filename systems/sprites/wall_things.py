@@ -11,7 +11,7 @@ import numpy as np
 import settings as s
 from systems.sprites import greenery, joinery, pottery
 from systems.sprites.home import STRAW
-from systems.sprites.marks import dot, ramp_color
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, noise, polygon, speckle, tones,
 )
@@ -172,13 +172,9 @@ _GODDESS = (
 
 def _figurine(pic: Picture, cx: float, base: float) -> None:
     """A little seated goddess of baked clay in a painted dress, hands on her knees."""
-    paints = {"r": MADDER.dark, "s": MADDER.light, "h": WALNUT.deep, "k": WALNUT.deep}
-    left, top = round(cx - 5), round(base - len(_GODDESS))
-    for row, marks in enumerate(_GODDESS):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                color = paints.get(mark) or ramp_color(pottery.BUFF, int(mark) / 8)
-                dot(pic, left + column, top + row, color)
+    clay = {str(tone): ramp_color(pottery.BUFF, tone / 8) for tone in range(9)}
+    drawing(pic, _GODDESS, round(cx - 5), round(base - len(_GODDESS)),
+            {**clay, "r": MADDER.dark, "s": MADDER.light, "h": WALNUT.deep, "k": WALNUT.deep})
 
 
 # ── Pegs ─────────────────────────────────────────────────────────────────────

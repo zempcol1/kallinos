@@ -18,6 +18,7 @@ import pygame
 
 import settings as s
 from systems.sprites.foliage import Leaves
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     Array, Picture, Shape, blur, distance, dome, fractal, grid, light, limbs, noise, picture_of,
     rng, speckle, tones,
@@ -202,9 +203,7 @@ def _plane_bark(pic: Picture, wood: Array, variant: int) -> None:
     pic.paint(where, tones(bright, PLANE_BARK, grain, 0.12))
     pic.paint(where & ((deeper > 0.56) | (fresh > -0.045)), tones(bright, PLANE_OLIVE, grain, 0.1))
     pic.paint(where & (fresh > 0), tones(bright, PLANE_CREAM, grain, 0.08))
-    lip = np.zeros(shape, bool)                                         # plates have an edge
-    lip[1:, 1:] = (fresh[:-1, :-1] > 0) & (fresh[1:, 1:] <= 0)
-    pic.shade(where & lip, 0.2)
+    pic.shade(where & shifted(fresh > 0, 1, 1) & (fresh <= 0), 0.2)     # plates have an edge
     pic.shade(where & (wood < 3.2), 0.24)
 
 
@@ -377,8 +376,7 @@ def _old_bark(pic: Picture, wood: Array, grooves: Array, split: Array | None,
     moss = noise(shape, 9, "moss", variant) + 0.5 * y / shape[0] > 1.02
     pic.paint(where & moss, tones(bright, OLIVE_LEAF, grain, 0.1), 0.35)
     pic.shade(where & grooves, 0.42)
-    lip = np.zeros(shape, bool)
-    lip[:, 1:] = grooves[:, :-1] & ~grooves[:, 1:]          # the far edge catches the light
+    lip = shifted(grooves, 1, 0) & ~grooves                 # the far edge catches the light
     pic.paint(where & lip, OLIVE_BARK.light, 0.3)
     if split is not None:
         torn = split + 1.2 * (noise(shape, (6, 2), "split", variant) - 0.5)

@@ -13,6 +13,7 @@ import numpy as np
 
 from systems.sprites import joinery, roofing
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
 )
@@ -83,9 +84,9 @@ def wall(pic: Picture, left: int, right: int, top: Array, base: int, *seed: obje
     shell = ~bare
     pic.paint(where, np.where(bare[..., None], color, lime))
     # The shell of lime has a thickness: it shades the bricks below it and has a lit rim
-    shaded = bare & (_shifted(shell, 1, 0) | _shifted(shell, 0, 1) | _shifted(shell, 1, 1))
+    shaded = bare & (shifted(shell, 0, 1) | shifted(shell, 1, 0) | shifted(shell, 1, 1))
     pic.shade(where & shaded, 0.40)
-    rim = shell & (_shifted(bare, -1, 0) | _shifted(bare, 0, -1))
+    rim = shell & (shifted(bare, 0, -1) | shifted(bare, -1, 0))
     pic.color = np.where((where & rim)[..., None], mix(pic.color, wash.glow, 0.45), pic.color)
 
     # Cracks run out of the worn places
@@ -114,20 +115,6 @@ def socle(pic: Picture, left: int, right: int, base: int, *seed: object) -> None
     foot.paint(whole & stones, color)
     foot.outline(0.4, 0.0)
     pic.stamp(foot, left - 4, base - SOCLE - 3)
-
-
-def _shifted(mask: Array, down: int, right: int) -> Array:
-    """The mask moved by a pixel or so; what comes in from outside is empty."""
-    moved = np.roll(mask, (down, right), (0, 1))
-    if down > 0:
-        moved[:down] = False
-    elif down < 0:
-        moved[down:] = False
-    if right > 0:
-        moved[:, :right] = False
-    elif right < 0:
-        moved[:, right:] = False
-    return moved
 
 
 def eave_shade(pic: Picture, edge: Array, left: int, right: int, depth: float,

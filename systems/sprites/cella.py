@@ -16,7 +16,7 @@ from systems.sprites.doric import (
     BLUE, LAUREL, OCHRE, RED, STUCCO, column as doric_column, fillet, hanging, swag,
 )
 from systems.sprites.fireside import FLAME, flames
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, drawing, shifted
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, ellipse, fractal, grid, light, limb, noise, polygon, rng,
     speckle, tones,
@@ -44,19 +44,9 @@ BRAZIER_LIGHT = (168, (136, 86, 34))    # radius (px) and color of the light cas
 
 def _throw(pic: Picture, where: Array, right: int = 3, down: int = 3) -> None:
     """The shadow of something flat on the wall behind it, before it is painted itself."""
-    fallen = np.zeros(pic.shape, bool)
-    fallen[down:, right:] = where[:-down, :-right]
+    fallen = shifted(where, right, down)
     pic.paint(fallen, SHADOW, 0.34)
     pic.alpha[fallen] = np.maximum(pic.alpha[fallen], 0.34)
-
-
-def _drawing(pic: Picture, rows: tuple[str, ...], left: float, top: float,
-             colors: dict[str, tuple[float, ...]]) -> None:
-    """Paint a small drawing, one letter per pixel."""
-    for row, marks in enumerate(rows):
-        for column_, mark in enumerate(marks):
-            if mark != ".":
-                dot(pic, left + column_, top + row, colors[mark])
 
 
 # ── The hall ─────────────────────────────────────────────────────────────────
@@ -350,7 +340,7 @@ def _shields(pic: Picture, cx: float, *seed: object) -> None:
         pic.paint(field, tones(value - 0.06, face, grain, 0.05))
         if own:
             ink = {"k": (54, 34, 40), "r": RED.mid, "o": OCHRE.mid, "b": BLUE.dark}
-            _drawing(pic, _COCK, sx - 6, sy - 6, ink)
+            drawing(pic, _COCK, sx - 6, sy - 6, ink)
         else:                                           # a star with curved rays
             turn = np.arctan2(y - sy, x - sx) + 0.09 * away
             rays = field & (np.cos(turn * 6) > 0.1 + 0.055 * away) & (away < 13.5)
@@ -566,7 +556,7 @@ def small_bronzes(w: int = 2, h: int = 2, variant: int = 0) -> object:
         wide = len(rows[-1])
         pic.shade((((x - left - wide / 2 - 2) / (wide / 2 + 2)) ** 2 + ((y - base) / 2.2) ** 2 < 1)
                   & pic.mask, 0.36)
-        _drawing(pic, rows, left, base - len(rows) + 1, colors)
+        drawing(pic, rows, left, base - len(rows) + 1, colors)
         left += wide + 1.6
     pic.outline(0.5, 0.16)
     return pic.surface()

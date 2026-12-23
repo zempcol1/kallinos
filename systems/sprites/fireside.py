@@ -10,7 +10,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import joinery, pottery
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, front_of
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Picture, blur, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
@@ -116,10 +116,7 @@ class _Kerb:
         across = np.minimum(reach - 0.70 - wide[0], 1.0 + wide[1] - reach) * self.rx * 0.75
         edge = np.minimum(around, across) + 1.2 * (noise(shape, 4, "edge", stone, *self.seed) - 0.5)
         top = edge > 0.15
-        side = np.zeros(shape, bool)
-        for drop in range(1, tall + 1):
-            side[drop:] |= top[:-drop]
-        side &= ~top
+        side = front_of(top, tall)
         colors = FIELDSTONES[int(dice.integers(3))]
         own = 0.14 * (dice.random() - 0.5)
         grain = speckle(shape, "stone", stone, *self.seed, stretch=(1, 2))

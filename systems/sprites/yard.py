@@ -10,9 +10,9 @@ import numpy as np
 import settings as s
 from systems.sprites import joinery, pottery
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
+from systems.sprites.marks import front_of, shifted
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, ellipse, fractal, grid, light, mix, noise, rng, speckle,
-    tones,
+    Picture, box, distance, dome, ellipse, fractal, grid, light, mix, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -54,10 +54,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     rim = 1 + 0.06 * (noise((1, 64), (1, 5), "ring", *seed)[0][
         ((angle + np.pi) / (2 * np.pi) * 62).astype(int)] - 0.5)
     step_top = ((x - cx) / (29.5 * rim)) ** 2 + ((y - cy) / (13.5 * rim)) ** 2 < 1
-    step_face = np.zeros(shape, bool)
-    for drop in range(1, 5):
-        step_face[drop:] |= step_top[:-drop]
-    step_face &= ~step_top
+    step_face = front_of(step_top, 4)
     sector = np.floor((angle + 0.3) / (2 * np.pi) * 9).astype(int) % 9
     into = np.abs(((angle + 0.3) / (2 * np.pi) * 9) % 1 - 0.5)
     own = rng("slabs", *seed).random(9)[sector]
@@ -67,7 +64,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     pic.paint(step_top, tones(stone + 0.02, FIELDSTONES[2], grain, 0.05))
     reach = np.hypot(x - cx, (y - cy) * 2.1)
     pic.shade((step_top | step_face) & (into > 0.5 - 0.7 / (reach * 0.698 + 1)), 0.42)
-    lip = step_top & ~_moved_up(step_top)
+    lip = step_top & ~shifted(step_top, 0, -1)
     pic.color = np.where(lip[..., None], mix(pic.color, FIELDSTONES[2].glow, 0.4), pic.color)
     splash = 1.25 - np.hypot((x - cx - 5) / 25, (y - cy - 3) / 13) \
         + 1.1 * (noise(shape, 5, "wet", *seed) - 0.5)
@@ -130,13 +127,6 @@ def rope_coil(pic: Picture, cx: float, cy: float) -> None:
                                 ROPE))
         pic.shade((away > 1) & (away < 1.22) & (y > cy - lift) & pic.mask, 0.34)
     pic.shade(ellipse(pic.shape, cx, cy - 2.2, 3.4, 1.5), 0.62)
-
-
-def _moved_up(mask: Array) -> Array:
-    """The mask moved one pixel up."""
-    moved = np.zeros_like(mask)
-    moved[:-1] = mask[1:]
-    return moved
 
 
 def well_footprint(w: int, h: int) -> Rects:

@@ -9,7 +9,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery, pottery, roofing
-from systems.sprites.marks import dot, ramp_color
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng, speckle, tones,
@@ -61,18 +61,6 @@ _HERMES = (
 )
 
 
-def _carving(pic: Picture, rows: tuple[str, ...], left: int, top: int, skin: Ramp,
-             hair: Ramp) -> None:
-    """Stamp a relief drawn in tones, digits in one material and letters in the other."""
-    for row, marks in enumerate(rows):
-        for column, mark in enumerate(marks):
-            if mark.isdigit():
-                dot(pic, left + column, top + row, ramp_color(skin, int(mark) / 8))
-            elif mark != ".":
-                dot(pic, left + column, top + row,
-                    ramp_color(hair, (ord(mark) - ord("a")) / 8))
-
-
 @cached
 def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
     """A marble pillar with the head of Hermes, guardian of roads, wreathed by the neighbours."""
@@ -118,7 +106,9 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
     pic.paint(shaft & (y < shaft_top + 3), tones(0.86 - 0.02 * x, OLD_MARBLE, grain, 0.04))
     pic.shade(box(shape, 11, shaft_top, 12, 5) & shaft, 0.42)
-    _carving(pic, _HERMES, 8, 0, OLD_MARBLE, PAINTED_HAIR)
+    skin = {digit: ramp_color(OLD_MARBLE, tone / 8) for tone, digit in enumerate("012345678")}
+    hair = {letter: ramp_color(PAINTED_HAIR, tone / 8) for tone, letter in enumerate("abcdefghi")}
+    drawing(pic, _HERMES, 8, 0, skin | hair)
     head = box(shape, 8, 0, 16, 24) & pic.mask & ~shaft     # mottled like the shaft
     pic.color = np.where(head[..., None], pic.color * (0.92 + 0.4 * (vein - 0.5))[..., None],
                          pic.color)

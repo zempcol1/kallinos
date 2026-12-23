@@ -11,7 +11,7 @@ import numpy as np
 import settings as s
 from systems.sprites import joinery, pottery
 from systems.sprites.joinery import DOOR_WOOD, LOG_OLD, REED, SMOKED, STUD, WICKER
-from systems.sprites.marks import dot, ramp_color
+from systems.sprites.marks import dot, drawing, front_of, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
@@ -644,11 +644,8 @@ def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
     plan = 1 + 0.16 * (noise(shape, 9, "plan", *seed) - 0.5)
     reach = np.hypot((x - cx) / (14 * plan), (y - cy) / (8.2 * plan))
     top = reach < 1
-    side = np.zeros(shape, bool)
-    for drop in range(1, 6):
-        side |= np.roll(top, drop, 0)
-    side &= ~top
-    pic.paint(side, tones(0.34 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain, 0.10))
+    pic.paint(front_of(top, 5), tones(0.34 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain,
+                                      0.10))
     pic.paint(top, tones(0.66 + 0.4 * (rough - 0.5) - 0.006 * (x - cx), LAVA, grain, 0.08))
     hollow = np.hypot((x - cx) / 11, (y - cy - 0.4) / 5.8) + 0.10 * (rough - 0.5) < 1
     pic.paint(hollow, tones(0.60 + 0.03 * (y - cy) + 0.5 * (rough - 0.5), FLEECE, grain, 0.06))
@@ -701,13 +698,9 @@ def toys(w: int = 1, h: int = 1, variant: int = 0) -> object:
     """What lies beside a boy's bed: a clay horse that has lost its wheels, knucklebones."""
     pic = Picture(w * T, h * T)
     seed = ("toys", variant)
-    paints = {"m": FLEECE.light, "k": GLAZED.deep, "w": SMOKED.light, "v": SMOKED.dark}
-    left, top = 5, h * T - len(_HORSE) - 6
-    for row, marks in enumerate(_HORSE):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                color = paints.get(mark) or ramp_color(TERRACOTTA, int(mark) / 7)
-                dot(pic, left + column, top + row, color)
+    clay = {str(tone): ramp_color(TERRACOTTA, tone / 7) for tone in range(8)}
+    drawing(pic, _HORSE, 5, h * T - len(_HORSE) - 6,
+            {**clay, "m": FLEECE.light, "k": GLAZED.deep, "w": SMOKED.light, "v": SMOKED.dark})
     dice = rng(*seed)
     for px, py in ((23, h * T - 8), (27, h * T - 5), (22, h * T - 4)):      # knucklebones
         for dx, dy, tone in ((0, 0, 0.9), (1, 0, 0.7), (2, 0, 0.8), (0, 1, 0.5), (2, 1, 0.35)):

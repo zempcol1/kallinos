@@ -14,7 +14,7 @@ import pygame
 import settings as s
 from systems.sprites import crops, joinery, pottery, wares
 from systems.sprites.foliage import Leaves
-from systems.sprites.marks import dot
+from systems.sprites.marks import dot, drawing, front_of
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, ellipse, fractal, grid, light, limb, mix, noise, picture_of, rng,
@@ -239,12 +239,10 @@ def _lever_press(pic: Picture, foot: float, *seed: object) -> None:
     pic.paint(base, joints(shape, *seed))
     pic.paint(base & body, color)
     pic.shade(base & (y < bed_y + 8), 0.36)
-    slab, side = ellipse(pic.shape, bed_x, bed_y, 20.5, 8), np.zeros(shape, bool)
+    slab = ellipse(pic.shape, bed_x, bed_y, 20.5, 8)
     slab |= box(shape, bed_x + 12, bed_y + 0.6, 13.5, 5.4)          # the spout
-    for drop in range(1, 5):
-        side[drop:] |= slab[:-drop]
     rough = fractal(shape, 5, "slab", *seed)
-    pic.paint(side & ~slab, tones(0.34 + 0.3 * (rough - 0.5), MILLSTONE))
+    pic.paint(front_of(slab, 4), tones(0.34 + 0.3 * (rough - 0.5), MILLSTONE))
     pic.paint(slab, tones(light(1.6 * rough) + 0.04, MILLSTONE, speckle(shape, "slab", *seed),
                           0.06))
     channel = np.abs(np.hypot((x - bed_x) / 17, (y - bed_y) / 6) - 1) < 0.11
@@ -447,10 +445,7 @@ def notice_board(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
                 pic.paint(here & board & ~bare, ink if row == 0 else (74, 56, 54), 0.78)
                 cx += size + 1
         column += wide + 4
-    for j, line in enumerate(_GOAT):                # the one they are looking for
-        for i, mark in enumerate(line):
-            if mark == "k":
-                dot(pic, right - 17 + i, low - 11 + j, (112, 62, 48))
+    drawing(pic, _GOAT, right - 17, low - 11, {"k": (112, 62, 48)})     # the one they look for
     joinery.beam(pic, left - 2, low - 1, right - left + 4, 3, "ledge", *seed, bright=0.06)
     for px in (left - 1, right - 2):
         joinery.beam(pic, px, top, 3, low - top, "frame", *seed, colors=joinery.OLD_TIMBER)
@@ -678,11 +673,8 @@ def trough(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     ends = 1.8 * (noise(shape, (5, 99), "ends", *seed) - 0.5)
     outer = (np.abs((x - (left + right) / 2) / ((right - left) / 2 + ends)) ** 7
              + np.abs((y - (back + front) / 2) / 6.4) ** 4) < 1
-    face = np.zeros(shape, bool)
-    for drop in range(1, foot - front - 1):
-        face[drop:] |= outer[:-drop]
     under = 1.6 * noise(shape, (99, 7), "foot", *seed)
-    face &= ~outer & (y < foot + under - 0.6)
+    face = front_of(outer, foot - front - 2) & (y < foot + under - 0.6)
     if wood:                                        # the round of the trunk, its bark still on
         colors = joinery.BARK
     round_ = 0.14 - 0.05 * (y - front) if wood else -0.10 * (y > foot - 3)

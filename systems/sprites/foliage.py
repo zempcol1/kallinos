@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from systems.sprites.marks import shifted
 from systems.sprites.paint import SUN, Array, Picture, Shape, mix, rng, tones
 from systems.sprites.palette import Ramp
 
@@ -187,11 +188,8 @@ class Leaves:
         ``shade`` lets it darken what is behind it on the picture.
         """
         if shade:
-            fallen = np.zeros(self.shape, bool)
-            for down, right in ((3, 1), (6, 3), (9, 4)):
-                fallen[:] = False
-                fallen[down:, right:] = self.cover[:-down, :-right]
-                pic.shade(fallen & pic.mask, shade / 2)
+            for right, down in ((1, 3), (3, 6), (4, 9)):
+                pic.shade(shifted(self.cover, right, down) & pic.mask, shade / 2)
         color = tones(self.value, colors)
         if second is not None:
             color = mix(color, tones(self.value, second), np.clip(self.hue, 0, 1))

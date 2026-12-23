@@ -133,8 +133,8 @@ class Prop:
         """The flickering pool of firelight on the ground around the prop."""
         radius, color = self.kind.light
         pool = light_pool(radius, color, self.FLICKER[self._frame % len(self.FLICKER)])
-        center = (self.rect.centerx - cam_x, self.depth - cam_y)
-        surface.blit(pool, pool.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD)
+        x, y = self.interaction_rect().center       # where the fire stands
+        surface.blit(pool, pool.get_rect(center=(x - cam_x, y - cam_y)), special_flags=pygame.BLEND_RGB_ADD)
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         if self.kind.light:

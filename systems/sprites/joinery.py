@@ -20,6 +20,8 @@ T = s.TILE
 # Oak and pine that stood in the sun for years: silvery brown, dark only in the cracks
 TIMBER = Ramp((58, 40, 38), (92, 66, 52), (134, 100, 72), (174, 138, 100), (208, 176, 134))
 OLD_TIMBER = Ramp((54, 42, 42), (86, 70, 62), (124, 106, 90), (162, 144, 120), (196, 180, 152))
+# Beams and furniture indoors: dark from smoke, oil and hands
+SMOKED = Ramp((46, 30, 33), (76, 50, 43), (112, 77, 58), (150, 110, 78), (190, 150, 110))
 DOOR_WOOD = Ramp((44, 32, 34), (74, 56, 50), (106, 84, 72), (138, 116, 98), (172, 152, 130))
 DOOR_PAINT = Ramp((62, 34, 38), (92, 50, 48), (122, 72, 64), (148, 98, 86), (176, 130, 114))
 WICKER = Ramp((78, 52, 38), (120, 86, 54), (162, 122, 74), (198, 160, 102), (226, 196, 138))

@@ -10,7 +10,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
-from systems.sprites.household import STRAW
+from systems.sprites.home import STRAW
 from systems.sprites.paint import (
     Array, Picture, box, distance, dome, fractal, grid, light, noise, polygon, speckle, tones,
 )
@@ -42,13 +42,13 @@ def _veil(pic: Picture, amount: Array, color: tuple[int, int, int]) -> None:
 
 @cached
 def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
-    """A small high window, its shutters folded back: morning over the hills, a pot of basil."""
+    """A small high window, shutters folded back: morning over the hills; even ones have basil."""
     pic = Picture(w * T, h * T)
     seed = ("window", variant)
     shape = pic.shape
     y, x = grid(shape)
-    wide, tall = 21, 21
-    left, top = w * T // 2 - wide // 2, 17
+    wide, tall = 23, 22
+    left, top = w * T // 2 - wide // 2, 16
     right, sill = left + wide, top + tall
 
     hole = box(shape, left, top, wide, tall)
@@ -73,7 +73,7 @@ def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
         joinery.pole(pic, [(bar + 0.5, top, 1.0), (bar + 0.5, sill - 2, 1.0)], "bar", bar, *seed,
                      colors=joinery.OLD_TIMBER)
 
-    leaf = 11
+    leaf = 12
     for side, px in (("l", left - leaf - 1), ("r", right + 1)):
         pic.color[box(shape, px + 2, top + 1, leaf + 1, tall + 2)] = WALL_SHADE
         pic.alpha[box(shape, px + 2, top + 1, leaf + 1, tall + 2)] = 0.34
@@ -85,11 +85,12 @@ def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
     joinery.beam(pic, left - 5, top - 5, wide + 10, 5, "lintel", *seed, bright=0.02)
     joinery.beam(pic, left - 4, sill, wide + 8, 4, "sill", *seed, bright=0.18)
 
-    pottery.vessel(pic, right - 7, sill + 1, ((0, 2.6), (3, 3.6), (5.6, 4.2), (6.6, 4.4)),
-                   pottery.TERRACOTTA, *seed, fill=(70, 50, 42))
-    leaves = greenery.clump(right - 7, sill - 8, 5.2, 3.4, 22, *seed)
-    greenery.leaves(pic, leaves, (greenery.TINY_LEAF, greenery.SMALL_LEAF), greenery.VINE, *seed,
-                    shade=0.3)
+    if variant % 2 == 0:
+        px = right - 5
+        pottery.vessel(pic, px, sill + 1, ((0, 2.0), (2.4, 2.9), (4.4, 3.4), (5.2, 3.6)),
+                       pottery.TERRACOTTA, *seed, fill=(70, 50, 42))
+        greenery.leaves(pic, greenery.clump(px, sill - 6, 4.2, 2.6, 16, *seed),
+                        (greenery.TINY_LEAF, greenery.SMALL_LEAF), greenery.VINE, *seed, shade=0.3)
     _veil(pic, 0.30 * box(shape, left - 2, sill + 4, wide + 6, 2.5), WALL_SHADE)
     _veil(pic, 0.20 * dome(shape, w * T / 2, top + 12, 30, 28) ** 1.4, (255, 242, 210))
     pic.outline(0.42, 0.10)
@@ -114,9 +115,9 @@ def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> object:
                            speckle(shape, "frame", *seed), 0.05))
     hole = ((np.abs(x - cx) < half) & (y > arch) & (y < sill)) \
         | (np.hypot(x - cx, (y - arch) * 1.05) < half) & (y <= arch)
-    lit = np.clip(1.1 - np.hypot(x - cx - 5, (y - sill + 9) * 0.8) / 19, 0, 1)
-    pic.paint(hole, tones(0.10 + 0.52 * lit + 0.016 * (x - cx), Ramp(
-        (56, 38, 42), (92, 62, 52), (140, 98, 68), (190, 142, 92), (232, 192, 130))))
+    lit = np.clip(1.0 - np.hypot(x - cx - 4, (y - sill + 6) * 0.9) / 15, 0, 1)
+    pic.paint(hole, tones(0.04 + 0.62 * lit + 0.010 * (x - cx), Ramp(
+        (48, 32, 40), (78, 50, 46), (120, 80, 58), (166, 118, 76), (214, 166, 104))))
     pic.shade(hole & ((x < cx - half + 2.2) | (np.hypot(x - cx, (y - arch) * 1.05) > half - 2)
                       & (y <= arch)), 0.42)
     soot = dome(shape, cx + 4, arch - 5, 5, 8)
@@ -142,25 +143,41 @@ def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> object:
     return pic.surface()
 
 
+# Digits are tones of baked clay, dark to light; 'r' and 's' her painted dress, 'h' her hair
+_GODDESS = (
+    "...rrrs...",
+    "...rrss...",
+    "...hhhh...",
+    "..hh677h..",
+    "..h6k7kh..",
+    "..hh678h..",
+    "..hh567h..",
+    "...h56h...",
+    "..566778..",
+    ".56rrss78.",
+    ".5r5rs6s8.",
+    ".5rr5s6s7.",
+    ".45r56s78.",
+    "..5r66s7..",
+    "..345677..",
+    "..rrssss..",
+    ".r3rs5ss..",
+    ".rr4rs5ss.",
+    ".rr4rs5ss.",
+    ".444566677",
+    ".345566778",
+)
+
+
 def _figurine(pic: Picture, cx: float, base: float) -> None:
-    """A little seated goddess of baked clay, her dress painted, a high crown on her head."""
-    shape = pic.shape
-    y, x = grid(shape)
-    clay = pottery.BUFF
-    skirt = np.abs(x - cx) < 2.6 + 0.20 * np.clip(y - base + 9, 0, 9)
-    skirt &= (y > base - 9) & (y < base)
-    chest = (np.abs(x - cx) < 2.6) & (y > base - 14) & (y <= base - 8)
-    pic.shade((np.abs(x - cx + 1.8) < 4) & (y > base - 17) & (y < base) & pic.mask, 0.3)
-    pic.paint(chest, tones(0.62 + 0.10 * (x - cx), clay))
-    pic.paint(skirt, tones(0.56 + 0.10 * (x - cx) - 0.18 * (np.abs(x - cx) < 0.6), clay))
-    pic.paint(skirt & (np.abs(y - base + 2.5) < 1.1), MADDER.mid)
-    for side in (-1, 1):                                    # hands on her knees
-        arm = distance(shape, [(cx + side * 2.6, base - 13), (cx + side * 3.6, base - 10),
-                               (cx + side * 1.6, base - 8)])
-        pic.paint(arm < 0.85, tones(0.60 + 0.12 * side, clay, shape=shape))
-    head = dome(shape, cx, base - 16.5, 2.2, 2.6, 2)
-    pic.paint(head > 0, tones(light(head) + 0.05 * (x - cx) + 0.05, clay))
-    pic.paint(box(shape, cx - 2.5, base - 21.5, 5, 3), tones(0.55 + 0.1 * (x - cx), MADDER))
+    """A little seated goddess of baked clay in a painted dress, hands on her knees."""
+    paints = {"r": MADDER.dark, "s": MADDER.light, "h": WALNUT.deep, "k": WALNUT.deep}
+    left, top = round(cx - 5), round(base - len(_GODDESS))
+    for row, marks in enumerate(_GODDESS):
+        for column, mark in enumerate(marks):
+            if mark != ".":
+                color = paints.get(mark) or greenery.ramp_color(pottery.BUFF, int(mark) / 8)
+                greenery.dot(pic, left + column, top + row, color)
 
 
 # ── Pegs ─────────────────────────────────────────────────────────────────────
@@ -173,17 +190,17 @@ def wall_pegs(w: int = 2, h: int = 2, variant: int = 0) -> object:
     shape = pic.shape
     width = w * T
     top = 9
-    joinery.beam(pic, 4, top, width - 8, 4, "board", *seed, colors=joinery.OLD_TIMBER, bright=0.06)
+    joinery.beam(pic, 4, top, width - 8, 4, "board", *seed, colors=joinery.SMOKED, bright=0.06)
     _veil(pic, 0.3 * box(shape, 6, top + 4, width - 9, 2), WALL_SHADE)
     if variant % 2:
         _lyre(pic, 24, top + 4, *seed)
         _bag(pic, 49, top + 4, *seed)
         pegs = (24, 49)
     else:
-        _cloak(pic, 16, top + 3, 40, *seed)
-        _sickle(pic, 36, top + 3, *seed)
-        _sun_hat(pic, 50, top + 12, *seed)
-        pegs = (16, 35, 50)
+        _cloak(pic, 14, top + 3, 40, *seed)
+        _sickle(pic, 30, top + 3, *seed)
+        _sun_hat(pic, 50, top + 13, *seed)
+        pegs = (14, 31, 50)
     for px in pegs:
         peg = dome(shape, px + 0.5, top + 1.6, 2.0, 2.0, 2)
         pic.shade((dome(shape, px + 1.2, top + 2.8, 2.4, 2.2) > 0) & pic.mask, 0.4)
@@ -197,12 +214,12 @@ def _cloak(pic: Picture, cx: float, top: float, tall: float, *seed: object) -> N
     shape = pic.shape
     y, x = grid(shape)
     down = np.clip((y - top) / tall, 0, 1)
-    half = 2.2 + 9.2 * down ** 0.55
-    hem = top + tall - 3.4 * np.abs((x - cx) / 11) + 2.2 * np.sin(x * 0.9)
+    half = 2.2 + 7.0 * down ** 0.55
+    hem = top + tall - 3.4 * np.abs((x - cx) / 9) + 1.6 * np.sin(x * 1.1)
     where = (np.abs(x - cx - 0.8 * down) < half) & (y > top - 1) & (y < hem)
     _veil(pic, 0.28 * (np.roll(where, (2, 3), (0, 1)) & ~where), WALL_SHADE)
     fan = (x - cx) / np.maximum(half, 1)
-    folds = 2.4 * np.sin(fan * 8.4 + 0.7 * np.sin(down * 4) + 0.6) * np.clip(down * 3, 0.3, 1) \
+    folds = 2.4 * np.sin(fan * 7.0 + 0.7 * np.sin(down * 4) + 0.6) * np.clip(down * 3, 0.3, 1) \
         + 1.2 * fractal(shape, (15, 4), "folds", *seed)
     value = light(folds) - 0.08 - 0.10 * fan
     cloth(pic, where, fan * 11, hem - y, value, WALNUT,
@@ -236,23 +253,23 @@ def _sickle(pic: Picture, cx: float, top: float, *seed: object) -> None:
     """The sickle for the barley, hung up by the bend of its blade."""
     shape = pic.shape
     y, x = grid(shape)
-    turn = np.linspace(-2.9, 0.9, 14)
-    arc = [(cx + 1 + 7.4 * np.cos(a), top + 9 + 8.4 * np.sin(a)) for a in turn]
+    turn = np.linspace(-3.4, 0.7, 16)
+    arc = [(cx + 1 + 6.0 * np.cos(a), top + 9 + 8.6 * np.sin(a)) for a in turn]
     line = distance(shape, arc)
     place = np.arctan2(y - top - 9, x - cx - 1)
-    thick = np.interp(place, (-2.9, -1, 0.9), (0.6, 1.5, 1.9))
+    thick = np.interp(place, (-2.9, -1, 0.9), (0.7, 1.7, 1.9))
     blade = line < thick
-    tang = [arc[-1], (arc[-1][0] - 3.4, arc[-1][1] + 4)]
+    tang = [arc[-1], (arc[-1][0] - 2.4, arc[-1][1] + 4)]
     _veil(pic, 0.26 * (np.roll(blade, (2, 2), (0, 1)) & ~blade), WALL_SHADE)
-    outer = np.hypot((x - cx - 1) / 7.4, (y - top - 9) / 8.4)
+    outer = np.hypot((x - cx - 1) / 6.0, (y - top - 9) / 8.6)
     rust = noise(shape, 3, "rust", *seed) - 0.5
     pic.paint(blade, tones(0.46 + 0.9 * (1.0 - outer) + 0.2 * rust, BLADE))
-    handle = [(*tang[0], 1.6), (tang[1][0] - 2, tang[1][1] + 8, 2.0)]
+    handle = [(*tang[0], 1.7), (tang[1][0] - 1.0, tang[1][1] + 8, 2.1)]
     joinery.pole(pic, handle, "handle", *seed, colors=joinery.LOG_OLD)
 
 
 def _lyre(pic: Picture, cx: float, top: float, *seed: object) -> None:
-    """A tortoise-shell lyre: two curved arms, a yoke, seven strings."""
+    """A tortoise-shell lyre: two curved arms, a yoke, five strings left."""
     shape = pic.shape
     y, x = grid(shape)
     base = top + 33.0
@@ -273,10 +290,10 @@ def _lyre(pic: Picture, cx: float, top: float, *seed: object) -> None:
                               FLEECE))
     for hole in (-3, 3):
         pic.paint(np.hypot(x - cx - hole, y - base + 1.6) < 1.1, SHELL.deep)
-    for string in range(7):
-        sx = cx - 3.9 + string * 1.3
-        line = distance(shape, [(sx * 1.0, base - 26), (cx + (sx - cx) * 0.7, base + 3)], 2)
-        pic.paint(line < 0.42, FLEECE.glow if string % 2 else FLEECE.light, 0.85)
+    for string in range(5):
+        sx = int(cx) - 3.5 + string * 2
+        line = [(sx, base - 26), (sx, base - 8), (cx + (sx - cx) * 0.8, base + 3)]
+        pic.paint(distance(shape, line, 2) < 0.52, FLEECE.light if string % 2 else FLEECE.glow)
     joinery.beam(pic, cx - 4, base + 3, 8, 2, "bridge", *seed)
 
 

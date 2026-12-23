@@ -55,6 +55,15 @@ def test_furniture_darkens_the_floor_beside_it():
     assert brightness(picture(with_bench), *spot) < brightness(picture(without), *spot) * 0.95
 
 
+def test_a_rug_lies_in_the_shade_of_the_table_on_it():
+    rug = {"type": "rug", "x": 2, "y": 4, "w": 3, "h": 2}
+    table = {"type": "table", "x": 2.5, "y": 4.4, "w": 2, "h": 1}
+    under = picture(room(objects=[rug])), picture(room(objects=[rug, table]))
+    foot = room(objects=[table]).props[0].footprints[0]
+    spot = (foot.right + 5) / T, (foot.bottom - 5) / T
+    assert brightness(under[1], *spot) < brightness(under[0], *spot) * 0.95
+
+
 def test_no_dust_indoors():
     assert not room().is_bare(3 * T, 5 * T)
 

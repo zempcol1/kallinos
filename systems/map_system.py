@@ -296,8 +296,7 @@ class TileMap:
                 for prop in self.props]
         shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
                   for prop in self.props]
-        painted = terrain.finish()
-        painted.blit(ground, (0, 0))
+        painted = terrain.finish(ground)
         for wall in walls:
             if growth := terrain.foot(wall):
                 painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))

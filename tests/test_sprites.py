@@ -42,8 +42,8 @@ OBJECT_SIZES = {"household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (
                 # The house from inside
                 "hearth": (3, 3), "loom": (3, 4), "wool_basket": (1, 1), "rug": (3, 2),
                 "bed": (2, 3), "shelf": (3, 3), "table": (2, 1), "stool": (1, 1),
-                "chest": (2, 2), "lampstand": (1, 2), "grain_jars": (2, 2), "quern": (1, 1),
-                "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2)}
+                "chest": (2, 2), "toys": (1, 1), "lampstand": (1, 2), "grain_jars": (2, 2),
+                "quern": (1, 1), "wall_window": (2, 2), "wall_niche": (1, 2), "wall_pegs": (2, 2)}
 
 
 def has_pixels(surface: pygame.Surface) -> bool:

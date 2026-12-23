@@ -1,6 +1,6 @@
 """Parts of the old art (half size, black outlines) that the temple and the village still share.
 
-Goes away with their redo. The furniture of the house is in household.py, weaving.py,
+Goes away with their redo. The furniture of the house is in home.py, weaving.py,
 fireside.py and wall_things.py.
 """
 

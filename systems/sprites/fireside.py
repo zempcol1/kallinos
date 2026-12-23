@@ -22,11 +22,11 @@ T = s.TILE
 Rects = list[tuple[int, int, int, int]]
 
 FLAME = ((166, 58, 38), (214, 96, 44), (240, 148, 60), (252, 200, 104), (255, 240, 182))
-FLAME_LEVELS = (0.04, 0.22, 0.42, 0.62, 0.80)       # how hot each of these colors is
+FLAME_LEVELS = (0.10, 0.26, 0.46, 0.66, 0.84)       # how hot each of these colors is
 FIRE_FRAMES = 6
 FIRE_FRAME_MS = 110
-HEARTH_LIGHT = (46, (74, 40, 14))   # radius (in 2 px) and color of the light cast
-LAMP_LIGHT = (20, (54, 34, 14))
+HEARTH_LIGHT = (52, (104, 56, 18))   # radius (in 2 px) and color of the light cast
+LAMP_LIGHT = (22, (70, 44, 16))
 STONES = 15                         # in the kerb of the hearth
 GLOW = np.array((66, 26, 2))        # what firelight adds to the stones around it
 
@@ -43,23 +43,22 @@ def flames(pic: Picture, cx: float, base: float, wide: float, tall: float, frame
     y, x = grid(pic.shape)
     dice = rng("flames", *seed)
     turn = 2 * np.pi * frame / FIRE_FRAMES
-    heat = np.zeros(pic.shape)
+    heat = 0.62 * dome(pic.shape, cx, base - 1, wide * 0.52, tall * 0.26)
     for tongue in range(count):
-        place = (tongue + 0.5) / count * 2 - 1
+        place = (tongue + 0.5 + 0.3 * (dice.random() - 0.5)) / count * 2 - 1
         phase = dice.random() * 2 * np.pi
-        foot = base - 1.2 * (tongue % 2) - 1.5 * (1 - abs(place))
-        high = tall * (1 - 0.55 * abs(place) ** 1.4) * (0.82 + 0.18 * dice.random()
-                                                       + 0.13 * np.sin(turn + phase))
+        foot = base - 2.5 * (1 - abs(place)) * (tongue % 2)
+        high = tall * (1 - 0.62 * abs(place) ** 1.3) * (0.70 + 0.30 * dice.random()) \
+            * (1 + 0.16 * np.sin(turn + phase))
         up = (foot - y) / high
-        sway = 0.11 * wide * np.clip(up, 0, 1) * np.sin(3.6 * up - turn + phase)
-        lean = -0.10 * wide * place * np.clip(up, 0, 1)
-        half = wide * 0.24 * (1 - 0.25 * abs(place)) * np.sqrt(np.clip(up * 4 + 0.45, 0, 1)) \
-            * np.clip(1 - up, 0, 1) ** 0.72
-        inside = np.clip(1 - np.abs(x - cx - place * wide * 0.42 - sway - lean)
-                         / np.maximum(half, 0.4), 0, 1)
-        inside *= np.clip(1.25 - 0.75 * up, 0, 1.1) * (up > -0.12) * (up < 1)
-        heat = np.maximum(heat, inside)
-    heat = 0.4 * heat + 0.6 * blur(heat, 1)
+        rise = np.clip(up, 0, 1)
+        middle = cx + place * wide * (0.40 - 0.10 * rise) \
+            + 0.10 * wide * rise * np.sin(4.2 * up - turn + phase)
+        half = wide * 0.17 * np.sqrt(np.clip(up * 3 + 0.5, 0, 1)) * (1 - rise) ** 0.8 \
+            * (1 + 0.25 * np.sin(7 * up - turn + 2 * phase))
+        inside = np.clip(1 - np.abs(x - middle) / np.maximum(half, 0.3), 0, 1)
+        heat = np.maximum(heat, inside ** 0.8 * (1.12 - 0.72 * rise) * (up > -0.1) * (up < 1))
+    heat = 0.55 * heat + 0.45 * blur(heat, 1)
     for level, color in zip(FLAME_LEVELS, FLAME):
         pic.paint(heat > level, color)
     for _ in range(sparks):
@@ -183,7 +182,7 @@ def _hearth_front(w: int, h: int, variant: int) -> Picture:
     if variant % 2 == 0:
         _pot_on_tripod(pic, cx + rx * 0.24, cy + 2, *seed)
     _Kerb(pic, (cx, cy, rx, ry), STONES, *seed).lay(far=False)
-    _warm(pic, cx, cy - 4, rx + 2, ry + 9, 0.8)
+    _warm(pic, cx, cy - 10, rx + 2, ry + 9, 0.7)
     return pic
 
 
@@ -221,7 +220,7 @@ def hearth(w: int = 3, h: int = 3, variant: int = 0, frame: int = 0) -> object:
     behind, front = _hearth_behind(w, h, variant), _hearth_front(w, h, variant)
     pic, _, _ = behind.cut(0, 0, w * T, h * T)
     cx, cy, rx, _ = _hearth_frame(w, h)
-    flames(pic, cx - rx * 0.10, cy + 5, rx * 0.86, 31, frame, "hearth", variant, count=6)
+    flames(pic, cx - rx * 0.12, cy + 5, rx * 0.95, 34, frame, "hearth", variant, count=6)
     pic.stamp(front, 0, 0)
     return pic.surface()
 

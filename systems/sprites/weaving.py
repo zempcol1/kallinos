@@ -160,21 +160,20 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
 
     # Threads in two layers, each bundle tied to a clay weight
     ends = []
-    for layer, (gap, base, tone) in enumerate(((6.0, foot - 13, 0.44), (6.0, foot - 5, 0.74))):
-        count = int((x1 - x0) / gap)
-        for bundle in range(count):
-            wx = x0 + (bundle + 0.5 + 0.35 * (layer == 0)) * (x1 - x0) / count
-            wx += 0.8 * (dice.random() - 0.5)
-            wy = base + 1.6 * (dice.random() - 0.5)
-            for strand in (-1.6, 0.2, 1.8):
-                start = (wx + strand * 1.05, float(woven.mean()) - 3)
-                line = distance(shape, [start, (wx + strand * 0.8, wy - 14), (wx, wy - 5)], 3)
-                thread = line < 0.56
-                pic.paint(thread, tones(tone + 0.1 * (dice.random() - 0.5) - 0.12 * (y > foot - 24),
-                                        FLEECE, shape=shape))
+    count = 8
+    for layer, (base, tone) in enumerate(((foot - 13, 0.06), (foot - 4, 0.80))):
+        for bundle in range(count - (layer == 0)):
+            wx = x0 + (bundle + (0.5 if layer else 1.0)) * (x1 - x0) / count
+            wx = round(wx + 0.8 * (dice.random() - 0.5)) + 0.5
+            wy = base + 1.8 * (dice.random() - 0.5)
+            for strand in (-3, -1, 1, 3):
+                start = (wx + strand, float(woven.mean()) - 3)
+                line = distance(shape, [start, (wx + strand, wy - 17), (wx, wy - 6)], 3)
+                fade = tone + 0.14 * (dice.random() - 0.5) - 0.14 * (y > foot - 24)
+                pic.paint(line < 0.54, tones(fade, FLEECE, shape=shape))
             ends.append((wx, wy, layer))
     for wx, wy, layer in ends:
-        _weight(pic, wx, wy, 0.46 if layer else 0.26, "weight", wx, wy)
+        _weight(pic, wx, wy, 0.52 if layer else 0.22, "weight", wx, wy)
 
     # The cloth: a heading band, a key, then the owl in a field of undyed wool
     across, along = x - x0, y - top - 4
@@ -196,16 +195,18 @@ def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
     # Two posts on the floor, leaning back; the cloth beam in their forks, the rods in between
     for px, lean in ((left, 1.2), (right, -1.0)):
         joinery.pole(pic, [(px, foot, 3.0), (px + lean * 0.5, foot - 45, 2.6),
-                           (px + lean, top - 5, 2.3)], "post", px, *seed)
+                           (px + lean, top - 5, 2.3)], "post", px, *seed,
+                      colors=joinery.SMOKED)
     for py, radius, out in ((foot - 32, 1.9, 5), (foot - 22, 1.5, 1)):
         pic.shade(box(shape, x0, py + radius, x1 - x0, 2.4) & (pic.alpha > 0.5), 0.42)
         joinery.pole(pic, [(left - out, py + 0.6, radius), (right + out, py - 0.4, radius)],
-                     "rod", py, *seed, colors=joinery.LOG_OLD)
+                     "rod", py, *seed)
     for tie in range(int(x0) + 3, int(x1) - 1, 4):          # the heddles that lift the threads
         for dy, tone in ((-2, 0.75), (-1, 0.9), (0, 0.7), (1, 0.5)):
             greenery.dot(pic, tie, int(foot - 32 + dy), greenery.ramp_color(FLEECE, tone))
     pic.shade(box(shape, x0, top + 3, x1 - x0, 3), 0.4)
-    joinery.pole(pic, [(left - 6, top + 0.6, 3.1), (right + 6, top - 0.4, 3.1)], "beam", *seed)
+    joinery.pole(pic, [(left - 6, top + 0.6, 3.1), (right + 6, top - 0.4, 3.1)], "beam", *seed,
+                 colors=joinery.SMOKED)
     for tie in range(int(x0) + 2, int(x1), 5):              # the cloth is sewn to the beam
         for dy, tone in ((-2, 0.9), (-1, 0.95), (0, 0.8), (1, 0.6), (2, 0.4)):
             greenery.dot(pic, tie + (dy < 0), int(top + dy), greenery.ramp_color(FLEECE, tone))
@@ -223,12 +224,13 @@ def _weight(pic: Picture, cx: float, base: float, bright: float, *seed: object) 
     dice = rng(*seed)
     y, x = grid(pic.shape)
     up = base - y
-    half = 2.5 - 0.22 * up
-    body = (np.abs(x - cx) < half) & (up > 0) & (up < 6.2)
+    half = 3.2 - 0.26 * up
+    body = (np.abs(x - cx) < half) & (up > 0) & (up < 7.2)
     colors = BUFF if dice.random() < 0.3 else TERRACOTTA
     value = bright + 0.10 * (dice.random() - 0.5) - 0.12 * (x - cx) + 0.03 * up
     pic.paint(body, tones(value, colors))
-    pic.shade(body & (np.abs(up - 4.4) < 0.6) & (np.abs(x - cx) < 0.6), 0.6)
+    pic.shade(body & (np.abs(up - 5) < 0.6) & (np.abs(x - cx) < 0.6), 0.6)
+    pic.shade(body & (x > cx + half - 1.1), 0.3)
 
 
 def loom_footprint(w: int, h: int) -> Rects:
@@ -301,6 +303,8 @@ def basket_footprint(w: int, h: int) -> Rects:
 
 # ── On the floor ─────────────────────────────────────────────────────────────
 
+RUSH = Ramp((94, 70, 54), (130, 101, 72), (163, 131, 94), (188, 158, 116), (212, 186, 142))
+
 _MATS = (       # field, stripes at both ends (from the end inwards)
     (WOAD, ((3, 5, "line", FLEECE), (6, 11, "zigzag", SAFFRON), (12, 14, "line", FLEECE))),
     (MADDER, ((3, 5, "line", FLEECE), (6, 11, "diamond", FLEECE), (12, 14, "line", WALNUT))),
@@ -310,17 +314,23 @@ _MATS = (       # field, stripes at both ends (from the end inwards)
 
 @cached
 def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
-    """A flat woven mat, trodden thin in the middle, its ends knotted into fringes."""
+    """A flat woven mat, trodden thin in the middle, its ends knotted into fringes.
+
+    Variants 0 to 2 are wool (blue, red, undyed), every fourth one is plaited from rushes.
+    """
+    if variant % 4 == 3:
+        return _rush_mat(w, h, variant)
     pic = Picture(w * T, h * T)
     seed = ("mat", w, h, variant)
     shape = pic.shape
     dice = rng(*seed)
     y, x = grid(shape)
-    field, ends = _MATS[variant % len(_MATS)]
+    field, ends = _MATS[variant % 4]
     left, right, top, foot = 8.0, shape[1] - 8.0, 6.0, shape[0] - 6.0
     sag = 2.6 * (noise((1, shape[1]), (1, 26), "sag", *seed)[0] - 0.5)
     pull = 2.2 * (noise((shape[0], 1), (20, 1), "pull", *seed) - 0.5)
-    across, along = y - top - sag[None, :], x - left - pull
+    skew = 0.05 * (1 if variant % 2 else -1) * (y - shape[0] / 2)       # nobody laid it straight
+    across, along = y - top - sag[None, :] - 0.02 * (x - left), x - left - pull - skew
     wide, long = foot - top, right - left
     where = (across > 0) & (across < wide) & (along > 0) & (along < long)
     pic.color[:] = WALL_SHADE
@@ -329,7 +339,7 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
         for row in range(int(top) + 1, int(foot) - 1, 2):
             reach = 3 + 2.5 * dice.random()
             for step in range(int(reach) + 1):
-                px = edge + out * step + pull[row, 0]
+                px = edge + out * step + pull[row, 0] + skew[row, 0]
                 greenery.dot(pic, round(px - 0.5), round(row + sag[int(edge) - (out > 0)]
                                                          + (dice.random() - 0.5) * step * 0.4),
                              greenery.ramp_color(FLEECE, 0.62 - 0.12 * step * (out > 0)))
@@ -340,9 +350,36 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
     stripes += [(middle - 9, middle - 7, "line", ends[0][3]), (middle - 5, middle + 5, "diamond",
                                                                ends[1][3]),
                 (middle + 7, middle + 9, "line", ends[0][3])]
-    cloth(pic, where, across, along, value, field, stripes, *seed, worn=0.7)
+    cloth(pic, where, across, along, value, field, stripes, *seed, worn=0.8)
+    dusty = mix(pic.color, WALNUT.light, 0.14)
+    pic.color = np.where(where[..., None], dusty, pic.color)
     trodden = dome(shape, shape[1] * 0.48, shape[0] * 0.55, long * 0.36, wide * 0.42)
     thin = where & (trodden + 0.9 * (fractal(shape, 6, "thin", *seed) - 0.5) > 0.62)
-    pic.color = np.where(thin[..., None], mix(pic.color, FLEECE.dark, 0.26), pic.color)
+    pic.color = np.where(thin[..., None], mix(pic.color, FLEECE.dark, 0.34), pic.color)
+    pic.outline(0.34, 0.10)
+    return pic.surface()
+
+
+def _rush_mat(w: int, h: int, variant: int) -> object:
+    """A mat plaited from rushes, for sitting on the floor: ragged, a corner turned up."""
+    pic = Picture(w * T, h * T)
+    seed = ("rushes", w, h, variant)
+    shape = pic.shape
+    y, x = grid(shape)
+    ragged = 2.4 * (speckle(shape, "ends", *seed, stretch=(1, 3)) * 0.5
+                    + noise(shape, (9, 24), "rim", *seed) - 0.5)
+    inside = np.minimum(np.minimum(x - 7, shape[1] - 7 - x) + ragged,
+                        np.minimum(y - 7, shape[0] - 7 - y) + 0.6 * ragged)
+    where = inside > 0
+    pic.color[:] = WALL_SHADE
+    pic.alpha = 0.30 * (np.roll(where, (1, 1), (0, 1)) & ~where)
+    column, row = np.floor(x / 5), np.floor(y / 3)
+    over = (column + row) % 2 == 0                          # one strand over, one under
+    rounded = np.where(over, np.abs(y % 3 - 1.5) / 1.5, np.abs(x % 5 - 2.5) / 2.5)
+    value = 0.50 - 0.13 * rounded - 0.05 * ~over + 0.34 * (fractal(shape, 15, "mat", *seed) - 0.5)
+    pic.paint(where, tones(value, RUSH, speckle(shape, "rush", *seed, stretch=(1, 4)), 0.08))
+    border = where & (inside < 4)
+    pic.paint(border, tones(value - 0.04 + 0.12 * np.sin((x + y) * 1.4), RUSH))
+    pic.shade(where & (np.abs(inside - 4) < 0.6), 0.22)
     pic.outline(0.34, 0.10)
     return pic.surface()

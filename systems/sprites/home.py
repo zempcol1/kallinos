@@ -10,7 +10,7 @@ import numpy as np
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
-from systems.sprites.joinery import DOOR_WOOD, LOG_OLD, REED, STUD, TIMBER, WICKER
+from systems.sprites.joinery import DOOR_WOOD, LOG_OLD, REED, SMOKED, STUD, WICKER
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
@@ -28,7 +28,7 @@ Rects = list[tuple[int, int, int, int]]
 GAP_SHADE = (34, 24, 34)            # under furniture: see-through, the floor shows
 STRAW = Ramp((112, 84, 52), (152, 122, 72), (190, 160, 98), (216, 190, 130), (236, 216, 166))
 GLAZED = Ramp((22, 16, 20), (36, 26, 30), (54, 38, 38), (86, 62, 54), (150, 118, 96))
-CHEESE = Ramp((150, 116, 76), (194, 162, 112), (222, 198, 150), (238, 220, 180), (248, 238, 210))
+CHEESE = Ramp((128, 86, 50), (172, 126, 70), (206, 166, 100), (230, 200, 140), (246, 228, 184))
 CRUST = Ramp((92, 54, 38), (136, 86, 52), (178, 124, 74), (208, 162, 106), (232, 200, 150))
 LAVA = Ramp((54, 48, 54), (84, 76, 78), (118, 108, 104), (150, 138, 130), (186, 174, 160))
 PAINTED = Ramp((58, 34, 38), (92, 50, 46), (128, 74, 58), (158, 104, 80), (190, 142, 112))
@@ -38,6 +38,15 @@ def _gap(pic: Picture, x: float, y: float, w: float, h: float, dark: float = 0.5
     """The shade under a piece of furniture, where nothing is painted yet."""
     where = box(pic.shape, x, y, w, h) & (pic.alpha == 0)
     pic.color[where], pic.alpha[where] = GAP_SHADE, dark
+
+
+def _beam(pic: Picture, x: float, y: float, w: float, h: float, *seed: object,
+          bright: float = 0.0) -> None:
+    joinery.beam(pic, x, y, w, h, *seed, colors=SMOKED, bright=bright)
+
+
+def _pole(pic: Picture, points: list[tuple[float, float, float]], *seed: object) -> None:
+    joinery.pole(pic, points, *seed, colors=SMOKED)
 
 
 # ── Beds ─────────────────────────────────────────────────────────────────────
@@ -63,22 +72,24 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
     pic.alpha[box(shape, right + 2, head - 14, 5, 22)] = 0.26
     joinery.planks(pic, int(left), int(head - 12), int(2 * half), 16, *seed, width=5,
                    colors=DOOR_WOOD, bright=-0.04)
-    joinery.beam(pic, left - 1, head - 15, 2 * half + 2, 5, "rail", *seed, bright=0.10)
+    _beam(pic, left - 1, head - 15, 2 * half + 2, 5, "rail", *seed, bright=0.10)
     for px in (left, right):
-        joinery.pole(pic, [(px, head + 6, 2.6), (px, head - 17, 2.4)], "head", px, *seed)
+        _pole(pic, [(px, head + 6, 2.6), (px, head - 17, 2.4)], "head", px, *seed)
         knob = dome(shape, px, head - 18.5, 3.0, 2.5, 2.6)
-        pic.paint(knob > 0, tones(light(knob), TIMBER))
+        pic.paint(knob > 0, tones(light(knob), SMOKED))
 
     # The frame: side rails, wound with the cords that carry the mattress
     _gap(pic, left, end + 6, 2 * half, foot - end - 7)
     for px, tone in ((left - 2.2, 0.10), (right - 1.8, -0.12)):
-        joinery.beam(pic, px, head - 2, 4, end - head + 8, "side", *seed, bright=tone)
+        _beam(pic, px, head - 2, 4, end - head + 8, "side", *seed, bright=tone)
         for cord in np.arange(head + 6, end + 2, 5.2):
             pic.paint(box(shape, px - 0.4, cord, 4.6, 1.8),
                       tones(0.74 + tone - 0.12 * (y - cord), REED))
     bulge = 3.4 * np.clip(1 - ((x - cx) / (half - 1)) ** 4, 0, 1) ** 0.5
     top = (np.abs(x - cx) < half - 1.6) & (y > head - 1) & (y < end + 1)
-    tick = light(bulge + 1.8 * fractal(shape, (7, 9), "tick", *seed)) - 0.04
+    creased = 0 if made else 2.4 * fractal(shape, (11, 5), "crease", *seed) \
+        - 2.6 * dome(shape, cx - 2, head + 24, half * 0.7, 17)          # where he lay
+    tick = light(bulge + creased + 1.8 * fractal(shape, (7, 9), "tick", *seed)) - 0.04
     pic.paint(top, tones(tick, STRAW, speckle(shape, "tick", *seed, stretch=(1, 3)), 0.06))
     sheet = top & (y < end - 6 + 1.6 * noise(shape, (99, 7), "sheet", *seed))
     pic.paint(sheet, tones(tick + 0.05, FLEECE, speckle(shape, "sheet", *seed), 0.03))
@@ -94,7 +105,7 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
 
     # The foot of the bed: a rail with cords around it, two legs
     rail = end + 4.5
-    joinery.beam(pic, left - 2, rail, 2 * half + 4, 5, "foot", *seed, bright=0.06)
+    _beam(pic, left - 2, rail, 2 * half + 4, 5, "foot", *seed, bright=0.06)
     dice = rng("cords", *seed)
     for cord in np.arange(left + 4, right - 4, 4.6):
         lean = 0.8 * (dice.random() - 0.5)
@@ -103,10 +114,10 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
     if made:
         _overhang(pic, cx, half, end, *seed)
     for px in (left, right):
-        joinery.pole(pic, [(px, foot, 2.0), (px, foot - 5, 2.7), (px, rail - 2, 2.6)], "leg", px,
+        _pole(pic, [(px, foot, 2.0), (px, foot - 5, 2.7), (px, rail - 2, 2.6)], "leg", px,
                      *seed)
         cap = dome(shape, px, rail - 2.6, 2.7, 2.0, 2)
-        pic.paint(cap > 0, tones(light(cap) + 0.04, TIMBER))
+        pic.paint(cap > 0, tones(light(cap) + 0.04, SMOKED))
     for _ in range(4):                          # straw that has worked its way out
         px, py = left + 5 + dice.random() * (2 * half - 10), foot - 5 + 3 * dice.random()
         greenery.dot(pic, int(px), int(py), STRAW.light)
@@ -122,7 +133,8 @@ def _pillow(pic: Picture, cx: float, cy: float, half: float, *seed: object) -> N
     square = np.clip(1 - np.abs((x - cx) / half) ** 3.2 - np.abs((y - cy) / 5.6) ** 2.6, 0, 1)
     dent = dome(shape, cx + 1, cy - 0.5, half * 0.5, 3.6, 2.2)
     height = 4.6 * square ** 0.5 - dent + 0.9 * fractal(shape, 5, "pillow", *seed)
-    pic.shade((np.abs(x - cx - 1) < half) & (np.abs(y - cy - 2.5) < 5.5) & pic.mask, 0.30)
+    under = 1 - np.abs((x - cx - 1.4) / half) ** 3.2 - np.abs((y - cy - 2) / 5.6) ** 2.6
+    pic.shade((under > 0) & pic.mask, 0.26)
     pic.paint(square > 0, tones(light(height) + 0.03, FLEECE, speckle(shape, "linen", *seed), 0.03))
     seam = (square > 0) & (np.abs(np.abs(x - cx) - half * 0.80) < 0.6)
     pic.paint(seam, MADDER.light, 0.8)
@@ -225,9 +237,9 @@ def shelf(w: int = 3, h: int = 3, variant: int = 0) -> object:
     _daily_things(pic, left, right, boards[1], *seed)
     _good_cups(pic, left, right, boards[2], *seed)
 
-    joinery.beam(pic, left - 3, top - 1, right - left + 6, 5, "cornice", *seed, bright=0.08)
+    _beam(pic, left - 3, top - 1, right - left + 6, 5, "cornice", *seed, bright=0.08)
     for px in (left, right):
-        joinery.pole(pic, [(px, foot + 1, 2.3), (px + 0.4 * (dice.random() - 0.5), top - 3, 2.1)],
+        _pole(pic, [(px, foot + 1, 2.3), (px + 0.4 * (dice.random() - 0.5), top - 3, 2.1)],
                      "post", px, *seed)
     _garlic(pic, int(left + 12), int(top + 4), *seed)
     _herbs(pic, int(right - 11), int(top + 3), *seed)
@@ -239,9 +251,9 @@ def _board(pic: Picture, x: float, y: float, w: float, *seed: object) -> None:
     """A shelf board: a strip of its top, then its front edge and the shade under it."""
     shape = pic.shape
     fibre = fractal(shape, (2, 15), "board", y, *seed)
-    top = box(shape, x, y - 4, w, 4)
-    pic.paint(top, tones(0.62 + 0.4 * (fibre - 0.5), TIMBER, speckle(shape, "b", y), 0.05))
-    joinery.beam(pic, x, y, w, 3, "edge", *seed, bright=0.06)
+    top = box(shape, x, y - 4, w, 6)
+    pic.paint(top, tones(0.62 + 0.4 * (fibre - 0.5), SMOKED, speckle(shape, "b", y), 0.05))
+    _beam(pic, x, y, w, 3, "edge", *seed, bright=0.06)
     pic.shade(box(shape, x + 2, y + 3, w - 4, 2.4) & (pic.alpha > 0), 0.45)
 
 
@@ -269,14 +281,14 @@ def _daily_things(pic: Picture, left: float, right: float, board: float, *seed: 
     cx = left + 28                                          # the cheese on its board
     face = (np.abs(x - cx) < 7.6) & (y > base - 7) & (y < base)
     face &= ((x - cx) / 7.6) ** 2 + ((y - base + 3.4) / 3.8) ** 4 < 1.1
-    pic.paint(face, tones(0.52 - 0.035 * (x - cx) + 0.2 * (noise(shape, 3, "rind", *seed) - 0.5),
-                          CHEESE))
+    pic.paint(face, tones(0.30 - 0.03 * (x - cx) + 0.2 * (noise(shape, 3, "rind", *seed) - 0.5)
+                          + 0.10 * (np.floor(y) % 2), CHEESE))
     lid = ((x - cx) / 7.6) ** 2 + ((y - base + 6.6) / 2.7) ** 2 < 1
     pic.paint(lid, tones(0.86, CHEESE, speckle(shape, "rind", *seed), 0.06, shape=shape))
     slice_ = polygon(shape, [(cx + 0.5, base - 6.6), (cx + 9, base - 7.6), (cx + 6, base - 2.0),
                              (cx + 5, base), (cx + 1, base)])
-    pic.paint(slice_ & (face | lid), tones(0.34, CHEESE, shape=shape))
-    pic.paint(slice_ & (face | lid) & (x < cx + 2), CHEESE.glow)
+    pic.paint(slice_ & (face | lid), tones(0.92 - 0.10 * (y > base - 2), CHEESE))
+    pic.paint(slice_ & (face | lid) & (x > cx + 4 + 0.5 * (base - y)), CHEESE.deep)
     pottery.vessel(pic, left + 45, base, pottery.scaled(pottery.JUG, 15, 6.2), TERRACOTTA, "jug",
                    *seed, handles=((-1, 7, 14, 2.0),), bands=((7, 9.4, "wave", pottery.SLIP),))
     _egg_basket(pic, right - 14, base, *seed)
@@ -295,11 +307,11 @@ def _good_cups(pic: Picture, left: float, right: float, board: float, *seed: obj
     pic.paint(plate < 1.6, GLAZED.mid)
     turn = np.arctan2(y - cy, x - cx)
     pic.paint((plate > 2.4) & (plate < 4.8) & (np.cos(turn * 5) > 0.2), GLAZED.mid)
-    for px, r in ((left + 24, 6.4), (right - 25, 6.0)):     # a kylix: wide bowl on a thin foot
+    for px, r in ((left + 23, 6.2), (right - 22, 5.8)):     # a kylix: wide bowl on a thin foot
         pottery.vessel(pic, px, base, ((0, 2.9), (0.8, 1.2), (2.6, 1.0), (3.6, 3.0), (5.4, r - 0.8),
-                                       (7.4, r)), GLAZED, "kylix", px, *seed, bright=0.16,
+                                       (7.4, r)), GLAZED, "kylix", px, *seed, bright=0.28,
                        handles=((-1, 5, 7, 1.8), (1, 5, 7, 1.8)),
-                       bands=((4.4, 6.2, "tongues", (176, 108, 74)),), worn=0.1)
+                       bands=((4.4, 6.2, "tongues", (186, 116, 80)),), worn=0.1)
 
 
 def _lid(pic: Picture, cx: float, y0: float, r: float, colors: Ramp = LOG_OLD) -> None:
@@ -399,15 +411,15 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
     joinery.pole(pic, [(shape[1] / 2 + 4, front, 2.0), (shape[1] / 2 + 5, foot - 4, 1.7)], "back",
                  *seed, colors=DOOR_WOOD)
     for px, out in ((left + 6, -2), (right - 6, 2)):        # legs that end in lion's feet
-        joinery.pole(pic, [(px, front, 2.6), (px + out * 0.3, foot - 4, 2.0),
+        _pole(pic, [(px, front, 2.6), (px + out * 0.3, foot - 4, 2.0),
                            (px + out, foot - 0.8, 2.3)], "leg", px, *seed)
     fibre = fractal(shape, (1.8, 17), "top", *seed)
     slant = 2.0 * (y - front) / (front - top)
     board = (x > left - slant) & (x < right + slant) & (y > top) & (y < front)
     seam = np.abs((y - top) % 6.2 - 6) < 0.5
-    value = 0.62 + 0.42 * (fibre - 0.5) - 0.20 * seam + 0.06 * (y < top + 1.2)
-    pic.paint(board, tones(value, TIMBER, speckle(shape, "top", *seed, stretch=(1, 4)), 0.06))
-    joinery.beam(pic, left, front, right - left, 4, "edge", *seed, bright=0.06)
+    value = 0.60 + 0.42 * (fibre - 0.5) - 0.24 * seam + 0.10 * (y < top + 1.2)
+    pic.paint(board, tones(value, SMOKED, speckle(shape, "top", *seed, stretch=(1, 4)), 0.06))
+    _beam(pic, left, front, right - left, 4, "edge", *seed, bright=0.06)
     for spot, r in (((shape[1] * 0.62, 15.5), 3.2), ((shape[1] * 0.30, 11), 2.2)):  # old rings
         ring = np.abs(np.hypot(x - spot[0], (y - spot[1]) * 1.6) - r) < 0.6
         pic.shade(ring & board, 0.16)
@@ -418,8 +430,9 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
         for dx, dy, color in ((-2, -5, OLIVE.light), (1, -5, GLAZED.light), (3, -4, OLIVE.mid),
                               (-3, -4, GLAZED.mid), (0, -4, OLIVE.light), (0, -6, OLIVE.mid)):
             greenery.dot(pic, 34 + dx, 18 + dy, color)
-        pottery.vessel(pic, 48, 17, ((0, 2.2), (0.8, 1.4), (2, 2.8), (4, 4.0), (7, 4.4)), GLAZED,
-                       "cup", *seed, handles=((1, 3.5, 6, 1.8),), fill=(96, 40, 50), bright=0.14)
+        pottery.vessel(pic, 49, 17.5, ((0, 2.4), (2, 3.2), (4.5, 4.4), (7.6, 4.8)), TERRACOTTA,
+                       "cup", *seed, handles=((-1, 4, 7, 1.8), (1, 4, 7, 1.8)), fill=(96, 40, 50),
+                       bands=((4.6, 6.8, "line", pottery.SLIP),), worn=0.1, tilt=0.42)
         for px, py in ((26, 17), (28, 12), (24, 18)):       # crumbs and an olive stone
             greenery.dot(pic, px, py, CRUST.glow)
         greenery.dot(pic, 41, 18, GLAZED.dark)
@@ -428,19 +441,20 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
 
 
 def _loaf(pic: Picture, cx: float, cy: float, *seed: object) -> None:
-    """A round barley loaf scored for breaking, one piece already gone."""
+    """A round barley loaf scored for breaking, and the piece somebody has broken off."""
     shape = pic.shape
     y, x = grid(shape)
     pic.shade((dome(shape, cx + 1.4, cy + 1.6, 9.6, 5.6) > 0) & pic.mask, 0.34)
     bread = dome(shape, cx, cy, 8.8, 5.4, 5.4)
-    turn = np.arctan2((y - cy + 1) * 1.6, x - cx)
-    reach = np.hypot(x - cx, (y - cy + 1) * 1.6)
-    scored = (np.abs(np.sin(turn * 2 + 0.5)) * reach < 1.0) & (reach < 7.4)
-    gone = (reach > 1.5) & (np.abs(np.mod(turn - 0.55 + np.pi, 2 * np.pi) - np.pi) < 0.42)
-    value = light(bread) - 0.03 - 0.24 * scored
-    pic.paint((bread > 0) & ~gone, tones(value, CRUST, speckle(shape, "crust", *seed), 0.09))
-    edge = (bread > 0) & ~gone & (np.roll(gone, -1, 1) | np.roll(gone, 1, 0) | np.roll(gone, -1, 0))
-    pic.paint(edge & (reach < 8), CHEESE.light)
+    turn = np.arctan2((y - cy + 1.4) * 1.6, x - cx)
+    reach = np.hypot(x - cx, (y - cy + 1.4) * 1.6)
+    scored = (np.abs(np.sin(turn * 2 + 0.7)) * reach < 0.8) & (reach < 6.8)
+    value = light(bread) - 0.03 - 0.30 * scored + 0.10 * np.roll(scored, 1, 0)
+    pic.paint(bread > 0, tones(value, CRUST, speckle(shape, "crust", *seed), 0.09))
+    piece = dome(shape, cx + 8.6, cy + 3.4, 3.4, 2.3, 2.4)      # torn off already
+    pic.shade((dome(shape, cx + 9.4, cy + 4.4, 3.8, 2.4) > 0) & pic.mask, 0.34)
+    pic.paint(piece > 0, tones(light(piece) + 0.02, CRUST))
+    pic.paint((piece > 0) & (x < cx + 8.2 - 0.5 * (y - cy)), CHEESE.light)
 
 
 def table_footprint(w: int, h: int) -> Rects:
@@ -450,7 +464,7 @@ def table_footprint(w: int, h: int) -> Rects:
 
 @cached
 def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
-    """A stool: even variants have a seat of woven cord, odd ones are a slab on three legs."""
+    """A stool: even variants have a seat of dyed cord, odd ones are a slab on three legs."""
     pic = Picture(w * T, h * T)
     seed = ("stool", variant)
     shape = pic.shape
@@ -458,12 +472,12 @@ def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
     cx, foot = 16.0, shape[0] - 3.0
     if variant % 2:
         for dx, dy in ((2, -4), (-7, 0), (7.5, -0.5)):
-            joinery.pole(pic, [(cx + dx * 0.7, foot - 11, 1.8), (cx + dx, foot + dy, 1.5)], "leg",
+            _pole(pic, [(cx + dx * 0.7, foot - 11, 1.8), (cx + dx, foot + dy, 1.5)], "leg",
                          dx, *seed)
         seat = ((x - cx) / 10.4) ** 2 + ((y - foot + 13) / 5) ** 2 < 1
         side = np.roll(seat, 3, 0) & ~seat
-        pic.paint(side, tones(0.36, TIMBER, speckle(shape, "side"), 0.06, shape=shape))
-        pic.paint(seat, tones(0.66 + 0.4 * (fractal(shape, (2, 9), "seat", *seed) - 0.5), TIMBER))
+        pic.paint(side, tones(0.36, SMOKED, speckle(shape, "side"), 0.06, shape=shape))
+        pic.paint(seat, tones(0.66 + 0.4 * (fractal(shape, (2, 9), "seat", *seed) - 0.5), SMOKED))
         pic.outline(0.5, 0.16)
         return pic.surface()
     _gap(pic, cx - 8, foot - 10, 16, 8)
@@ -472,15 +486,15 @@ def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
                      colors=DOOR_WOOD)
     seat = box(shape, cx - 9.5, foot - 20, 19, 10)
     warp = np.floor((x - cx + 9.5) / 3.2) + np.floor((y - foot + 20) / 2.5)
-    pic.paint(seat, tones(0.58 + 0.16 * np.cos(np.pi * warp) - 0.02 * (x - cx)
-                          - 0.10 * (dome(shape, cx, foot - 15, 8, 4) > 0.3), REED,
+    pic.paint(seat, tones(0.52 + 0.13 * np.cos(np.pi * warp) - 0.02 * (x - cx)
+                          - 0.10 * (dome(shape, cx, foot - 15, 8, 4) > 0.3), MADDER,
                           speckle(shape, "cord", *seed, stretch=(1, 2)), 0.08))
-    joinery.beam(pic, cx - 10, foot - 11, 20, 3, "front", *seed, bright=0.06)
-    joinery.beam(pic, cx - 9, foot - 5, 18, 2, "rung", *seed, bright=-0.08)
+    _beam(pic, cx - 10, foot - 11, 20, 3, "front", *seed, bright=0.06)
+    _beam(pic, cx - 9, foot - 5, 18, 2, "rung", *seed, bright=-0.08)
     for dx in (-9, 9):
-        joinery.pole(pic, [(cx + dx, foot, 1.5), (cx + dx, foot - 12, 1.9)], "leg", dx, *seed)
+        _pole(pic, [(cx + dx, foot, 1.5), (cx + dx, foot - 12, 1.9)], "leg", dx, *seed)
         cap = dome(shape, cx + dx, foot - 12.4, 2.2, 1.8, 2)
-        pic.paint(cap > 0, tones(light(cap) + 0.05, TIMBER))
+        pic.paint(cap > 0, tones(light(cap) + 0.05, SMOKED))
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -505,7 +519,7 @@ def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> object
     if not ripe:
         _open_lid(pic, left, right, back, *seed)
     for px in (left + 3, right - 3):                                    # carved feet
-        joinery.beam(pic, px - 3, foot - 4, 6, 5, "foot", px, *seed, bright=-0.06)
+        _beam(pic, px - 3, foot - 4, 6, 5, "foot", px, *seed, bright=-0.06)
     _gap(pic, left + 6, foot - 3, right - left - 12, 3)
     joinery.planks(pic, int(left), int(front), int(right - left), 17, *seed, width=11,
                    colors=DOOR_WOOD, bright=0.02)
@@ -518,7 +532,7 @@ def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> object
     pic.paint(panel & wave & (worn > 0.34), tones(0.66 + 0.3 * (worn - 0.5), STRAW))
     pic.paint(panel & ((along < 1) | (along > 7)), STRAW.dark, 0.8)
     for px in (left, right - 5):
-        joinery.beam(pic, px, front, 5, 17, "stile", px, *seed, bright=0.04)
+        _beam(pic, px, front, 5, 17, "stile", px, *seed, bright=0.04)
         joinery.studs(pic, [int(px) + 1], int(front) + 3)
         joinery.studs(pic, [int(px) + 1], int(front) + 11)
     pic.shade(box(shape, left, front, right - left, 2.4), 0.36)
@@ -539,20 +553,18 @@ def _closed_lid(pic: Picture, left: float, right: float, back: float, front: flo
     lid = box(shape, left - 2, back, right - left + 4, front - back)
     fibre = fractal(shape, (1.8, 15), "lid", *seed)
     seam = np.abs(y - back - 6.5) < 0.5
-    pic.paint(lid, tones(0.62 + 0.42 * (fibre - 0.5) - 0.24 * seam + 0.08 * (y < back + 1.2),
-                         DOOR_WOOD, speckle(shape, "lid", *seed, stretch=(1, 4)), 0.06))
+    pic.paint(lid, tones(0.60 + 0.42 * (fibre - 0.5) - 0.24 * seam + 0.08 * (y < back + 1.2),
+                         SMOKED, speckle(shape, "lid", *seed, stretch=(1, 4)), 0.06))
     for px in (left + 5, right - 8):
-        joinery.beam(pic, px, back, 3, front - back, "batten", px, *seed, bright=0.08)
-    joinery.beam(pic, left - 3, front - 1, right - left + 6, 4, "edge", *seed, bright=0.12)
+        _beam(pic, px, back, 3, front - back, "batten", px, *seed, bright=0.08)
+    _beam(pic, left - 3, front - 1, right - left + 6, 4, "edge", *seed, bright=0.12)
     middle = (left + right) / 2
-    for dy in (0.5, 7):
-        knob = dome(shape, middle, front + dy, 2.0, 1.9, 1.8)
-        pic.shade((dome(shape, middle + 0.8, front + dy + 1, 2.4, 2.2) > 0) & pic.mask, 0.4)
-        pic.paint(knob > 0, tones(light(knob) + 0.06, STUD))
-    cord = [(middle - 1.6, front + 1), (middle + 1.6, front + 6.5)]
-    pic.paint((distance(shape, cord) < 0.8) | (distance(shape, [(middle + 1.6, front + 1),
-                                                                (middle - 1.6, front + 6.5)])
-                                               < 0.8), FLEECE.mid)
+    cord = [(middle, front + 1), (middle + 0.4, front + 7), (middle - 1.8, front + 12)]
+    pic.paint(distance(shape, cord) < 0.9, tones(0.62 - 0.2 * (y % 2 < 1), REED))
+    for dy in (1.0, 7.0):
+        knob = dome(shape, middle, front + dy, 2.1, 1.9, 1.8)
+        pic.shade((dome(shape, middle + 0.8, front + dy + 1, 2.5, 2.3) > 0) & pic.mask, 0.45)
+        pic.paint(knob > 0, tones(light(knob) + 0.02, STUD))
 
 
 def _open_lid(pic: Picture, left: float, right: float, back: float, *seed: object) -> None:
@@ -563,8 +575,8 @@ def _open_lid(pic: Picture, left: float, right: float, back: float, *seed: objec
     joinery.planks(pic, int(left - 1), int(back - 14), int(right - left + 2), 15, "inner", *seed,
                    width=99, colors=joinery.OLD_TIMBER, bright=-0.02)
     for px in (left + 5, right - 8):
-        joinery.beam(pic, px, back - 13, 3, 14, "batten", px, *seed, bright=-0.02)
-    joinery.beam(pic, left - 2, back - 16, right - left + 4, 4, "rim", *seed, bright=0.12)
+        _beam(pic, px, back - 13, 3, 14, "batten", px, *seed, bright=-0.02)
+    _beam(pic, left - 2, back - 16, right - left + 4, 4, "rim", *seed, bright=0.12)
 
 
 def _inside(pic: Picture, left: float, right: float, back: float, front: float,
@@ -574,8 +586,8 @@ def _inside(pic: Picture, left: float, right: float, back: float, front: float,
     y, x = grid(shape)
     hole = box(shape, left, back, right - left, front - back + 1)
     pic.paint(hole, tones(0.10 + 0.02 * (y - back), DOOR_WOOD, shape=shape))
-    joinery.beam(pic, left - 1, back, 3, front - back + 1, "l", *seed, bright=0.12)
-    joinery.beam(pic, right - 2, back, 3, front - back + 1, "r", *seed, bright=-0.06)
+    _beam(pic, left - 1, back, 3, front - back + 1, "l", *seed, bright=0.12)
+    _beam(pic, right - 2, back, 3, front - back + 1, "r", *seed, bright=-0.06)
     piles = ((left + 3, 15.5, SAFFRON, ((2, 4, "line", MADDER), (6, 7, "line", MADDER))),
              (left + 19.5, 15.5, FLEECE, ((3, 5, "line", WALNUT), (7, 9, "line", WOAD))))
     for px, wide, dye, stripes in piles:
@@ -586,7 +598,7 @@ def _inside(pic: Picture, left: float, right: float, back: float, front: float,
               *seed)
         pic.shade(fold & (np.abs((y - back - slump) % 4.5 - 4) < 0.5), 0.28)
     pic.shade(box(shape, left, back, right - left, 3.5), 0.5)
-    joinery.beam(pic, left - 1, front - 1, right - left + 2, 3, "lip", *seed, bright=0.16)
+    _beam(pic, left - 1, front - 1, right - left + 2, 3, "lip", *seed, bright=0.16)
 
 
 def chest_footprint(w: int, h: int) -> Rects:
@@ -614,39 +626,97 @@ def grain_jars(w: int = 2, h: int = 2, variant: int = 0) -> object:
 
 def grain_jars_footprint(w: int, h: int) -> Rects:
     """Where the jars and the sack stand."""
-    return [(4, h * T - 23, w * T - 8, 19)]
+    foot = h * T
+    return [(6, foot - 24, 25, 13), (34, foot - 21, 24, 13), (20, foot - 13, 20, 10)]
 
 
 @cached
 def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
-    """The hand mill: a hollowed slab, the rubbing stone on it, flour all around."""
+    """The hand mill: a stone hollowed by years of rubbing, barley on one side, flour below."""
     pic = Picture(w * T, h * T)
     seed = ("quern", variant)
     shape = pic.shape
     y, x = grid(shape)
-    cx, foot = 16.0, shape[0] - 4.0
-    plan = 1 + 0.10 * (noise(shape, 8, "plan", *seed) - 0.5)
-    top = ((x - cx) / (13 * plan)) ** 2 + ((y - foot + 11) / (6.6 * plan)) ** 2 < 1
-    side = np.zeros(shape, bool)
-    for drop in range(1, 9):
-        side |= np.roll(top, drop, 0)
-    side &= ~top
+    cx, foot = 16.0, shape[0] - 5.0
+    cy = foot - 11
     rough = fractal(shape, 4, "stone", *seed)
     grain = speckle(shape, "lava", *seed)
-    pic.paint(side, tones(0.36 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain, 0.12))
-    hollow = 3 * dome(shape, cx, foot - 10, 13, 6)
-    pic.paint(top, tones(light(1.6 * rough - hollow) + 0.02, LAVA, grain, 0.10))
-    flour = dome(shape, cx - 1, foot - 10, 10, 4.4) + 0.8 * (fractal(shape, 3, "f", *seed) - 0.5)
-    pic.paint(top & (flour > 0.42), tones(0.72 + 0.3 * (rough - 0.5), FLEECE, grain, 0.06))
-    stone = dome(shape, cx + 1, foot - 13.5, 9.6, 3.6, 4.4)
-    pic.shade((dome(shape, cx + 2, foot - 11.6, 10, 3.8) > 0) & pic.mask, 0.42)
-    pic.paint(stone > 0, tones(light(stone + 0.8 * rough) - 0.02, LAVA, grain, 0.09))
-    for px, py in ((3, 1), (27, 0), (6, 2), (23, 2), (28, -3)):         # flour and husks
-        greenery.dot(pic, px, int(foot + py), FLEECE.light)
+    plan = 1 + 0.16 * (noise(shape, 9, "plan", *seed) - 0.5)
+    reach = np.hypot((x - cx) / (14 * plan), (y - cy) / (8.2 * plan))
+    top = reach < 1
+    side = np.zeros(shape, bool)
+    for drop in range(1, 6):
+        side |= np.roll(top, drop, 0)
+    side &= ~top
+    pic.paint(side, tones(0.34 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain, 0.10))
+    pic.paint(top, tones(0.66 + 0.4 * (rough - 0.5) - 0.006 * (x - cx), LAVA, grain, 0.08))
+    hollow = np.hypot((x - cx) / 11, (y - cy - 0.4) / 5.8) + 0.10 * (rough - 0.5) < 1
+    pic.paint(hollow, tones(0.60 + 0.03 * (y - cy) + 0.5 * (rough - 0.5), FLEECE, grain, 0.06))
+    pic.shade(hollow & (np.hypot((x - cx - 1.5) / 11, (y - cy - 1.8) / 5.8) > 1), 0.42)
+    barley = hollow & (np.hypot(x - cx + 6.5, (y - cy) * 1.5) + 3 * (rough - 0.5) < 4.6)
+    pic.paint(barley, tones(0.62, STRAW, speckle(shape, "corn", *seed), 0.34, shape=shape))
+    stone = dome(shape, cx + 3, cy - 2.4, 7.0, 4.6, 5.4)
+    pic.shade((dome(shape, cx + 4.2, cy + 0.2, 7.4, 4.6) > 0) & pic.mask, 0.45)
+    pic.paint(stone > 0, tones(light(stone + 0.9 * rough) - 0.02, LAVA, grain, 0.08))
+    heap = dome(shape, cx - 3, foot - 0.2, 7.0, 3.2, 3.0) * (y < foot + 2)
+    pic.paint(heap > 0.2, tones(light(heap) - 0.02, FLEECE, grain, 0.03))
+    for px, dy in ((4, 2), (24, 1), (21, 2), (28, -1), (18, 3)):        # flour and husks
+        greenery.dot(pic, px, int(foot + dy), FLEECE.mid)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
 
 def quern_footprint(w: int, h: int) -> Rects:
-    """The lower stone."""
-    return [(4, h * T - 17, w * T - 8, 13)]
+    """The stone."""
+    return [(3, h * T - 20, w * T - 6, 15)]
+
+
+# A horse of baked clay on wheels, seen from the side: digits are tones of the clay, 'm' its
+# painted mane and harness, 'k' the eye, 'w' and 'v' the wheels
+_HORSE = (
+    "...........m.....",
+    "..........m66....",
+    ".........mm676...",
+    ".........m66k66..",
+    "........mm665666.",
+    "........m665..55.",
+    "m......mm665.....",
+    "mm66666m6664.....",
+    "m.6766mm6554.....",
+    "..6665mm5544.....",
+    "..5555mm4443.....",
+    "..554.....43.....",
+    "..54......43.....",
+    ".vwwv.....43.....",
+    "vw44wv...........",
+    "vw44wv.vwwv......",
+    ".vwwv.vw44wv.....",
+    "......vw44wv.....",
+    ".......vwwv......",
+)
+
+
+@cached
+def toys(w: int = 1, h: int = 1, variant: int = 0) -> object:
+    """What lies beside a boy's bed: a clay horse that has lost its wheels, knucklebones."""
+    pic = Picture(w * T, h * T)
+    seed = ("toys", variant)
+    paints = {"m": FLEECE.light, "k": GLAZED.deep, "w": SMOKED.light, "v": SMOKED.dark}
+    left, top = 5, h * T - len(_HORSE) - 6
+    for row, marks in enumerate(_HORSE):
+        for column, mark in enumerate(marks):
+            if mark != ".":
+                color = paints.get(mark) or greenery.ramp_color(TERRACOTTA, int(mark) / 7)
+                greenery.dot(pic, left + column, top + row, color)
+    dice = rng(*seed)
+    for px, py in ((23, h * T - 8), (27, h * T - 5), (22, h * T - 4)):      # knucklebones
+        for dx, dy, tone in ((0, 0, 0.9), (1, 0, 0.7), (2, 0, 0.8), (0, 1, 0.5), (2, 1, 0.35)):
+            greenery.dot(pic, px + dx, py + dy,
+                         greenery.ramp_color(FLEECE, tone - 0.1 * dice.random()))
+    pic.outline(0.4, 0.14)
+    return pic.surface()
+
+
+def toys_footprint(w: int, h: int) -> Rects:
+    """The horse."""
+    return [(6, h * T - 10, 13, 4)]

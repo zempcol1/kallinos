@@ -272,14 +272,18 @@ class Terrain:
 
     # ── Growth ───────────────────────────────────────────────────────────────
 
-    def finish(self) -> pygame.Surface:
-        """Lay the shadows, let things grow, and return the finished ground."""
+    def finish(self, lying: pygame.Surface) -> pygame.Surface:
+        """Lay the shadows, let things grow, and return the finished ground.
+
+        ``lying`` holds what is flat on it or built into it (terrace walls, beds of vegetables).
+        """
         shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
         shade = np.maximum(shade, self._leafy)
         color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         self._grow(surface, shade)
+        surface.blit(lying, (0, 0))
         return surface.convert() if pygame.display.get_surface() else surface
 
     def _grow(self, surface: pygame.Surface, shade: Array) -> None:

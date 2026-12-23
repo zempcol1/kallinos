@@ -19,6 +19,7 @@ import pygame
 
 import settings as s
 from systems.sprites.cliffs import crag
+from systems.sprites.far_temple import Hour, corner_temple
 from systems.sprites.foliage import Leaves
 from systems.sprites.looks import PLAYER_LOOK
 from systems.sprites.paint import (
@@ -282,7 +283,7 @@ def headland() -> tuple[pygame.Surface, tuple[int, int]]:
     _growth(pic, land, under, x)
     _surf(pic, shore - top)
 
-    small = _temple()
+    small = corner_temple(DUSK)
     pic.stamp(small, 112, round(edge[210]) - top - small.shape[0] + 12)
     for cx, tall in ((88, 40), (98, 30), (322, 47), (336, 37), (352, 52)):
         _cypress(pic, cx, edge[cx] - top + 4, tall)
@@ -364,105 +365,14 @@ def _cypress(pic: Picture, x: float, foot: float, tall: float) -> None:
     pic.put(part, left, top)
 
 
-STONE = Ramp((86, 62, 98), (136, 96, 116), (206, 150, 126), (246, 202, 148), (255, 232, 188))
-TILES = Ramp((64, 40, 62), (98, 56, 70), (140, 76, 74), (188, 104, 82), (230, 146, 100))
-PAINTED_BLUE = Ramp((42, 42, 78), (58, 62, 100), (78, 88, 124), (110, 116, 140), (150, 148, 158))
-LAMP = (255, 202, 116)
-
-
-def _temple() -> Picture:
-    """Athena's temple from its corner: the front with its painted gable in the sun, the long
-    colonnade in the blue shade."""
-    pic = Picture(230, 128)
-    shape = pic.shape
-    y, x = grid(shape)
-    corner, base, eye = 94, 120, 190            # the near corner; the horizon lies below
-
-    def at(front: float, side: float, up: float) -> tuple[float, float]:
-        """A point so far along the front (to the left) and the long side (to the right)."""
-        far = 1 / (1 + 0.05 * front + 0.10 * side)
-        return corner + (-80 * front + 122 * side) * far, eye - (eye - base + up) * far
-
-    def face(points: Sequence[tuple[float, float, float]]) -> Array:
-        return polygon(shape, [at(*spot) for spot in points])
-
-    def front(left: float, right: float, low: float, high: float, side: float = 0.0) -> Array:
-        return face(((left, side, low), (right, side, low),
-                     (right, side, high), (left, side, high)))
-
-    def flank(near: float, far: float, low: float, high: float, inset: float = 0.0) -> Array:
-        return face(((inset, near, low), (inset, far, low),
-                     (inset, far, high), (inset, near, high)))
-
-    for step in range(3):
-        out, low = 0.045 - 0.015 * step, 3 * step
-        pic.paint(front(-out, 1 + out, low, low + 3), STONE.light)
-        pic.paint(front(-out, 1 + out, low + 2.2, low + 3), STONE.glow)
-        pic.paint(flank(-out, 1 + out, low, low + 3), STONE.dark)
-        pic.paint(flank(-out, 1 + out, low + 2.2, low + 3), mix(STONE.dark, STONE.mid, 0.5))
-    foot, head, beam, frieze_top, eaves = 9, 58, 65, 73, 77
-
-    pic.paint(front(0.0, 1.0, foot, head + 1), (70, 46, 72))                # the porch
-    glow = np.hypot((x - at(0.5, 0, 0)[0]) / 13, (y - at(0.5, 0, 26)[1]) / 26)
-    pic.paint(front(0.06, 0.94, foot, head), (118, 68, 78), 0.6)
-    pic.paint(front(0.41, 0.59, foot, 45), mix(LAMP, (170, 88, 74), np.clip(glow, 0, 1)))
-    pic.paint(flank(0.0, 1.0, foot, head + 1), (44, 36, 66))                # behind the long side
-    pic.paint(flank(0.0, 1.0, foot, head + 1, 0.16), (62, 48, 80))
-    pic.paint(flank(0.0, 1.0, foot, 20, 0.16), (84, 48, 74))
-
-    def column(front_at: float, side_at: float, tone: float, steep: float) -> None:
-        (cx, low), (_, high) = at(front_at, side_at, foot), at(front_at, side_at, head)
-        up = np.clip((low - y) / (low - high), 0, 1)
-        wide = (3.6 - 0.9 * up) * (1 - 0.1 * side_at)
-        aside = (x - cx) / wide
-        flute = 0.05 * (np.abs(aside * 3 % 1 - 0.5) < 0.22)
-        pic.paint((np.abs(aside) < 1) & (y < low + 0.5) & (y > high),
-                  tones(tone - steep * aside - flute, STONE, steps=11))
-        for lift, half in ((0, 4.9), (1.6, 4.3)):
-            cap = (np.abs(x - cx) < half * (1 - 0.1 * side_at)) & (np.abs(y - high - lift) < 1)
-            pic.paint(cap, tones(tone + 0.12 - steep * 0.6 * (x - cx) / half, STONE, steps=9))
-
-    for i in range(9, 0, -1):
-        column(0.0, i / 9 * 0.985, 0.27, 0.2)
-    for i in range(5, -1, -1):
-        column(0.03 + 0.94 * i / 5, 0.0, 0.72, 0.36)
-
-    # Beam and painted frieze
-    pic.paint(front(-0.01, 1.01, head, beam), STONE.light)
-    pic.paint(flank(-0.01, 1.0, head, beam), STONE.dark)
-    pic.paint(front(-0.01, 1.01, beam, frieze_top), (222, 158, 122))
-    pic.paint(flank(-0.01, 1.0, beam, frieze_top), (120, 82, 104))
-    for i in range(11):
-        pic.paint(front(i / 11 + 0.022, i / 11 + 0.064, beam, frieze_top), PAINTED_BLUE[3])
-    for i in range(17):
-        pic.paint(flank(i / 17 + 0.012, i / 17 + 0.036, beam, frieze_top), PAINTED_BLUE.dark)
-    pic.paint(front(-0.03, 1.03, frieze_top, eaves), STONE.glow)
-    pic.paint(flank(-0.03, 1.02, frieze_top, eaves), STONE.mid)
-    pic.paint(front(-0.03, 1.03, frieze_top, frieze_top + 1.1), (190, 92, 82))
-
-    # Roof and gable
-    peak = 106
-    slope = face(((-0.05, -0.02, eaves), (-0.05, 1.03, eaves),
-                  (0.5, 1.03, peak), (0.5, -0.02, peak)))
-    down = np.clip((y - at(0.5, 0.5, peak)[1]) / 30, 0, 1)
-    rows = np.sin((x + 0.55 * y) * 1.26) * 0.10 + 0.08 * (noise(shape, (5, 7), "tiles") - 0.5)
-    pic.paint(slope, tones(0.36 - 0.12 * down + rows, TILES, steps=9))
-    pic.paint(face(((-0.05, 0, eaves), (1.05, 0, eaves), (0.5, 0, peak + 2))), STONE.glow)
-    for right, blue in ((0.05, PAINTED_BLUE.mid), (0.5, PAINTED_BLUE.light)):   # the sunny half
-        pic.paint(face(((right, 0, eaves + 2), (0.95, 0, eaves + 2), (0.5, 0, peak - 4))), blue)
-    owl = at(0.5, 0, eaves + 8)
-    pic.paint(np.hypot((x - owl[0]) / 3.2, (y - owl[1]) / 5) < 1, (250, 206, 126))
-    for aside in (0.26, 0.74):
-        spot = at(aside, 0, eaves + 5)
-        pic.paint(np.hypot((x - spot[0]) / 7, (y - spot[1]) / 1.4) < 1, (226, 172, 104))
-    ridge = distance(shape, [at(0.5, 0, peak + 1), at(0.5, 1.03, peak + 1)])
-    pic.paint(ridge < 1.1, TILES.glow)
-    for place, tall in (((0.5, 0, peak + 1), 8), ((1.05, 0, eaves), 6), ((-0.05, 0, eaves), 6),
-                        ((0.5, 1.03, peak), 6)):
-        px, py = at(*place)
-        crest = np.hypot((x - px) / (0.46 * tall), (y - py + 0.4 * tall) / (0.62 * tall)) < 1
-        pic.paint(crest, tones(0.85 - 0.12 * (x - px), STONE, steps=7))
-    return pic
+DUSK = Hour(
+    stone=Ramp((86, 62, 98), (136, 96, 116), (206, 150, 126), (246, 202, 148), (255, 232, 188)),
+    tiles=Ramp((64, 40, 62), (98, 56, 70), (140, 76, 74), (188, 104, 82), (230, 146, 100)),
+    blue=Ramp((42, 42, 78), (58, 62, 100), (78, 88, 124), (110, 116, 140), (150, 148, 158)),
+    red=(190, 92, 82), red_shade=(116, 58, 78),
+    metopes=(222, 158, 122), metopes_shade=(120, 82, 104),
+    porch=((70, 46, 72), (118, 68, 78)), aisle=((44, 36, 66), (62, 48, 80), (84, 48, 74)),
+    door=((170, 88, 74), (255, 202, 116)), gold=(250, 206, 126), sunny=0.72, shady=0.27)
 
 
 # ── The near rock, the olive and the boy ─────────────────────────────────────

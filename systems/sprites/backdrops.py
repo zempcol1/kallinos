@@ -19,6 +19,7 @@ import pygame
 
 import settings as s
 from systems.sprites import greenery, masonry
+from systems.sprites.far_temple import Hour, corner_temple
 from systems.sprites.ground import EARTH, paint_ground
 from systems.sprites.paint import (
     Array, Picture, Shape, blur, distance, dome, fractal, grid, light, mix, noise, picture_of,
@@ -42,8 +43,14 @@ FAR_HILLS = Ramp((112, 112, 136), (130, 126, 144), (152, 144, 152), (176, 162, 1
                  (200, 180, 164))
 CLIFF = Ramp((96, 78, 84), (134, 108, 100), (172, 142, 118), (206, 176, 142), (232, 208, 170))
 SCRUB = Ramp((64, 74, 62), (90, 98, 68), (120, 124, 78), (152, 150, 94), (184, 176, 116))
-TEMPLE_STONE = Ramp((126, 104, 112), (168, 144, 134), (208, 186, 158), (236, 218, 184),
-                    (250, 238, 210))
+AFTERNOON = Hour(
+    stone=Ramp((108, 90, 106), (152, 130, 132), (204, 180, 154), (238, 218, 180), (253, 241, 210)),
+    tiles=Ramp((104, 60, 58), (138, 80, 68), (174, 104, 80), (206, 138, 102), (234, 180, 138)),
+    blue=Ramp((44, 56, 90), (62, 80, 118), (84, 110, 148), (112, 140, 168), (150, 172, 186)),
+    red=(182, 78, 62), red_shade=(126, 66, 70),
+    metopes=(236, 208, 164), metopes_shade=(148, 122, 128),
+    porch=((82, 62, 80), (124, 88, 92)), aisle=((66, 58, 84), (98, 82, 102), (116, 66, 78)),
+    door=((112, 66, 62), (66, 46, 58)), gold=(246, 206, 126), sunny=0.8, shady=0.36)
 
 
 # ── Tools for any place ──────────────────────────────────────────────────────
@@ -189,9 +196,9 @@ def _headland(pic: Picture) -> None:
     """A limestone cape running out into the bay, a small temple and cypresses on top."""
     shape = pic.shape
     y, x = grid(shape)
-    top = np.interp(np.arange(shape[1]), (296, 306, 330, 372, 420, 470, 520, 590),
-                    (_SHORE + 6, 190, 168, 161, 159, 166, 184, _SHORE + 4))
-    top = top + 5 * (fractal((1, shape[1]), (1, 14), "cape", octaves=3)[0] - 0.5)
+    top = np.interp(np.arange(shape[1]), (296, 306, 330, 366, 420, 500, 526, 552, 590),
+                    (_SHORE + 6, 190, 168, 161, 158, 160, 170, 188, _SHORE + 4))
+    top = top + 4 * (fractal((1, shape[1]), (1, 14), "cape", octaves=3)[0] - 0.5)
     land = (y > top[None, :]) & (y < _WALL[1])
     under = y - top[None, :]
     slope = np.interp(np.arange(shape[1]), (296, 330, 420, 590), (0.22, 0.1, -0.02, -0.2))
@@ -209,10 +216,34 @@ def _headland(pic: Picture) -> None:
     tint = tones(0.5 + slope[None, :] - 0.012 * under, SCRUB, grain, 0.24, steps=9)
     pic.paint(land & green, mix(tint, AIR, 0.22))
 
-    small = _temple()
-    pic.stamp(small, 392, round(top[424]) - small.shape[0] + 3)
-    for cx, tall in ((372, 34), (381, 25), (466, 29), (482, 22), (491, 27)):
+    _precinct(pic, top)
+
+
+def _precinct(pic: Picture, top: Array) -> None:
+    """What stands on the cape (its edge is ``top``): the temple, cypresses, scrub at its foot."""
+    temple = _hazed(corner_temple(AFTERNOON, 0.66), 0.1)
+    left, foot = 366, round(top[424]) + 8
+    for cx, tall in ((356, 38), (508, 36), (531, 30)):
         _far_cypress(pic, cx, round(top[cx]) + 2, tall)
+    y, x = grid(pic.shape)
+    under = y - np.interp(x[0], (374, 428, 500), (foot - 3, foot - 6, foot - 1))[None, :]
+    pic.shade((x > 428) & (x < 508) & (under > 0) & (under < 4), 0.34)      # its own shade
+    pic.stamp(temple, left, foot - temple.shape[0])
+    dice = rng("precinct")
+    for _ in range(26):
+        cx, size = dice.uniform(330, 536), dice.uniform(1.6, 3.6)
+        if 398 < cx < 424:                                                  # the way to the door
+            continue
+        low = np.interp(cx, (374, 428, 500), (foot - 2, foot - 4, foot)) \
+            if 374 < cx < 500 else top[round(cx)] + 2
+        part, cut_x, cut_y = pic.cut(cx - 6, low - 5, 13, 7)
+        bush = dome(part.shape, cx - cut_x, low - cut_y, 1.5 * size, size, size)
+        part.paint((bush > 0.3) & (grid(part.shape)[0] < low - cut_y),
+                   mix(tones(light(bush, 1.2) - 0.3, SCRUB, speckle(part.shape, "shrub", cx), 0.2,
+                             steps=8), AIR, 0.18))
+        pic.put(part, cut_x, cut_y)
+    _far_cypress(pic, 519, round(top[519]) + 4, 26)
+    _far_cypress(pic, 366, round(top[366]) + 4, 25)
 
 
 def _way_up(pic: Picture) -> None:
@@ -253,44 +284,6 @@ def _far_cypress(pic: Picture, x: float, foot: float, tall: float) -> None:
     color = tones(0.42 - 0.24 * aside, CYPRESS_SUN, grain, 0.16, steps=7)
     part.paint((np.abs(aside) < 1) & (up > 0) & (up < 1), mix(color, AIR, 0.2))
     pic.put(part, left, top)
-
-
-def _temple() -> Picture:
-    """The painted temple of the headland, small with distance: columns, a blue gable above."""
-    pic = Picture(66, 46)
-    left, right, floor = 5, 58, 43
-    for step in range(3):
-        pic.paint(_rows(pic, left - 3 + step, right + 5 - step, floor - step, 1),
-                  TEMPLE_STONE[3 - step])
-    base, eaves = floor - 3, floor - 25
-    pic.paint(_rows(pic, left + 2, right, eaves, base - eaves + 1), (92, 72, 92))   # the shady hall
-    pic.paint(_rows(pic, left + 13, right - 11, eaves, base - eaves + 1), (118, 90, 98))
-    for i in range(7):
-        x = left + round(i * 8.2)
-        for dx, value in enumerate((0.9, 0.98, 0.7, 0.4)):
-            pic.paint(_rows(pic, x + dx, x + dx + 1, eaves, base - eaves + 1),
-                      tones(value, TEMPLE_STONE, shape=pic.shape))
-        pic.paint(_rows(pic, x - 1, x + 5, eaves - 1, 1), TEMPLE_STONE.glow)
-    pic.paint(_rows(pic, left - 1, right + 1, eaves - 4, 3), TEMPLE_STONE.light)
-    for i in range(14):                                             # triglyphs under a red band
-        pic.paint(_rows(pic, left + 4 * i, left + 4 * i + 2, eaves - 7, 3), (88, 108, 142))
-        pic.paint(_rows(pic, left + 4 * i + 2, left + 4 * i + 4, eaves - 7, 3), TEMPLE_STONE.glow)
-    pic.paint(_rows(pic, left - 1, right + 1, eaves - 8, 1), (172, 84, 70))
-    for row in range(9):                                            # the gable
-        half = 30 - row * 3.3
-        middle = (left + right) / 2
-        color = TEMPLE_STONE.light if row in (0, 8) else (86, 104, 140)
-        pic.paint(_rows(pic, middle - half, middle + half, eaves - 9 - row, 1), color)
-        pic.paint(_rows(pic, middle - half, middle - half + 4, eaves - 9 - row, 1),
-                  TEMPLE_STONE.glow)
-        pic.paint(_rows(pic, middle + half - 4, middle + half, eaves - 9 - row, 1),
-                  TEMPLE_STONE.mid)
-    return _hazed(pic, 0.14)
-
-
-def _rows(pic: Picture, left: float, right: float, top: int, tall: int) -> Array:
-    y, x = grid(pic.shape)
-    return (x > left) & (x < right) & (y > top) & (y < top + tall)
 
 
 def _grove(pic: Picture) -> None:

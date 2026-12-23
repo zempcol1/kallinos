@@ -63,12 +63,12 @@ def app_icon(size: int) -> pygame.Surface:
         t = y / (n - 1) * (len(_ICON_SKY) - 1)
         i = min(int(t), len(_ICON_SKY) - 2)
         pygame.draw.line(surf, lerp(_ICON_SKY[i], _ICON_SKY[i + 1], t - i), (0, y), (n, y))
-    surf.blit(portrait(PLAYER_LOOK, factor=1), (0, 1))
+    surf.blit(portrait(PLAYER_LOOK), (0, 0))
     # Round the corners, then frame in gold
     shape = pygame.Surface((n, n), pygame.SRCALPHA)
-    pygame.draw.rect(shape, (255, 255, 255, 255), shape.get_rect(), border_radius=6)
+    pygame.draw.rect(shape, (255, 255, 255, 255), shape.get_rect(), border_radius=9)
     surf.blit(shape, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    pygame.draw.rect(surf, _ICON_FRAME, surf.get_rect(), 1, border_radius=6)
+    pygame.draw.rect(surf, _ICON_FRAME, surf.get_rect(), 2, border_radius=9)
     if size % n == 0:
         return pygame.transform.scale(surf, (size, size))   # crisp pixels
     return pygame.transform.smoothscale(surf, (size, size))

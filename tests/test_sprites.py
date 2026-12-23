@@ -17,8 +17,9 @@ from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_dress import OUTFITS
+from systems.sprites.portrait_faces import FACES
 from systems.sprites.portrait_hair import HAIR
-from systems.sprites.portraits import FACES, LIDS, MOUTHS, PORTRAIT_SCALE
+from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
@@ -101,7 +102,7 @@ def test_portraits_talk_and_blink(face, bearded):
     for mouth in range(MOUTHS):
         for lids in range(LIDS):
             bust = portrait(look, mouth, lids)
-            assert bust.get_size() == (PORTRAIT_SIZE * PORTRAIT_SCALE,) * 2
+            assert bust.get_size() == (PORTRAIT_SIZE,) * 2
             frames.add(pygame.image.tobytes(bust, "RGBA"))
     assert len(frames) == MOUTHS * LIDS     # every step looks different
 

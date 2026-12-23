@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pygame
 import pytest
 
 import settings as s
+from entities.npc import NPC
+from systems import content
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
@@ -21,6 +25,10 @@ from systems.sprites.portrait_faces import FACES
 from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
+from systems.sprites.vase_dress import OUTFITS as VASE_OUTFITS
+from systems.sprites.vase_hair import HAIR as VASE_HAIR
+from systems.sprites.vase_portraits import vase_portrait
+from systems.sprites.vase_profiles import MOODS
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
@@ -115,6 +123,43 @@ def test_portraits_wear_everything(hair_style, outfit):
     for extras in ({}, {"headband": (180, 60, 50), "charm": True}, {"wreath": True}):
         look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, **extras)
         assert has_pixels(portrait(look))
+
+
+def _speakers() -> dict[str, Look]:
+    """Everybody who talks: the player and the people on the maps."""
+    looks = {"Kallinos": PLAYER_LOOK}
+    for path in sorted(Path(s.DATA_DIR, "maps").glob("*.json")):
+        for npc in content.load_map(path.stem).get("npcs", []):
+            looks.setdefault(npc["name"], NPC.from_data(npc).look)
+    return looks
+
+
+def _fills_its_frame(bust: pygame.Surface) -> bool:
+    solid = pygame.mask.from_surface(bust.convert_alpha()).count()
+    return bust.get_size() == (PORTRAIT_SIZE,) * 2 and solid == PORTRAIT_SIZE ** 2
+
+
+@pytest.mark.parametrize("look", _speakers().values(), ids=_speakers())
+def test_vase_portraits_talk_and_blink(look):
+    busts = [vase_portrait(look, mouth, lids) for mouth in range(MOUTHS) for lids in range(LIDS)]
+    assert all(_fills_its_frame(bust) for bust in busts)
+    assert len({pygame.image.tobytes(bust, "RGB") for bust in busts}) == len(busts)
+
+
+@pytest.mark.parametrize("bearded", (False, True))
+@pytest.mark.parametrize("hair_style", sorted(HAIR))
+@pytest.mark.parametrize("outfit", sorted(OUTFITS))
+def test_vase_portraits_wear_everything(outfit, hair_style, bearded):
+    look = Look(tunic=(80, 130, 200), hair_style=hair_style, outfit=outfit, bearded=bearded,
+                headband=(180, 60, 50), charm=True, wreath=True)
+    assert hair_style in VASE_HAIR and outfit in VASE_OUTFITS
+    assert _fills_its_frame(vase_portrait(look))
+
+
+@pytest.mark.parametrize("mood", sorted(MOODS))
+def test_vase_portraits_show_moods(mood):
+    calm = pygame.image.tobytes(vase_portrait(PLAYER_LOOK), "RGB")
+    assert pygame.image.tobytes(vase_portrait(PLAYER_LOOK, mood=mood), "RGB") != calm
 
 
 def test_enemies_and_items():

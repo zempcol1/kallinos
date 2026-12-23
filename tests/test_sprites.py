@@ -30,11 +30,11 @@ from ui.widgets import font, wrap_text
 
 # One sensible size per object type, as used in the maps
 OBJECT_SIZES = {"temple_steps": (4, 2), "ash_altar": (3, 2), "votive_column": (1, 3),
-                "water_basin": (1, 2), "kore": (1, 2),
-                "household_altar": (1, 1), "wattle_gate": (2, 1), "farmhouse": (7, 6),
-                "terrace_wall": (8, 2), "stone_steps": (2, 2), "stone_bench": (2, 1),
-                "firewood": (2, 1), "donkey": (2, 2), "temple": (11, 10), "stone_wall": (8, 3),
-                "well": (2, 2), "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
+                "water_basin": (1, 2), "kore": (1, 2), "household_altar": (1, 1),
+                "wattle_gate": (2, 1), "farmhouse": (7, 6), "terrace_wall": (8, 2),
+                "stone_steps": (2, 2), "stone_bench": (2, 1), "firewood": (2, 1),
+                "donkey": (2, 2), "temple": (11, 10), "stone_wall": (8, 3), "well": (2, 2),
+                "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
                 "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3), "bush": (1, 1),
                 "boulder": (2, 2), "notice_board": (2, 2), "rug": (3, 2), "bed": (1, 2),
                 "table": (2, 1), "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2),

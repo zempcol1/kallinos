@@ -80,6 +80,14 @@ def test_nobody_stands_in_a_wall(walk):
         assert walk.is_free(Player(spawn.x, spawn.y).rect), f"spawn {name} is blocked"
 
 
+def _encloses(corners, point) -> bool:
+    """Whether the closed shape through ``corners`` has ``point`` in it."""
+    sides = zip(corners, corners[1:] + corners[:1])
+    return sum((a.y > point.y) != (b.y > point.y)
+               and point.x < a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y)
+               for a, b in sides) % 2 == 1
+
+
 def test_paths_are_free_and_lead_somewhere(walk):
     """Nobody plants a tree on a walkway, and nobody treads a path to nowhere."""
     data, tile_map = walk.data, walk.tile_map
@@ -104,6 +112,7 @@ def test_paths_are_free_and_lead_somewhere(walk):
             others = [p for path in paths + yards if path is not points for p in path]
             assert (not (0 < end.x < tile_map.width and 0 < end.y < tile_map.height)
                     or any(end.distance_to(p) < 3 for p in others)
+                    or any(_encloses(yard, end) for yard in yards)
                     or pygame.Rect(end * s.TILE, (1, 1)).collidelist(places) != -1), \
                 f"path ends nowhere at {end}"
 

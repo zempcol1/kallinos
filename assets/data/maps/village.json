@@ -10,14 +10,15 @@
   "player_start": [31, 41],
   "spawns": {
     "kallinos_house": {"x": 7, "y": 33, "facing": "down"},
-    "temple": {"x": 31.5, "y": 11.4, "facing": "down"}
+    "temple": {"x": 31.5, "y": 7.9, "facing": "down"}
   },
   "warps": [
     {"x": 7, "y": 32.9, "w": 1, "h": 0.35, "facing": "up", "to_map": "kallinos_house", "to_spawn": "door"},
-    {"x": 31.5, "y": 9.9, "w": 1, "h": 0.35, "facing": "up", "to_map": "temple", "to_spawn": "door"}
+    {"x": 31.5, "y": 7.7, "w": 1, "h": 0.35, "facing": "up", "to_map": "temple", "to_spawn": "door"}
   ],
   "paths": [
     {"width": 2.2, "points": [[32, 28], [31.6, 31], [31.2, 35], [31.4, 39], [31.8, 43], [31.6, 47]]},
+    {"kind": "slabs", "width": 2.4, "points": [[32, 9.9], [32, 11.6]]},
     {"kind": "slabs", "width": 2, "points": [[32, 17.2], [32, 19], [31.8, 21.4]]},
     {"width": 1.6, "points": [[-1, 25.6], [5, 24.6], [10, 24.7], [14, 24.4], [19, 24.6], [24, 24.8]]},
     {"width": 1.6, "points": [[41, 25.6], [45, 25.4], [50, 25.3], [56, 25.6], [60, 26.4], [65, 27.6]]},
@@ -32,7 +33,7 @@
     {"width": 1.0, "points": [[17.9, 23.4], [17.8, 24.6]]},
     {"width": 1.0, "points": [[50.9, 24.8], [50.8, 25.6]]},
     {"width": 1.0, "points": [[58.1, 24.8], [57.8, 26]]},
-    {"width": 1.0, "points": [[38.6, 13.2], [42, 12.8], [46, 12.2], [51.2, 12.15]]}
+    {"width": 1.0, "points": [[38, 13.4], [42, 13], [46, 12.3], [51.2, 12.15]]}
   ],
   "yards": [
     {"points": [[23.4, 24], [24.6, 21], [29, 20.4], [34.6, 20.6], [40.6, 22.4], [42.4, 25.4], [39.6, 28.4], [33, 29.4], [26.4, 28.4], [23.6, 26.4]]},
@@ -56,7 +57,7 @@
     {"type": "ash_altar", "x": 27, "y": 11.6, "w": 3, "h": 2, "examine": ["Last night's ash is still warm. Athena gets the smoke, the village gets the meat.", "Both sides are happy with this."]},
     {"type": "bronze_tripod", "x": 25.2, "y": 9.4, "w": 1, "h": 2, "examine": ["A bronze tripod. The inscription thanks Athena for a wrestling match.", "It does not say who lost."]},
     {"type": "bronze_tripod", "x": 37.8, "y": 9.4, "w": 1, "h": 2, "variant": 1},
-    {"type": "votive_column", "x": 39.4, "y": 10.4, "w": 1, "h": 3, "examine": ["A sphinx on a column. She looks as if she knows the answer and is not going to tell."]},
+    {"type": "votive_column", "x": 39.4, "y": 9.7, "w": 1, "h": 3, "examine": ["A sphinx on a column. She looks as if she knows the answer and is not going to tell."]},
     {"type": "kore", "x": 24, "y": 11.2, "w": 1, "h": 2, "examine": ["A painted maiden, smiling at something behind you.", "There is nothing behind you."]},
     {"type": "water_basin", "x": 34.8, "y": 12.6, "w": 1, "h": 2, "examine": ["Clean hands for the goddess. Kallinos looks at his. This may take a while."]},
     {"type": "cypress", "x": 22.6, "y": 3.6, "w": 2, "h": 5},

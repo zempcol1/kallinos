@@ -130,7 +130,7 @@ def test_ground_types_draw(tile_id):
     kind = GROUND_TYPES[tile_id]
     for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
         for roll in range(5):
-            assert kind.draw(surround, roll).get_size() == (s.SCALED_TILE, s.SCALED_TILE)
+            assert kind.draw(surround, roll).get_size() == (s.TILE, s.TILE)
 
 
 def test_tiles_icons_and_scenes():

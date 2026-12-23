@@ -388,7 +388,7 @@ FALL_GRAVITY = 0.004            # px per ms²
 def _drop(run: ScriptRunner, who: str, tiles: float) -> Wait:
     """Fall onto the current spot from ``tiles`` above it (out of a tree, off a roof)."""
     actor: Character = run.actor(who)
-    actor.lift = tiles * s.SCALED_TILE
+    actor.lift = tiles * s.TILE
     speed = 0.0
 
     def tick(dt: float) -> bool:

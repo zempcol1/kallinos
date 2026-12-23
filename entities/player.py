@@ -14,7 +14,7 @@ from systems.sprites import PLAYER_LOOK
 class Player(Character):
     """The player character on the exploration map."""
 
-    REACH = s.SCALED_TILE // 2   # how far in front of the feet interactions reach
+    REACH = s.TILE // 2   # how far in front of the feet interactions reach
     DIAGONAL_GRACE_MS = 90       # keep a diagonal facing while one key is let go first
     DIAGONAL = 0.7071            # 1/sqrt(2): diagonal steps are no faster than straight ones
     CRIT_CHANCE = 0.06

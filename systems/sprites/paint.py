@@ -1,0 +1,275 @@
+"""Painting at canvas size: height fields lit by one sun, noise textures, soft outlines.
+
+The tools for everything drawn on the single pixel grid (see ``settings.TILE``). A sprite
+is a :class:`Picture`: numpy arrays of color and coverage in canvas pixels. A shape is
+painted by saying where it is (a mask), how it bulges (a height field) and what it is
+made of (a :class:`~systems.sprites.palette.Ramp`); the light is the same for everyone::
+
+    pic = Picture(48, 40)
+    stone = dome(pic.shape, 24, 26, 20, 13, 9) + 2 * noise(pic.shape, 6, "stone")
+    pic.paint(stone > 0.5, tones(light(stone), STONE, grain=speckle(pic.shape, "stone")))
+    pic.outline()
+    sprite = pic.surface()
+
+Arrays are indexed ``[y, x]``; ``shape`` is always ``(height, width)``.
+"""
+
+from __future__ import annotations
+
+import zlib
+from collections.abc import Sequence
+
+import numpy as np
+import pygame
+
+from systems.sprites.palette import Ramp
+
+Shape = tuple[int, int]
+Array = np.ndarray
+
+SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little in front
+AMBIENT = 0.34                  # brightness of a face turned away from the sun
+TONE_STEPS = 9                  # brightness levels a ramp is painted in
+
+
+def rng(*parts: object) -> np.random.Generator:
+    """A deterministic generator, so a sprite looks the same every run."""
+    return np.random.default_rng(zlib.crc32("|".join(map(str, parts)).encode()))
+
+
+# ── Fields ───────────────────────────────────────────────────────────────────
+
+def grid(shape: Shape) -> tuple[Array, Array]:
+    """The (y, x) coordinates of every pixel's center."""
+    y, x = np.mgrid[0:shape[0], 0:shape[1]]
+    return y + 0.5, x + 0.5
+
+
+def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Array:
+    """Smooth random hills between 0 and 1; ``cell`` is their size in px, or (tall, wide)."""
+    tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
+    rows, columns = int(shape[0] / tall) + 2, int(shape[1] / wide) + 2
+    knots = rng("noise", *seed).random((rows, columns))
+    y, x = np.arange(shape[0]) / tall, np.arange(shape[1]) / wide
+    iy, ix = y.astype(int), x.astype(int)
+    fy, fx = y - iy, x - ix
+    fy, fx = (fy * fy * (3 - 2 * fy))[:, None], (fx * fx * (3 - 2 * fx))[None, :]
+    top = knots[np.ix_(iy, ix)] * (1 - fx) + knots[np.ix_(iy, ix + 1)] * fx
+    bottom = knots[np.ix_(iy + 1, ix)] * (1 - fx) + knots[np.ix_(iy + 1, ix + 1)] * fx
+    return top * (1 - fy) + bottom * fy
+
+
+def fractal(shape: Shape, cell: float | tuple[float, float], *seed: object,
+            octaves: int = 3) -> Array:
+    """Noise with finer and finer detail on top, still between 0 and 1."""
+    tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
+    total, weight, strength = np.zeros(shape), 0.0, 1.0
+    for octave in range(octaves):
+        size = (max(1.0, tall / 2 ** octave), max(1.0, wide / 2 ** octave))
+        total += strength * noise(shape, size, octave, *seed)
+        weight += strength
+        strength *= 0.5
+    return total / weight
+
+
+def speckle(shape: Shape, *seed: object, stretch: Shape = (1, 1)) -> Array:
+    """Fine grain around 0 (-1 to 1): dabs of ``stretch`` (tall, wide) px, e.g. blades, fibres."""
+    tall, wide = stretch
+    source = rng("speckle", *seed).random((shape[0] + tall, shape[1] + wide))
+    smeared = np.zeros(shape)
+    for dy in range(tall):
+        for dx in range(wide):
+            smeared = np.maximum(smeared, source[dy:dy + shape[0], dx:dx + shape[1]]
+                                 * (1 - 0.18 * (dy + dx)))
+    spread = smeared.max() - smeared.min()
+    return (smeared - smeared.min()) / (spread or 1) * 2 - 1
+
+
+def blur(field: Array, radius: int) -> Array:
+    """A soft box blur, twice; edges count as more of the same."""
+    result = field.astype(float)
+    for axis in (0, 1, 0, 1):
+        padding = [(0, 0), (0, 0)]
+        padding[axis] = (radius + 1, radius)
+        summed = np.cumsum(np.pad(result, padding, mode="edge"), axis=axis)
+        size = 2 * radius + 1
+        result = (np.take(summed, range(size, summed.shape[axis]), axis)
+                  - np.take(summed, range(summed.shape[axis] - size), axis)) / size
+    return result
+
+
+# ── Shapes ───────────────────────────────────────────────────────────────────
+
+def polygon(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
+    """The pixels inside a polygon of (x, y) points."""
+    y, x = grid(shape)
+    inside = np.zeros(shape, bool)
+    for (x0, y0), (x1, y1) in zip(points, [*points[1:], points[0]]):
+        if y0 != y1:
+            crosses = (y0 > y) != (y1 > y)
+            inside ^= crosses & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+    return inside
+
+
+def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:
+    """The pixels of an upright rectangle."""
+    py, px = grid(shape)
+    return (px > x) & (px < x + w) & (py > y) & (py < y + h)
+
+
+def dome(shape: Shape, cx: float, cy: float, rx: float, ry: float, height: float = 1.0) -> Array:
+    """A height field bulging like half a ball (0 outside its ellipse)."""
+    y, x = grid(shape)
+    return height * np.sqrt(np.clip(1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2, 0, 1))
+
+
+def limb(shape: Shape, points: Sequence[tuple[float, float, float]]) -> Array:
+    """A tapering round branch or arm through (x, y, radius) points, as a height field."""
+    y, x = grid(shape)
+    field = np.zeros(shape)
+    for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
+        dx, dy = x1 - x0, y1 - y0
+        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
+        radius = r0 + (r1 - r0) * along
+        away = np.hypot(x - x0 - along * dx, y - y0 - along * dy)
+        field = np.maximum(field, np.sqrt(np.clip(radius ** 2 - away ** 2, 0, None)))
+    return field
+
+
+def distance(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
+    """How far every pixel is from a line through (x, y) points."""
+    y, x = grid(shape)
+    nearest = np.full(shape, np.inf)
+    for (x0, y0), (x1, y1) in zip(points, points[1:] or points):
+        dx, dy = x1 - x0, y1 - y0
+        along = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
+        nearest = np.minimum(nearest, np.hypot(x - x0 - along * dx, y - y0 - along * dy))
+    return nearest
+
+
+def grow(mask: Array, pixels: int = 1) -> Array:
+    """The mask with its border moved outwards (no diagonal steps)."""
+    for _ in range(pixels):
+        padded = np.pad(mask, 1)
+        mask = (padded[1:-1, 1:-1] | padded[:-2, 1:-1] | padded[2:, 1:-1]
+                | padded[1:-1, :-2] | padded[1:-1, 2:])
+    return mask
+
+
+def shrink(mask: Array, pixels: int = 1) -> Array:
+    """The mask with its border moved inwards; the picture's edge counts as outside."""
+    for _ in range(pixels):
+        padded = np.pad(mask, 1)
+        mask = (padded[1:-1, 1:-1] & padded[:-2, 1:-1] & padded[2:, 1:-1]
+                & padded[1:-1, :-2] & padded[1:-1, 2:])
+    return mask
+
+
+# ── Light and color ──────────────────────────────────────────────────────────
+
+def light(height: Array, relief: float = 1.0) -> Array:
+    """How bright the sun makes a height field, 0 to 1; flat ground is about 0.7."""
+    down, right = np.gradient(height * relief)
+    length = np.sqrt(down ** 2 + right ** 2 + 1)
+    facing = (-right * SUN[0] - down * SUN[1] + SUN[2]) / length
+    return np.clip(AMBIENT + (1 - AMBIENT) * facing, 0, 1)
+
+
+def tones(brightness: Array | float, colors: Ramp, grain: Array | None = None,
+          texture: float = 0.12, steps: int = TONE_STEPS, shape: Shape | None = None) -> Array:
+    """Colors of a material at a brightness: 0 is its deep tone, 0.5 the middle, 1 the glow.
+
+    ``grain`` (-1 to 1, see :func:`speckle`) is worked in by ``texture`` before the
+    brightness is cut into ``steps`` levels, so texture is made of tones of the ramp.
+    """
+    value = np.broadcast_to(np.asarray(brightness, float), shape) if shape else \
+        np.asarray(brightness, float)
+    if grain is not None:
+        value = value + grain * texture
+    value = np.round(np.clip(value, 0, 1) * (steps - 1)) / (steps - 1)
+    stops = np.linspace(0, 1, len(colors))
+    channels = [np.interp(value, stops, [color[i] for color in colors]) for i in range(3)]
+    return np.stack(channels, axis=-1)
+
+
+def mix(a: Array | Sequence[float], b: Array | Sequence[float], share: Array | float) -> Array:
+    """Blend two pictures or colors; ``share`` 0 is all ``a``, 1 all ``b``."""
+    share = np.asarray(share, float)
+    if share.ndim == 2:
+        share = share[..., None]
+    return np.asarray(a, float) * (1 - share) + np.asarray(b, float) * share
+
+
+class Picture:
+    """A sprite being painted: ``color`` (h, w, 3) and ``alpha`` (h, w), 0 to 255 and 0 to 1."""
+
+    def __init__(self, width: int, height: int) -> None:
+        self.shape: Shape = (height, width)
+        self.color: Array = np.zeros((height, width, 3))
+        self.alpha: Array = np.zeros((height, width))
+
+    @property
+    def mask(self) -> Array:
+        """Where something has been painted."""
+        return self.alpha > 0.5
+
+    def paint(self, where: Array, color: Array | Sequence[float], opacity: float = 1.0) -> None:
+        """Lay a color (one, or a picture of them) over the masked pixels.
+
+        ``opacity`` below 1 tints what is there already.
+        """
+        cover = where.astype(float) * opacity
+        self.color = mix(self.color, np.broadcast_to(np.asarray(color, float), self.color.shape),
+                         np.where(self.alpha > 0, cover, where.astype(float)))
+        self.alpha = np.maximum(self.alpha, cover)
+
+    def shade(self, where: Array, amount: Array | float,
+              tint: Sequence[float] = (46, 34, 62)) -> None:
+        """Let a cool shadow fall on what is painted (``amount`` 0 to 1)."""
+        self.color = mix(self.color, tint, np.asarray(amount, float) * where)
+
+    def outline(self, strength: float = 0.55, lit: float = 0.3) -> None:
+        """Darken the rim in the sprite's own colors: soft towards the light, firm away from it.
+
+        Drawn on the shape itself, so sprites don't grow. No black lines anywhere.
+        """
+        solid = np.pad(self.mask, 1)
+        inside = solid[1:-1, 1:-1]
+        away = inside & (~solid[2:, 1:-1] | ~solid[1:-1, 2:])
+        towards = inside & ~away & (~solid[:-2, 1:-1] | ~solid[1:-1, :-2])
+        self.shade(away, strength, (30, 20, 34))
+        self.shade(towards, lit, (30, 20, 34))
+
+    def stamp(self, other: Picture, x: int, y: int, flip: bool = False) -> None:
+        """Lay another picture over this one, clipped at the edges."""
+        color, alpha = other.color, other.alpha
+        if flip:
+            color, alpha = color[:, ::-1], alpha[:, ::-1]
+        top, left = max(0, y), max(0, x)
+        bottom, right = min(self.shape[0], y + alpha.shape[0]), min(self.shape[1],
+                                                                    x + alpha.shape[1])
+        if top >= bottom or left >= right:
+            return
+        here = np.s_[top:bottom, left:right]
+        there = np.s_[top - y:bottom - y, left - x:right - x]
+        cover = alpha[there]
+        self.color[here] = mix(self.color[here], color[there], cover)
+        self.alpha[here] = np.maximum(self.alpha[here], cover)
+
+    def surface(self) -> pygame.Surface:
+        """The finished sprite."""
+        height, width = self.shape
+        pixels = np.dstack((np.clip(self.color, 0, 255), np.clip(self.alpha, 0, 1) * 255))
+        surf = pygame.image.frombytes(np.round(pixels).astype(np.uint8).tobytes(),
+                                      (width, height), "RGBA")
+        return surf.convert_alpha() if pygame.display.get_surface() else surf
+
+
+def picture_of(surf: pygame.Surface) -> Picture:
+    """A surface as a picture, to paint on it further."""
+    width, height = surf.get_size()
+    pixels = np.frombuffer(pygame.image.tobytes(surf, "RGBA"), np.uint8)
+    pixels = pixels.reshape(height, width, 4).astype(float)
+    result = Picture(width, height)
+    result.color, result.alpha = pixels[..., :3].copy(), pixels[..., 3] / 255
+    return result

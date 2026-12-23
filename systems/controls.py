@@ -19,6 +19,7 @@ INTERACT = (pygame.K_e, pygame.K_RETURN)                  # on the map (Space st
 CANCEL = (pygame.K_ESCAPE,)
 BACK = (*CANCEL, pygame.K_BACKSPACE)                      # one step back inside menus
 MUTE = (pygame.K_m,)
+FULLSCREEN = (pygame.K_F11,)
 
 
 def pressed_keys(events: Iterable[pygame.event.Event]) -> list[int]:

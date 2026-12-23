@@ -22,15 +22,15 @@ class ItemPickup:
                  color: tuple[int, int, int]) -> None:
         self.item_id = item_id
         self.world_id = f"{item_id}@{tile_x},{tile_y}"
-        self.x = tile_x * s.SCALED_TILE + s.SCALED_TILE // 2
-        self.y = tile_y * s.SCALED_TILE + s.SCALED_TILE // 2
+        self.x = tile_x * s.TILE + s.TILE // 2
+        self.y = tile_y * s.TILE + s.TILE // 2
         self.color = color  # Fallback when the item has no sprite
         self.collected = False
         self._bob_timer = 0.0
 
     @property
     def rect(self) -> pygame.Rect:
-        size = int(s.SCALED_TILE * 0.5)
+        size = int(s.TILE * 0.5)
         return pygame.Rect(
             self.x - size // 2,
             self.y - size // 2,
@@ -42,7 +42,7 @@ class ItemPickup:
         return self.rect.bottom
 
     def interaction_rect(self) -> pygame.Rect:
-        return self.rect.inflate(s.SCALED_TILE // 2, s.SCALED_TILE // 2)
+        return self.rect.inflate(s.TILE // 2, s.TILE // 2)
 
     # ── Interactable ─────────────────────────────────────────────────────────
 

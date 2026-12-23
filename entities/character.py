@@ -23,9 +23,9 @@ class Character:
 
     DIAGONAL_RATIO = 0.4   # a look/move counts as diagonal when the minor axis is this big
 
-    FOOT_WIDTH = s.SCALED_TILE // 2
-    FOOT_HEIGHT = s.SCALED_TILE * 5 // 16
-    FOOT_INSET = s.SCALED_TILE // 12   # gap between the feet and the tile's bottom edge
+    FOOT_WIDTH = s.TILE // 2
+    FOOT_HEIGHT = s.TILE * 5 // 16
+    FOOT_INSET = s.TILE // 12   # gap between the feet and the tile's bottom edge
 
     def __init__(self, tile_x: int, tile_y: int, look: Look) -> None:
         self.width = self.FOOT_WIDTH
@@ -41,8 +41,8 @@ class Character:
 
     def tile_position(self, tile_x: int, tile_y: int) -> tuple[float, float]:
         """World position of the feet when standing on a tile, near its bottom edge."""
-        return (tile_x * s.SCALED_TILE + s.SCALED_TILE // 2,
-                (tile_y + 1) * s.SCALED_TILE - self.FOOT_INSET - self.height // 2)
+        return (tile_x * s.TILE + s.TILE // 2,
+                (tile_y + 1) * s.TILE - self.FOOT_INSET - self.height // 2)
 
     def place(self, tile_x: int, tile_y: int) -> None:
         """Stand on a tile (and forget about any path)."""

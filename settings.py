@@ -4,8 +4,10 @@ import os
 import sys
 
 # ── Display ──────────────────────────────────────────────────────────────────
-SCREEN_WIDTH = 800
-SCREEN_HEIGHT = 600
+# The canvas everything is drawn on. The window shows it enlarged by a whole number
+# (2 = full HD, see game/display.py), so all art shares one pixel size.
+SCREEN_WIDTH = 960
+SCREEN_HEIGHT = 540
 FPS = 60
 GAME_TITLE = "Kallinos — Rise of a Mortal"
 GAME_VERSION = "v0.1.2"
@@ -13,13 +15,16 @@ START_MAP = "tutorial"
 HOME_MAP = "kallinos_house"     # where a save wakes up whose map no longer exists
 
 # ── Tile / Map ───────────────────────────────────────────────────────────────
-TILE_SIZE = 16          # Logical tile size in pixels
-SCALE = 3               # Render scale (16 × 3 = 48px on screen)
-SCALED_TILE = TILE_SIZE * SCALE   # 48
-PLAYER_SPEED = 120      # Pixels per second (at scale)
+TILE = 32               # A map tile in canvas pixels
+PLAYER_SPEED = 84       # Canvas pixels per second
 WALK_FRAME_MS = 150     # Walk-cycle frame duration (design.md)
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
-COMBAT_SCALE = 6        # Sprite scale in the combat view (2× exploration)
+
+# Art from before the single pixel grid: drawn for 16 px tiles and enlarged. New art is
+# drawn at canvas size and never scaled; these go once nothing uses them.
+TILE_SIZE = 16
+SCALE = TILE // TILE_SIZE
+COMBAT_SCALE = 4        # fighters
 
 # ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit

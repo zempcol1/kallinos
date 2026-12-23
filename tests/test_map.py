@@ -11,7 +11,7 @@ from systems.sprites.tiles import (
     CLAY_ID, EARTH_ID, GRASS_ID, PATH_ID, PLASTER_WALL_ID, WALL_TOP_ID,
 )
 
-T = s.SCALED_TILE
+T = s.TILE
 
 
 def make_map(**extra) -> TileMap:

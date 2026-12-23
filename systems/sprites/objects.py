@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import pygame
 
+import settings as s
 from systems.sprites import (
     furniture, house, nature, sanctuary, structures, temple, village,
 )
@@ -24,7 +25,8 @@ Shapes = list[tuple[str, Rect]]
 class ObjectType:
     """How one map object type looks and behaves.
 
-    All geometry is in logical pixels relative to the object's top-left.
+    All geometry is relative to the object's top-left, in units of ``pixel`` canvas
+    pixels: 1 for art on the single pixel grid, ``settings.SCALE`` for older art.
 
     Attributes:
         draw: ``(w, h, variant) -> scaled sprite``. Tiled types get ``(links, variant)``.
@@ -43,6 +45,10 @@ class ObjectType:
         frames: animation frames; with more than one, ``draw`` takes ``frame=``.
         frame_ms: how long each frame shows.
         light: ``(radius, color)`` of the light it casts around it (fires).
+        pixel: size of one art pixel. Types at 1 get a cast shadow in their own shape
+            (``shadow`` is not needed) and a foot that grows into the ground.
+        foot: what gathers around the base (see ``systems/terrain.py``): ``"grass"``
+            (whatever grows there), ``"litter"`` (fallen leaves) or None (stands on legs).
     """
 
     draw: Callable[..., pygame.Surface]
@@ -56,6 +62,8 @@ class ObjectType:
     frames: int = 1
     frame_ms: int = 150
     light: tuple[int, tuple[int, int, int]] | None = None
+    pixel: int = s.SCALE
+    foot: str | None = "grass"
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""

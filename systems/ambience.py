@@ -40,7 +40,7 @@ _BUTTERFLY_COLORS = ((248, 244, 228), (246, 210, 90), (232, 140, 72), (150, 170,
 _BUTTERFLY_FRAMES = (["W...W", "WWkWW", ".wkw."], [".WW", ".Wk", ".wk"])   # wings open, shut
 _BUTTERFLY_BODY = (60, 44, 36)
 _BUTTERFLY_SPEED = 0.06               # px per ms
-_BUTTERFLY_RANGE = s.SCALED_TILE * 2
+_BUTTERFLY_RANGE = s.TILE * 2
 _FLAP_MS = 110
 _POLLEN = 34                          # specks on screen on a sunny map
 _POLLEN_COLOR = (255, 236, 168)
@@ -81,7 +81,7 @@ class Ambience:
         for i in range(config.get("butterflies", 0) if homes else 0):
             home = homes[i * 3 % len(homes)]
             self._butterflies.append({
-                "home": home, "pos": [home[0], home[1] - s.SCALED_TILE],
+                "home": home, "pos": [home[0], home[1] - s.TILE],
                 "target": home, "color": _BUTTERFLY_COLORS[i % len(_BUTTERFLY_COLORS)],
                 "phase": self._rng.random() * 1000,
             })
@@ -166,7 +166,7 @@ class Ambience:
         self._leaves.append({
             "x": self._rng.uniform(crown.left, crown.right),
             "y": self._rng.uniform(crown.top, crown.bottom),
-            "ground": tree.depth + self._rng.uniform(-s.SCALED_TILE, s.SCALED_TILE * 0.5),
+            "ground": tree.depth + self._rng.uniform(-s.TILE, s.TILE * 0.5),
             "color": self._rng.choice(_LEAF_COLORS),
             "phase": self._rng.random() * math.tau,
             "rest": 0.0,
@@ -179,7 +179,7 @@ class Ambience:
         if dist < s.SCALE * 4:
             hx, hy = fly["home"]
             fly["target"] = (hx + self._rng.uniform(-_BUTTERFLY_RANGE, _BUTTERFLY_RANGE),
-                             hy - s.SCALED_TILE + self._rng.uniform(-_BUTTERFLY_RANGE / 2,
+                             hy - s.TILE + self._rng.uniform(-_BUTTERFLY_RANGE / 2,
                                                                      _BUTTERFLY_RANGE / 2))
             return
         step = _BUTTERFLY_SPEED * dt

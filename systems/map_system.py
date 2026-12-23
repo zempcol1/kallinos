@@ -65,11 +65,11 @@ class TileMap:
         self.warps: list[Warp] = [Warp(w, self._tile_rect(w)) for w in data.get("warps", [])]
 
         # Pixel dimensions at scale
-        self.pixel_width = self.width * s.SCALED_TILE
-        self.pixel_height = self.height * s.SCALED_TILE
+        self.pixel_width = self.width * s.TILE
+        self.pixel_height = self.height * s.TILE
 
         # Invisible walls just outside the map edges
-        w, h, t = self.pixel_width, self.pixel_height, s.SCALED_TILE
+        w, h, t = self.pixel_width, self.pixel_height, s.TILE
         self.collisions += [pygame.Rect(-t, -t, w + 2 * t, t), pygame.Rect(-t, h, w + 2 * t, t),
                             pygame.Rect(-t, 0, t, h), pygame.Rect(w, 0, t, h)]
 
@@ -87,8 +87,8 @@ class TileMap:
     def _tile_rect(r: dict) -> pygame.Rect:
         """Convert a {x, y, w, h} tile-unit dict (fractions allowed) into a pixel rect."""
         return pygame.Rect(
-            round(r["x"] * s.SCALED_TILE), round(r["y"] * s.SCALED_TILE),
-            round(r["w"] * s.SCALED_TILE), round(r["h"] * s.SCALED_TILE),
+            round(r["x"] * s.TILE), round(r["y"] * s.TILE),
+            round(r["w"] * s.TILE), round(r["h"] * s.TILE),
         )
 
     def spawn(self, name: str | None) -> Spawn:
@@ -101,7 +101,7 @@ class TileMap:
 
     def tile_at(self, x: float, y: float) -> int | None:
         """Ground tile id under a world position (None outside the map)."""
-        return self._tile_id(int(x // s.SCALED_TILE), int(y // s.SCALED_TILE))
+        return self._tile_id(int(x // s.TILE), int(y // s.TILE))
 
     def is_bare(self, x: float, y: float) -> bool:
         """Whether a world position is on dusty ground (footsteps kick up dust there)."""
@@ -124,7 +124,7 @@ class TileMap:
 
     def _draw_ground(self, ground: pygame.Surface, col: int, row: int) -> None:
         """One tile, which can depend on its neighbours and its position."""
-        spot = (col * s.SCALED_TILE, row * s.SCALED_TILE)
+        spot = (col * s.TILE, row * s.TILE)
         tile_id = self.ground[row][col]
         kind = GROUND_TYPES.get(tile_id)
         if kind is None:

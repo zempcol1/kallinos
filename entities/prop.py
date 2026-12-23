@@ -30,8 +30,8 @@ class Prop:
     SEE_THROUGH_ALPHA = 140
     HIDING_SHARE = 0.2            # covering this much of the player makes a prop fade
     GLOW_ALPHA = 160              # strongest golden glow (scripts set ``glow`` 0–1)
-    REACH = (int(s.SCALED_TILE * 1.4), s.SCALED_TILE)   # interaction margin (x, y)
-    PROMPT_LIFT = s.SCALED_TILE * 5 // 4                # prompt bubble height above the base
+    REACH = (int(s.TILE * 1.4), s.TILE)   # interaction margin (x, y)
+    PROMPT_LIFT = s.TILE * 5 // 4                # prompt bubble height above the base
     FRAME_OFFSET_MS = 7           # animation offset per pixel of x, so fires don't sync
     FLICKER = (1.0, 0.9, 0.96, 0.86)                    # firelight strength per frame
 

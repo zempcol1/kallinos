@@ -47,11 +47,12 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     """A grey-brown donkey with a rope halter, seen from the side.
 
     Variant 0 stretches over a wall to pull leaves, 1 stands and dozes; both look left,
-    2 and 3 are the same looking right.
+    2 and 3 are the same looking right. Given 3 tiles, variant 0 cranes its neck so far
+    that it reaches across a field wall; its body then fills the right two tiles.
     """
     pic = Picture(w * T, h * T)
     height, width = pic.shape
-    left, down = (width - 64) / 2, height - 64
+    left, down = width - 64, height - 64
     right = variant % 4 > 1
 
     def at(x: float, y: float) -> tuple[float, float]:
@@ -72,7 +73,10 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
 
     if eating:                                  # poll, nose
         poll, nose = (15 + tug, 14.5), (3 + 2 * tug, 11.5 + tug)
-        neck: Path = ((25, 33, 8), (20, 24, 6.4), (poll[0] + 1.5, poll[1] + 2, 4.6))
+        if w > 2:
+            poll, nose = (3.5 + tug, 17), (-9.5 + 2 * tug, 14.5 + tug)
+        neck: Path = ((25, 33, 8), ((poll[0] + 25) / 2, (poll[1] + 33) / 2, 6.3),
+                      (poll[0] + 1.5, poll[1] + 2, 4.7))
     else:
         poll, nose = (12, 20), (4.6, 32)
         neck = ((25, 33, 8), (18.5, 26, 6.2), (poll[0] + 1, poll[1], 4.6))
@@ -199,4 +203,5 @@ def _leaves_in_mouth(pic: Picture, mouth: tuple[float, float], right: bool, fram
 
 
 def donkey_footprint(w: int, h: int) -> list[Rect]:
-    return [((w * T - 64) // 2 + 16, h * T - 13, 42, 11)]
+    """The legs; for wide ones where the body of a donkey looking left stands."""
+    return [(w * T - 64 + 16, h * T - 13, 42, 11)]

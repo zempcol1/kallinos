@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, household, joinery, pottery, roofing, walls
@@ -33,7 +34,7 @@ GABLE_DEPTH = 84
 
 
 @cached
-def gabled_house(w: int = 6, h: int = 7, variant: int = 0, door: int = 2) -> object:
+def gabled_house(w: int = 6, h: int = 7, variant: int = 0, door: int = 2) -> pygame.Surface:
     """The best kept house, its painted gable to the street: careful people (6x7 tiles).
 
     ``door`` is the tile column of the door (2 or 3).

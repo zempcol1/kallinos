@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery, roofing, walls
@@ -53,7 +54,7 @@ _HORSE = (
 
 
 @cached
-def potters_house(w: int = 8, h: int = 6, variant: int = 0, door: int = 5) -> object:
+def potters_house(w: int = 8, h: int = 6, variant: int = 0, door: int = 5) -> pygame.Surface:
     """The potter's: his kiln, his open workshop and the house, side by side (8x6 tiles).
 
     ``door`` is the tile column of the door (5 or 6).

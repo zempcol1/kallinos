@@ -8,6 +8,7 @@ its foot, where people stand to look at them. The statue itself is in ``cult_sta
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery, wares
@@ -52,7 +53,7 @@ def _throw(pic: Picture, where: Array, right: int = 3, down: int = 3) -> None:
 # ── The hall ─────────────────────────────────────────────────────────────────
 
 @cached
-def column(w: int = 1, h: int = 4, variant: int = 0) -> object:
+def column(w: int = 1, h: int = 4, variant: int = 0) -> pygame.Surface:
     """An inner column: slimmer than the ones outside, on a slab of its own.
 
     It stands in the half-dark; a fire warms its right side on even variants, its left on odd.
@@ -90,7 +91,7 @@ _WOVEN = ("#.###.#...#....", "#######..###...", "#.###.#.#.#.#..", "##.#.##...#.
 
 
 @cached
-def temple_curtain(w: int = 5, h: int = 5, variant: int = 0) -> object:
+def temple_curtain(w: int = 5, h: int = 5, variant: int = 0) -> pygame.Surface:
     """The great curtain behind the goddess: wine-red wool with a woven border, on a bronze rod."""
     pic = Picture(w * T, h * T)
     seed = ("curtain", variant)
@@ -151,7 +152,7 @@ def temple_curtain(w: int = 5, h: int = 5, variant: int = 0) -> object:
 # ── Before the goddess ───────────────────────────────────────────────────────
 
 @cached
-def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> object:
+def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The table of the goddess: painted marble on carved feet, with today's gifts on it."""
     pic = Picture(w * T, h * T)
     seed = ("trapeza", variant)
@@ -279,7 +280,7 @@ def _stand(w: int, h: int, variant: int) -> Picture:
 
 
 @cached
-def brazier(w: int = 1, h: int = 3, variant: int = 0, frame: int = 0) -> object:
+def brazier(w: int = 1, h: int = 3, variant: int = 0, frame: int = 0) -> pygame.Surface:
     """A bronze fire bowl on three lion's feet; it burns day and night."""
     pic, _, _ = _stand(w, h, variant).cut(0, 0, w * T, h * T)
     cx, rim = w * T / 2, h * T - 41.0
@@ -299,7 +300,7 @@ def brazier_footprint(w: int, h: int) -> Rects:
 # ── What people have given ───────────────────────────────────────────────────
 
 @cached
-def wall_gifts(w: int = 2, h: int = 4, variant: int = 0) -> object:
+def wall_gifts(w: int = 2, h: int = 4, variant: int = 0) -> pygame.Surface:
     """Gifts on the wall: 0 old shields, 1 wreaths from the games, 2 painted tablets, 3 an oar."""
     pic = Picture(w * T, h * T)
     paint = (_shields, _wreaths, _tablets, _oar)[variant % 4]
@@ -462,7 +463,7 @@ _WEAVE = ("#.#", "###", ".#.", "...", "#..", "##.", ".##", "...", ".#.", "###", 
 
 
 @cached
-def peplos_stand(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def peplos_stand(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The robe the women of the village are weaving for the goddess, on a wooden stand."""
     pic = Picture(w * T, h * T)
     seed = ("peplos", variant)
@@ -526,7 +527,7 @@ _SMALL_GIFTS = (
 
 
 @cached
-def small_bronzes(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def small_bronzes(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A low stone shelf of small gifts: a horse, a bull, a wrestler, a clay foot that healed."""
     pic = Picture(w * T, h * T)
     seed = ("small gifts", variant)
@@ -568,7 +569,7 @@ def bench_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def offering_chest(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def offering_chest(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A chest with a slot in its lid, for whoever has a coin to spare; a few lie beside it."""
     pic = Picture(w * T, h * T)
     seed = ("offering chest", variant)

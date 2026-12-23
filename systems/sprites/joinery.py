@@ -7,6 +7,7 @@ the :class:`~systems.sprites.paint.Picture` of the thing they belong to.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites.masonry import Links, outline_tile
@@ -263,7 +264,7 @@ def _weave(pic: Picture, x0: float, x1: float, foot: float, tall: float, *seed: 
 
 
 @cached
-def fence(links: Links, variant: int = 0) -> object:
+def fence(links: Links, variant: int = 0) -> pygame.Surface:
     """One tile of a wattle fence; ``links`` say where its neighbours are."""
     pic = Picture(T, T)
     shape = pic.shape
@@ -333,7 +334,7 @@ def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:
 
 
 @cached
-def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """Two rough posts and a leaf woven of withies: 0 pushed open towards the yard, 1 shut."""
     pic = Picture(w * T, h * T)
     seed = ("gate", variant)

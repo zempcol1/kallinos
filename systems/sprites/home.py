@@ -7,6 +7,7 @@ shows its front and a little of its top; its feet are at the lower edge of its t
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery
@@ -56,7 +57,7 @@ def _pole(pic: Picture, points: list[tuple[float, float, float]], *seed: object)
 # ── Beds ─────────────────────────────────────────────────────────────────────
 
 @cached
-def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
+def bed(w: int = 2, h: int = 3, variant: int = 0) -> pygame.Surface:
     """A corded bed with a straw mattress, its head at the wall.
 
     Even variants belong to a boy who has just jumped out of it; odd ones were made at sunrise.
@@ -213,7 +214,7 @@ def bed_footprint(w: int, h: int) -> Rects:
 # ── Shelves ──────────────────────────────────────────────────────────────────
 
 @cached
-def shelf(w: int = 3, h: int = 3, variant: int = 0) -> object:
+def shelf(w: int = 3, h: int = 3, variant: int = 0) -> pygame.Surface:
     """Open shelves: the good cups on top, bowls and cheese within reach, the heavy jars below."""
     pic = Picture(w * T, h * T)
     seed = ("shelf", variant)
@@ -396,7 +397,7 @@ def shelf_footprint(w: int, h: int) -> Rects:
 # ── Table and stool ──────────────────────────────────────────────────────────
 
 @cached
-def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def table(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A low table on three legs. Even variants are laid: barley bread, olives, a cup."""
     pic = Picture(w * T, h * T)
     seed = ("table", variant)
@@ -459,7 +460,7 @@ def table_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def stool(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A stool: even variants have a seat of dyed cord, odd ones are a slab on three legs."""
     pic = Picture(w * T, h * T)
     seed = ("stool", variant)
@@ -503,7 +504,7 @@ def stool_footprint(w: int, h: int) -> Rects:
 # ── The chest ────────────────────────────────────────────────────────────────
 
 @cached
-def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> object:
+def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> pygame.Surface:
     """The painted chest of the bride: closed while something is hidden in it, open afterwards."""
     pic = Picture(w * T, h * T)
     seed = ("chest", variant)
@@ -605,7 +606,7 @@ def chest_footprint(w: int, h: int) -> Rects:
 # ── Stores and tools ─────────────────────────────────────────────────────────
 
 @cached
-def grain_jars(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def grain_jars(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The year's barley: two tall jars with lids and a sack that is still full."""
     pic = Picture(w * T, h * T)
     seed = ("grain", variant)
@@ -627,7 +628,7 @@ def grain_jars_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def quern(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The hand mill: a stone hollowed by years of rubbing, barley on one side, flour below."""
     pic = Picture(w * T, h * T)
     seed = ("quern", variant)
@@ -690,7 +691,7 @@ _HORSE = (
 
 
 @cached
-def toys(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def toys(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """What lies beside a boy's bed: a clay horse that has lost its wheels, knucklebones."""
     pic = Picture(w * T, h * T)
     seed = ("toys", variant)

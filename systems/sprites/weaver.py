@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery, roofing, walls
@@ -36,7 +37,7 @@ TERRACE = 70                        # px of roof we see behind it
 
 
 @cached
-def weavers_house(w: int = 6, h: int = 6, variant: int = 0, door: int = 2) -> object:
+def weavers_house(w: int = 6, h: int = 6, variant: int = 0, door: int = 2) -> pygame.Surface:
     """The weaver's: a flat roof to dry wool and figs on, her loom beside the door (6x6 tiles).
 
     ``door`` is the tile column of the door (2 or 3).

@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, roofing, walls
@@ -29,7 +30,7 @@ STABLE_OPEN = 52                    # how far up one looks in from the front
 
 
 @cached
-def stable(w: int = 5, h: int = 4, variant: int = 0) -> object:
+def stable(w: int = 5, h: int = 4, variant: int = 0) -> pygame.Surface:
     """An open shed for a donkey: hay in the manger, straw on the floor, the plough outside."""
     pic = Picture(w * T, h * T)
     seed = ("stable", variant)

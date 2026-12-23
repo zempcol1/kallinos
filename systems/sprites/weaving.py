@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery
@@ -137,7 +138,7 @@ def _sprig(pic: Picture, x: int, y: int) -> None:
 
 
 @cached
-def loom(w: int = 3, h: int = 4, variant: int = 0) -> object:
+def loom(w: int = 3, h: int = 4, variant: int = 0) -> pygame.Surface:
     """An upright loom leaning on the wall: cloth grows down from its beam, weights pull the warp.
 
     The owl on it is finished down to its belly; its feet are still to come.
@@ -253,7 +254,7 @@ def ball(pic: Picture, cx: float, cy: float, r: float, dye: Ramp, *seed: object)
 
 
 @cached
-def wool_basket(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def wool_basket(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The kalathos: a basket narrow at the foot, full of yarn, a spindle stuck in it."""
     pic = Picture(w * T, h * T)
     seed = ("wool", variant)
@@ -314,7 +315,7 @@ _MATS = (       # field, stripes at both ends (from the end inwards)
 
 
 @cached
-def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
+def rug(w: int = 3, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A flat woven mat, trodden thin in the middle, its ends knotted into fringes.
 
     Variants 0 to 2 are wool (blue, red, undyed), every fourth one is plaited from rushes.
@@ -360,7 +361,7 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
     return pic.surface()
 
 
-def _rush_mat(w: int, h: int, variant: int) -> object:
+def _rush_mat(w: int, h: int, variant: int) -> pygame.Surface:
     """A mat plaited from rushes, for sitting on the floor: ragged, a corner turned up."""
     pic = Picture(w * T, h * T)
     seed = ("rushes", w, h, variant)

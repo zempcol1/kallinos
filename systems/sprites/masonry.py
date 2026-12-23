@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery
@@ -185,7 +186,7 @@ def _first(mask: Array) -> Array:
 # ── Terraces ─────────────────────────────────────────────────────────────────
 
 @cached
-def terrace_wall(w: int = 8, h: int = 2, variant: int = 0) -> object:
+def terrace_wall(w: int = 8, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A dry-stone wall that holds up a field: the grass of the field hangs over its top.
 
     1 or 2 tiles high. The strip above the capstones is left open for the ground up there.
@@ -265,7 +266,7 @@ def terrace_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 
 @cached
-def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def stone_steps(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Steps of rough slabs that lead up through a terrace wall of the same height."""
     pic = Picture(w * T, h * T)
     seed = ("steps", w, h, variant)
@@ -352,7 +353,7 @@ def _field_plan(links: Links) -> list[tuple[float, float, float, float]]:
 
 
 @cached
-def field_wall(links: Links, variant: int = 0) -> object:
+def field_wall(links: Links, variant: int = 0) -> pygame.Surface:
     """One tile of a low loose garden wall; ``links`` = (north, east, south, west)."""
     pic = Picture(T, T)
     y, x = grid(pic.shape)

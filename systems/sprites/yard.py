@@ -42,7 +42,7 @@ def _rope(pic: Picture, points: list[tuple[float, float]]) -> None:
 # ── The well ─────────────────────────────────────────────────────────────────
 
 @cached
-def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def well(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A carved wellhead on a round step; the ropes of generations have sawn into its rim.
 
     Water is drawn by hand: a coil of rope lies ready, two hydriai wait to be filled.
@@ -141,7 +141,7 @@ def well_footprint(w: int, h: int) -> Rects:
 # ── Seats and wood ───────────────────────────────────────────────────────────
 
 @cached
-def stone_bench(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def stone_bench(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A long slab on two blocks; on odd variants somebody left a cloak and a cup."""
     pic = Picture(w * T, h * T)
     seed = ("bench", w, variant)
@@ -206,7 +206,7 @@ def bench_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def firewood(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def firewood(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """Split and round logs stacked between two stakes, twigs for kindling on top."""
     pic = Picture(w * T, h * T)
     seed = ("firewood", w, variant)
@@ -251,7 +251,7 @@ def firewood(w: int = 2, h: int = 1, variant: int = 0) -> object:
 # ── Jars ─────────────────────────────────────────────────────────────────────
 
 @cached
-def amphorae(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def amphorae(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A few vessels put down together: one tile holds two or three, two tiles hold five."""
     pic = Picture(w * T, h * T)
     seed = ("amphorae", w, variant)
@@ -283,7 +283,7 @@ def jars_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def pithoi(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def pithoi(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Man-high storage jars; one is dug into the ground up to its shoulders and covered.
 
     On a single tile there is only the big one.

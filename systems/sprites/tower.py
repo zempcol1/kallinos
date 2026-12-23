@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery, roofing, walls
@@ -37,7 +38,7 @@ _DOVE_SLEEPS = ("...ww....", "..wwwll..", ".wwwllllg", ".lwllllgd", "..llgggd.")
 
 
 @cached
-def tower_house(w: int = 6, h: int = 8, variant: int = 0, door: int = 4) -> object:
+def tower_house(w: int = 6, h: int = 8, variant: int = 0, door: int = 4) -> pygame.Surface:
     """An old tower with doves under its roof and a low wing: a veteran's house (6x8 tiles).
 
     ``door`` is the tile column of the door: 4 in the wing or 1 in the tower.

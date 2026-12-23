@@ -6,6 +6,7 @@ Everything here is on the single pixel grid (see ``paint``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, pottery, roofing
@@ -62,7 +63,7 @@ _HERMES = (
 
 
 @cached
-def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def herm(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A marble pillar with the head of Hermes, guardian of roads, wreathed by the neighbours."""
     pic = Picture(w * T, h * T)
     seed = ("herm", variant)
@@ -145,7 +146,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
 
 @cached
-def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A house for a god, no bigger than a beehive, on a fieldstone pillar."""
     pic = Picture(w * T, h * T)
     seed = ("shrine", variant)
@@ -244,7 +245,7 @@ ALTAR_SMOKE = (16, 8)               # where the smoke of the altar rises, in the
 
 
 @cached
-def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The small limewashed block in the yard where the family gives the gods their share."""
     pic = Picture(w * T, h * T)
     seed = ("altar", variant)

@@ -7,6 +7,7 @@ its flames are drawn again for every frame.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery
@@ -210,7 +211,7 @@ def _pot_on_tripod(pic: Picture, cx: float, foot: float, *seed: object) -> None:
 
 
 @cached
-def hearth(w: int = 3, h: int = 3, variant: int = 0, frame: int = 0) -> object:
+def hearth(w: int = 3, h: int = 3, variant: int = 0, frame: int = 0) -> pygame.Surface:
     """The round hearth in the middle of the house, Hestia's own place.
 
     Even variants cook porridge in a pot on a tripod; odd ones only burn.
@@ -259,7 +260,7 @@ def _stand(w: int, h: int, variant: int) -> Picture:
 
 
 @cached
-def lampstand(w: int = 1, h: int = 2, variant: int = 0, frame: int = 0) -> object:
+def lampstand(w: int = 1, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.Surface:
     """A clay lamp on a tall iron stand: a wick floating in olive oil."""
     pic, _, _ = _stand(w, h, variant).cut(0, 0, w * T, h * T)
     turn = 2 * np.pi * frame / FIRE_FRAMES

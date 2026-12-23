@@ -7,6 +7,7 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import joinery, pottery, roofing, walls, weaver, yard
@@ -34,7 +35,7 @@ ROUND_END = 46                      # px over which the wall bends away at the r
 
 
 @cached
-def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> object:
+def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> pygame.Surface:
     """The fisherman's: a round-ended house under thatch, nets drying beside it (7x6 tiles).
 
     ``door`` is the tile column of the door (3 or 4).

@@ -8,6 +8,7 @@ arms, aegis and head. Heights are measured from the top of the base.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites.doric import BLUE, OCHRE, RED, STUCCO
@@ -83,7 +84,7 @@ _PROCESSION = (
 
 
 @cached
-def athena_statue(w: int = 4, h: int = 6, variant: int = 0) -> object:
+def athena_statue(w: int = 4, h: int = 6, variant: int = 0) -> pygame.Surface:
     """Athena with her owl, shield, spear and the snake that guards her city."""
     pic = Picture(w * T, h * T)
     seed = ("athena", variant)

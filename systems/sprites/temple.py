@@ -8,6 +8,7 @@ six columns, the beam on top of them and the steps with what people have brought
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
@@ -53,7 +54,7 @@ SUN_BACK, SUN_ACROSS = 0.36, 0.68   # what a px of height casts on the floor (se
 
 
 @cached
-def temple(w: int = 11, h: int = 10, variant: int = 0) -> object:
+def temple(w: int = 11, h: int = 10, variant: int = 0) -> pygame.Surface:
     """The temple, designed for 11x10 tiles; the way in is the middle tile column."""
     pic = Picture(w * T, h * T)
     seed = ("temple", variant)
@@ -471,7 +472,7 @@ PIER = 15                           # px each pier beside the stairs is wide
 
 
 @cached
-def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> object:
+def temple_steps(w: int = 4, h: int = 2, variant: int = 0) -> pygame.Surface:
     """Broad stairs of long slabs through a terrace wall of the same height, between piers."""
     pic = Picture(w * T, h * T)
     seed = ("temple steps", w, h, variant)

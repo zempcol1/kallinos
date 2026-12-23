@@ -6,6 +6,7 @@ Everything here is on the single pixel grid (see ``paint``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, pottery
@@ -79,7 +80,7 @@ ASH_ALTAR_SMOKE = (47, 8)
 
 
 @cached
-def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> object:
+def ash_altar(w: int = 3, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The great altar before the temple: blocks, scrolls at both ends, a hill of old ash."""
     pic = Picture(w * T, h * T)
     seed = ("ash altar", variant)
@@ -199,7 +200,7 @@ def ash_altar_footprint(w: int, h: int) -> Rects:
 # ── Gifts ────────────────────────────────────────────────────────────────────
 
 @cached
-def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The prize of an old contest: a cauldron on three legs, set on a stone that tells of it."""
     pic = Picture(w * T, h * T)
     seed = ("tripod", variant)
@@ -258,7 +259,7 @@ def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
 
 @cached
-def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> object:
+def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> pygame.Surface:
     """A slim column with a painted sphinx on top; on odd variants the owl of the goddess."""
     pic = Picture(w * T, h * T)
     seed = ("votive column", variant)
@@ -299,7 +300,7 @@ def votive_column(w: int = 1, h: int = 3, variant: int = 0) -> object:
 
 
 @cached
-def water_basin(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def water_basin(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A marble basin on a foot: who enters the sanctuary washes his hands here."""
     pic = Picture(w * T, h * T)
     seed = ("basin", variant)
@@ -360,7 +361,7 @@ _PARIAN = Ramp((104, 88, 82), (152, 132, 114), (194, 174, 146), (218, 201, 172),
 
 
 @cached
-def kore(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def kore(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A painted marble maiden on a base, given by a family for a daughter; stiff and smiling."""
     pic = Picture(w * T, h * T)
     seed = ("kore", variant)

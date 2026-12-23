@@ -7,6 +7,7 @@ is baked into the picture of the room and nobody bumps into it.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, joinery, pottery
@@ -42,7 +43,7 @@ def _veil(pic: Picture, amount: Array, color: tuple[int, int, int]) -> None:
 # ── The window ───────────────────────────────────────────────────────────────
 
 @cached
-def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A small high window, shutters folded back: morning over the hills; even ones have basil."""
     pic = Picture(w * T, h * T)
     seed = ("window", variant)
@@ -101,7 +102,7 @@ def wall_window(w: int = 2, h: int = 2, variant: int = 0) -> object:
 # ── The household gods ───────────────────────────────────────────────────────
 
 @cached
-def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def wall_niche(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A niche for the gods of the house: a clay goddess, a lamp that is never forgotten."""
     pic = Picture(w * T, h * T)
     seed = ("niche", variant)
@@ -180,7 +181,7 @@ def _figurine(pic: Picture, cx: float, base: float) -> None:
 # ── Pegs ─────────────────────────────────────────────────────────────────────
 
 @cached
-def wall_pegs(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def wall_pegs(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A board with pegs: a cloak, a sun hat and a sickle; on odd variants a lyre and a bag."""
     pic = Picture(w * T, h * T)
     seed = ("pegs", variant)

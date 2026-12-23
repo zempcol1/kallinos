@@ -151,8 +151,8 @@ def _weed(variant: int) -> Picture:
         for y in range(4 + variant % 3, 19):
             half = 1 if y > 6 else 0
             for dx in range(-half, half + 1):
-                yellow = random.random() < 0.42
-                pic.color[y, 8 + dx] = (206, 178, 84) if yellow else SAGE[2 - dx if y < 16 else 1]
+                yellow = random.random() < 0.36
+                pic.color[y, 8 + dx] = (192, 168, 86) if yellow else SAGE[2 - dx if y < 16 else 1]
                 pic.alpha[y, 8 + dx] = 1
         return pic
     if kind == 2:                                                   # thistle
@@ -192,7 +192,7 @@ def _weed(variant: int) -> Picture:
 _FLOWERS: tuple[tuple[Sequence[str], dict[str, tuple[int, int, int]]], ...] = (
     (("rR.", "RdR", ".s."), {"r": (222, 104, 66), "R": (196, 66, 48), "d": (74, 34, 42)}),
     ((".w.", "wyw", ".W."), {"w": (240, 234, 212), "W": (206, 200, 184), "y": (222, 178, 70)}),
-    (("p.p", ".P.", ".s."), {"p": (222, 158, 176), "P": (184, 104, 138)}),
+    ((".p.", "pP.", ".s."), {"p": (214, 150, 170), "P": (176, 100, 134)}),
     (("v.V", "voV", ".V."), {"v": (176, 146, 192), "V": (126, 98, 152), "o": (222, 156, 78)}),
 )
 
@@ -204,8 +204,8 @@ def _flower(variant: int) -> Picture:
     head = from_grid(list(rows), {**colors, "s": GRASS[1]})
     pixels = pygame.surfarray.array3d(head).transpose(1, 0, 2)
     solid = pygame.surfarray.array_alpha(head).T > 0
-    tall = (17, 14, 12, 11)[kind]                                   # of the clump
-    stalk = (8, 5, 5, 3)[kind]                                      # shortest stalk
+    tall = (18, 15, 13, 12)[kind]                                   # of the clump
+    stalk = (7, 4, 3, 2)[kind]                                      # shortest stalk
     pic = Picture(20, tall + 1)
     count = 3 + variant // len(_FLOWERS) + int(random.integers(0, 2))
     if kind == 2:
@@ -214,13 +214,14 @@ def _flower(variant: int) -> Picture:
     turn = random.uniform(0, math.tau) + np.arange(count) * 2.4
     away = np.sqrt((np.arange(count) + 0.5) / count)
     feet_x = 10 + np.cos(turn) * away * 7 + random.normal(0, 0.5, count)
-    feet_y = tall - 3 + np.sin(turn) * away * 3
+    feet_y = tall - 3.5 + np.sin(turn) * away * 3.5
+    rise = random.permutation(np.linspace(0, 5, count))             # no two equally tall
     for i in np.argsort(feet_y):
         x, foot = feet_x[i], feet_y[i]
         for _ in range((4, 5, 1, 3)[kind]):
             _blade(pic, (x, foot), (x + random.normal(0, 2.4), foot - random.uniform(2, 5.5)), 0.4,
                    GRASS, random.uniform(0.35, 0.65))
-        top = int(max(0, foot - stalk - random.uniform(0, 4) - 2))
+        top = int(max(0, foot - stalk - rise[i] - 2))
         lean = random.normal(0, 1.2)
         _blade(pic, (x, foot), (x + lean, top + 2), 0.2, GRASS, 0.5)
         left = int(np.clip(x + lean - 1, 0, 17))
@@ -288,8 +289,9 @@ def _leaf_litter(variant: int) -> Picture:
         _blade(pic, (3, 9), (17, 4), 0.2, LITTER, 0.35)
         _blade(pic, (9, 7), (12, 2), 0.2, LITTER, 0.3)
     broad = variant % 2 == 0
-    n = 5 + variant % 3 if broad else 9
-    layer.put("plane" if broad else "lance", 5.0, random.uniform(4, 16, n), random.uniform(3, 9, n),
+    n = 3 + variant % 3 if broad else 7
+    x = 2.5 + 15 * (np.arange(n) + random.uniform(0.1, 0.9, n)) / n
+    layer.put("plane" if broad else "lance", 4.4, x, random.uniform(3, 9, n),
               random.uniform(0, math.tau, n), random.uniform(0.3, 0.8, n),
               random.uniform(0, 0.8, n))
     layer.onto(pic, LITTER, DRY if broad else SAGE)

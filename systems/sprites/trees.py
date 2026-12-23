@@ -108,8 +108,9 @@ def _tier(layer: Leaves, habit: Habit, tier: Tier, low: float, high: float) -> N
             sx = x + aside * max(2, rx - across * 0.7)
             sy = y + down * max(1, ry - tall * 0.55) + random.normal(0, 0.22 * tall)
             aside_room, room = (0.86 * half * grow + 0.8 * habit.length for half in (across, tall))
-            sx = min(max(sx, aside_room), width - aside_room)
-            sy = min(max(sy, room), height - room)
+            slack = abs(random.normal(0, 0.35))             # no straight edge along the canvas
+            sx = min(max(sx, aside_room + slack * across), width - aside_room - slack * across)
+            sy = min(max(sy, room + slack * tall), height - room)
             bright = (0.6 - 0.1 * aside - 0.14 * down - 0.24 * (2 * sx / width - 1)
                       - 0.24 * (2 * sy / (habit.crown * height) - 1) + random.normal(0, 0.06))
             bright = low + (high - low) * min(max(bright, 0), 1)
@@ -487,7 +488,7 @@ def aleppo_pine_footprint(w: int, h: int) -> list[Rect]:
 
 _FIG_SIZE = (96, 96)
 _FIG_HABIT = Habit("fig", 9.0, (13, 8), density=0.9, fill=0.62, droop=0.7, hue=(-0.2, 0.8),
-                   crown=0.86)
+                   crown=0.86, shade=0.6)
 _FIG_WOOD: tuple[Path, ...] = (
     ((46, 89, 5), (42, 76, 4), (31, 60, 3), (19, 48, 2.5), (14, 38, 1.5)),
     ((50, 89, 5), (52, 74, 4), (49, 54, 3), (46, 34, 2)),
@@ -497,9 +498,9 @@ _FIG_WOOD: tuple[Path, ...] = (
 )
 _FIG_BACK: tuple[Tier, ...] = ((48, 38, 34, 17), (24, 54, 18, 9), (72, 54, 19, 9))
 _FIG_FRONT: tuple[Tier, ...] = (
-    (52, 13, 24, 10), (26, 24, 20, 10), (76, 26, 18, 10), (50, 32, 23, 10), (13, 43, 14, 9),
-    (84, 46, 13, 8), (32, 48, 19, 9), (66, 50, 18, 8), (18, 62, 15, 7), (78, 64, 13, 7),
-    (48, 58, 11, 6),
+    (54, 13, 22, 10), (32, 22, 19, 10), (72, 26, 18, 10), (50, 32, 22, 9), (18, 38, 16, 9),
+    (82, 43, 14, 8), (34, 46, 18, 8), (66, 48, 17, 8), (15, 56, 14, 8), (80, 62, 13, 7),
+    (28, 66, 11, 6),
 )
 _FIG_BUSH: tuple[Tier, ...] = (             # the same tree cut back: leaves down to the ground
     (48, 22, 24, 12), (28, 38, 20, 12), (68, 40, 20, 12), (48, 48, 24, 12), (16, 62, 15, 12),

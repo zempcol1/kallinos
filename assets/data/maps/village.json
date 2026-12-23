@@ -203,7 +203,7 @@
      "dialogue": ["The village feels different today. Did you see the soldiers at the harbor?"]},
     {"id": "niko", "name": "Niko", "x": 31.4, "y": 26.4, "color": [206, 140, 62], "hair": [142, 62, 34],
      "skin": [226, 174, 130], "hair_style": "curly", "trim": [112, 62, 46], "face": "bold",
-     "dialogue": ["I still can't believe you fought that thing with a stick! Wait till everyone hears."]},
+     "dialogue": [["Niko", "I still can't believe you fought that thing with a stick! Wait till everyone hears.", "laughing"]]},
     {"id": "potter", "name": "Agathon", "x": 8, "y": 24, "color": [150, 92, 62], "hair": [62, 48, 42],
      "skin": [206, 156, 112], "hair_style": "short", "bearded": true, "outfit": "exomis", "trim": [96, 58, 44],
      "dialogue": ["Don't touch the left row, it's wet. Don't touch the right row either. That one is sold."]},

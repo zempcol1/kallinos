@@ -7,7 +7,7 @@ import pygame
 from systems.sprites.looks import PLAYER_LOOK
 from systems.sprites.ornaments import GLAZE, GOLD_LEAF
 from systems.sprites.palette import INK, LINEN
-from systems.sprites.pixel_art import cached, from_grid, lerp, scale
+from systems.sprites.pixel_art import cached, from_grid, scale
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
 
 _PALETTE = {
@@ -50,19 +50,14 @@ def continue_arrow() -> pygame.Surface:
     return scale(from_grid(_ARROW, _PALETTE))
 
 
-_ICON_SKY = ((44, 28, 78), (148, 66, 108), (232, 128, 88), (250, 192, 122))
 _ICON_FRAME = GOLD_LEAF.mid
 
 
 @cached
 def app_icon(size: int) -> pygame.Surface:
-    """Kallinos against a sunset in a gold frame: the window and .exe icon."""
+    """Kallinos as a vase painting in a gold frame: the window and .exe icon."""
     n = PORTRAIT_SIZE
     surf = pygame.Surface((n, n), pygame.SRCALPHA)
-    for y in range(n):
-        t = y / (n - 1) * (len(_ICON_SKY) - 1)
-        i = min(int(t), len(_ICON_SKY) - 2)
-        pygame.draw.line(surf, lerp(_ICON_SKY[i], _ICON_SKY[i + 1], t - i), (0, y), (n, y))
     surf.blit(portrait(PLAYER_LOOK), (0, 0))
     # Round the corners, then frame in gold
     shape = pygame.Surface((n, n), pygame.SRCALPHA)

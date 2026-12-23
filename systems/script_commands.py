@@ -526,21 +526,16 @@ def _stop_music(run: ScriptRunner) -> None:
 
 @command("start_combat", enemy=ENEMY, can_flee=SWITCH, hint=TEXT, on_win=BRANCH, on_flee=BRANCH)
 def _start_combat(run: ScriptRunner, enemy: str, can_flee: bool = True, hint: str | None = None,
-                  on_win: Target | None = None, on_flee: Target | None = None) -> Wait:
-    """Fight. A win goes on (or to ``on_win``); fleeing breaks the script off unless ``on_flee``.
-
-    Defeat leaves for the Game Over screen, so the script never hears of it.
-    """
-    run.scene.start_combat(enemy, can_flee, hint, on_victory=lambda: run.resume(on_win))
-
-    def fled(dt: float) -> bool:
-        # The map only gets frames again once combat has closed; a win has resumed by then
+                  on_win: Target | None = None, on_flee: Target | None = None) -> object:
+    """Fight. A win goes on (or to ``on_win``); fleeing breaks the script off unless ``on_flee``."""
+    def fled() -> None:
         if on_flee is None:
-            run.break_off()
-        run.jump(on_flee)
-        return True
+            run.host.break_off()
+        run.resume(on_flee)
 
-    return Wait(fled)
+    run.scene.start_combat(enemy, can_flee, hint, on_victory=lambda: run.resume(on_win),
+                           on_flee=fled)
+    return HOLD
 
 
 @command("warp", to_map=MAP, spawn=SPAWN)

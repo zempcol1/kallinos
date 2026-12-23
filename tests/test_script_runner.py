@@ -338,10 +338,13 @@ def test_warp_and_title_card_arrive_at_a_spawn(play, world):
 
 # ── Scenes that are left, interrupted or come back ───────────────────────────
 
-def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch):
+@pytest.mark.parametrize("scripts", [
+    {"ambush": [{"start_combat": "vatrachos"}, {"set_flag": "won"}]},
+    {"ambush": [{"run": "fight"}, {"set_flag": "won"}],
+     "fight": [{"start_combat": "vatrachos"}]}])
+def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch, scripts):
     monkeypatch.setattr(random, "random", lambda: 0.0)
-    world["story"] = {"on_enter": [{"script": "ambush", "once": True}],
-                      "scripts": {"ambush": [{"start_combat": "vatrachos"}]}}
+    world["story"] = {"on_enter": [{"script": "ambush", "once": True}], "scripts": scripts}
     enter(play)
     play.wait_for("Combat")
     play.step(60)
@@ -349,6 +352,7 @@ def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch):
     play.press(pygame.K_RETURN)
     play.wait_for("Exploration")
     play.step(5)
+    assert not play.scene.script_running and not play.game.session.get_flag("won")
     enter(play)
     play.wait_for("Combat", limit=100)
 

@@ -34,13 +34,15 @@ class Combat(State):
         {
             "enemy": Enemy instance,
             "player": Player reference,
+            "place": str | None — where they fight, a key of ``backdrops.PLACES``,
             "can_flee": bool (default True),
             "hint": str | None — shown until the first action,
             "on_victory": callable | None — called after a win, once this
                           state has popped,
+            "on_flee": callable | None — the same after getting away,
         }
 
-    Defeat goes to the Game Over screen; fleeing just pops.
+    Defeat goes to the Game Over screen.
     """
 
     ATTACK, SKILLS, DEFEND, ITEM, FLEE = "Attack", "Skills", "Defend", "Item", "Flee"
@@ -72,6 +74,7 @@ class Combat(State):
         self._rows: list[Row] = []                          # what the list menu shows...
         self._row_actions: list[Callable[[], None]] = []    # ...and does
         self._on_victory: Callable[[], None] | None = None
+        self._on_flee: Callable[[], None] | None = None
         self._hint: str | None = None
         self._phase = self.PHASE_INTRO
         self._events: list[Event] = []      # still to be shown
@@ -90,6 +93,7 @@ class Combat(State):
                                   params.get("place"), self.game.audio.play)
         self._actions.reset()
         self._on_victory = params.get("on_victory")
+        self._on_flee = params.get("on_flee")
         self._hint = params.get("hint")
         self._phase = self.PHASE_INTRO
         self._events = []
@@ -304,8 +308,10 @@ class Combat(State):
         machine.pop()
         if self._battle.lost:
             machine.change("game_over")
-        elif self._battle.won and self._on_victory:
-            self._on_victory()
+            return
+        then = self._on_victory if self._battle.won else self._on_flee
+        if then:
+            then()
 
     # ── Update & rendering ───────────────────────────────────────────────────
 

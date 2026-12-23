@@ -266,8 +266,12 @@ class Exploration(State):
         return looks
 
     def start_combat(self, enemy_id: str, can_flee: bool = True, hint: str | None = None,
-                     on_victory: Callable[[], None] | None = None) -> None:
-        """Fight an enemy from enemies.json; ``on_victory`` is called after a win."""
+                     on_victory: Callable[[], None] | None = None,
+                     on_flee: Callable[[], None] | None = None) -> None:
+        """Fight an enemy from enemies.json; afterwards one of the callbacks is called.
+
+        A defeat leaves for the Game Over screen, so the map never hears of it.
+        """
         enemy = self._enemy(enemy_id)
         self._push("combat", {
             "player": self.player,
@@ -276,6 +280,7 @@ class Exploration(State):
             "can_flee": can_flee,
             "hint": hint,
             "on_victory": on_victory,
+            "on_flee": on_flee,
         })
 
     @staticmethod

@@ -11,7 +11,7 @@
       {"say": [
         ["Niko", "I'm telling you, something lives behind that boulder."],
         ["Niko", "I heard it last night... a wet, slapping sound."],
-        ["Doros", "You heard a fish flopping in the creek. Sit down."],
+        ["Doros", "You heard a wave slapping the rocks. We live by the sea. Sit down."],
         ["Niko", "Watch. I'll prove it."],
         ["Doros", "Niko, wait--", "afraid"]
       ]},

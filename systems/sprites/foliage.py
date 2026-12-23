@@ -60,14 +60,16 @@ def _stamp(shape: str, length: float, angle: float) -> tuple[Array, Array, Array
     reach = math.ceil(length) + 2
     size = 2 * reach + 1
     step = (np.arange(size * _DETAIL) + 0.5) / _DETAIL - reach - 0.5
-    y, x = np.meshgrid(step, step, indexing="ij")
-    inside = np.zeros(x.shape, bool)
+    y, x = step[:, None], step[None, :]
+    inside = np.zeros((len(step), len(step)), bool)
     for lean, long, wide in LEAF_SHAPES[shape]:
         a = angle + lean
-        along = np.clip((x * math.cos(a) + y * math.sin(a)) / (length * long), 0, 1)
+        along = (x * math.cos(a) + y * math.sin(a)) / (length * long)
         across = np.abs(y * math.cos(a) - x * math.sin(a)) / length
-        inside |= across < wide * 2.6 * along ** 0.6 * (1 - along) ** 0.75
-    mask = inside.reshape(size, _DETAIL, size, _DETAIL).mean(axis=(1, 3)) > 0.42
+        near = (along > 0) & (along < 1) & (across < wide * 1.1)        # powers are slow
+        t = along[near]
+        inside[near] |= across[near] < wide * 2.6 * t ** 0.6 * (1 - t) ** 0.75
+    mask = inside.reshape(size, _DETAIL, size, _DETAIL).sum(axis=(1, 3)) > 0.42 * _DETAIL ** 2
     under = np.zeros_like(mask)
     under[1:, 1:] = mask[:-1, 1:] | mask[1:, :-1] | mask[:-1, :-1]
     under &= ~mask

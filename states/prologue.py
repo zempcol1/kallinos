@@ -25,9 +25,9 @@ class Prologue(State):
     ``{"next_state": str, "next_params": dict | None}``.
     """
 
-    BAND_Y = 78
-    TEXT_Y = 446
-    LINE_SPACING = 36
+    BAND_Y = 44
+    TEXT_Y = 400
+    LINE_SPACING = 32
     HINT_Y = s.SCREEN_HEIGHT - 34
     INK = (240, 226, 200)
 

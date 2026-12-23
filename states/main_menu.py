@@ -49,9 +49,9 @@ class MainMenu(State):
     NOTICE_MS = 2200
     SHAKE_MS = 300
 
-    LOGO_Y = 92                        # logo center, screen pixels
-    MENU_Y = 404
-    MENU_SPACING = 42
+    LOGO_Y = 82                        # logo center, screen pixels
+    MENU_Y = 362
+    MENU_SPACING = 38
     FOOTER_Y = s.SCREEN_HEIGHT - 26
     FOOTER_MARGIN = 16
     SUBTITLE = "R I S E   O F   A   M O R T A L"

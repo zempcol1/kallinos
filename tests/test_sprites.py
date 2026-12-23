@@ -9,7 +9,7 @@ import settings as s
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
-    dirt_path, earth, enemy, fret_corner, grass, ground_shadow, interact_bubble, item, laurel,
+    enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
 )
 from systems.sprites.characters import GARMENTS, HAIR_STYLES
@@ -126,7 +126,7 @@ def test_enemies_and_items():
     assert item("not_drawn_yet") is None                # callers fall back to a color
 
 
-@pytest.mark.parametrize("tile_id", sorted(GROUND_TYPES))
+@pytest.mark.parametrize("tile_id", sorted(i for i, kind in GROUND_TYPES.items() if kind.draw))
 def test_ground_types_draw(tile_id):
     kind = GROUND_TYPES[tile_id]
     for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
@@ -142,9 +142,7 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
 
 
 def test_tiles_icons_and_scenes():
-    near = (True, False, True, False) * 2
-    for surface in (grass(0), grass(6), grass(8), dirt_path(near), earth(near, 1),
-                    interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
+    for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
                     title.sky(), title.sea(), title.islands(), title.headland(),
                     title.foreground(), title.logo(), title.gull(0), title.cloud(40, 1)):
         assert has_pixels(surface)

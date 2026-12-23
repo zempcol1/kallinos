@@ -22,7 +22,7 @@ import pygame
 import settings as s
 from entities.prop import Prop
 from systems.sprites.palette import tone
-from systems.sprites.pixel_art import cached, from_grid, scale
+from systems.sprites.pixel_art import cached, from_grid
 
 # Light is built at low resolution, then smoothly scaled to the screen
 _LIGHT_RES = (s.SCREEN_WIDTH // 8, s.SCREEN_HEIGHT // 8)
@@ -35,12 +35,15 @@ _VIGNETTE = 0.82                      # brightness left in the far corners
 _LEAF_COLORS = ((156, 170, 112), (192, 202, 150), (118, 140, 88))
 _LEAF_EVERY_MS = (900, 2600)          # per tree on screen
 _LEAF_FALL = 0.035                    # px per ms
+_LEAF_SIZE = (4, 2)                   # px, lying flat
 _LEAF_REST_MS = 2200                  # lying on the ground before fading out
 _BUTTERFLY_COLORS = ((248, 244, 228), (246, 210, 90), (232, 140, 72), (150, 170, 230))
-_BUTTERFLY_FRAMES = (["W...W", "WWkWW", ".wkw."], [".WW", ".Wk", ".wk"])   # wings open, shut
+_BUTTERFLY_FRAMES = (["WW...WW", "WWWkWWW", ".WWkWW.", "..wkw.."],        # wings open, shut
+                     ["..WW", ".WWW", ".WWk", "..wk"])
 _BUTTERFLY_BODY = (60, 44, 36)
 _BUTTERFLY_SPEED = 0.06               # px per ms
 _BUTTERFLY_RANGE = s.TILE * 2
+_BUTTERFLY_NEAR = 8                   # px from its goal: time for a new one
 _FLAP_MS = 110
 _POLLEN = 34                          # specks on screen on a sunny map
 _POLLEN_COLOR = (255, 236, 168)
@@ -49,14 +52,15 @@ _POLLEN_DRIFT = (0.010, 0.004)        # px per ms
 _POLLEN_GLINT_MS = 900
 _DUST_MS = 420
 _DUST_COLOR = (214, 196, 152)
+_DUST_SIZE = 3                        # px; a puff doubles while it fades
 
 _LEAF_TREES = {"olive_tree", "fig_tree", "plane_tree"}
 
 
 @cached
 def _butterfly(color: tuple[int, int, int], frame: int) -> pygame.Surface:
-    return scale(from_grid(_BUTTERFLY_FRAMES[frame], {"W": color, "w": tone(color, -0.35),
-                                                      "k": _BUTTERFLY_BODY}))
+    return from_grid(_BUTTERFLY_FRAMES[frame], {"W": color, "w": tone(color, -0.35),
+                                                "k": _BUTTERFLY_BODY})
 
 
 class Ambience:
@@ -133,7 +137,7 @@ class Ambience:
     def dust(self, x: float, y: float) -> None:
         """A small puff kicked up by a footstep at world position (x, y)."""
         for side in (-1, 1):
-            self._dust.append([x + side * s.SCALE * 2, y, 0.0, side * 0.012])
+            self._dust.append([x + side * _DUST_SIZE, y, 0.0, side * 0.012])
 
     def update(self, dt: float, view: pygame.Rect) -> None:
         """Advance particles; ``view`` is the visible world rect (spawns only there)."""
@@ -176,7 +180,7 @@ class Ambience:
         x, y = fly["pos"]
         tx, ty = fly["target"]
         dist = math.hypot(tx - x, ty - y)
-        if dist < s.SCALE * 4:
+        if dist < _BUTTERFLY_NEAR:
             hx, hy = fly["home"]
             fly["target"] = (hx + self._rng.uniform(-_BUTTERFLY_RANGE, _BUTTERFLY_RANGE),
                              hy - s.TILE + self._rng.uniform(-_BUTTERFLY_RANGE / 2,
@@ -189,7 +193,7 @@ class Ambience:
 
     def _render_pollen(self, surface: pygame.Surface) -> None:
         """Specks of pollen hanging in the warm air, glinting as they turn."""
-        speck = pygame.Surface((s.SCALE, s.SCALE))
+        speck = pygame.Surface((1, 1))
         speck.fill(_POLLEN_COLOR)
         cam_x, cam_y = self._pollen_offset
         for x, y, phase in self._pollen:
@@ -203,23 +207,21 @@ class Ambience:
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         """Leaves, dust and butterflies, in world space."""
-        px = s.SCALE
         for leaf in self._leaves:
             alpha = 1 - leaf["rest"] / _LEAF_REST_MS
             x, y = round(leaf["x"] - cam_x), round(leaf["y"] - cam_y)
             spin = int((self._time / 260 + leaf["phase"]) % 2) if leaf["rest"] == 0 else 0
-            size = (px * 2, px) if spin == 0 else (px, px * 2)
+            size = _LEAF_SIZE if spin == 0 else _LEAF_SIZE[::-1]
             color = tuple(int(c * (0.6 + 0.4 * alpha)) for c in leaf["color"])
             if alpha > 0.15:
                 surface.fill(color, (x, y, *size))
         self._pollen_offset = (cam_x, cam_y)
         for x, y, age, _ in self._dust:
             t = age / _DUST_MS
-            puff = pygame.Surface((px * 2, px * 2), pygame.SRCALPHA)
-            puff.fill((*_DUST_COLOR, int(150 * (1 - t))))
-            grow = round(t * 2) * px
-            surface.blit(pygame.transform.scale(puff, (px * 2 + grow, px * 2 + grow)),
-                         (round(x - cam_x) - grow // 2, round(y - cam_y) - grow // 2))
+            size = _DUST_SIZE + round(t * _DUST_SIZE)
+            puff = pygame.Surface((size, size), pygame.SRCALPHA)
+            pygame.draw.ellipse(puff, (*_DUST_COLOR, int(150 * (1 - t))), puff.get_rect())
+            surface.blit(puff, puff.get_rect(center=(round(x - cam_x), round(y - cam_y))))
         for fly in self._butterflies:
             x, y = round(fly["pos"][0] - cam_x), round(fly["pos"][1] - cam_y)
             sprite = _butterfly(fly["color"], int((self._time + fly["phase"]) // _FLAP_MS) % 2)

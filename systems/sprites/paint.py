@@ -49,14 +49,14 @@ def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Arr
     """Smooth random hills between 0 and 1; ``cell`` is their size in px, or (tall, wide)."""
     tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
     rows, columns = int(shape[0] / tall) + 2, int(shape[1] / wide) + 2
-    knots = rng("noise", *seed).random((rows, columns))
-    y, x = np.arange(shape[0]) / tall, np.arange(shape[1]) / wide
+    knots = rng("noise", *seed).random((rows, columns)).astype(np.float32)
+    y = np.arange(shape[0], dtype=np.float32) / tall
+    x = np.arange(shape[1], dtype=np.float32) / wide
     iy, ix = y.astype(int), x.astype(int)
     fy, fx = y - iy, x - ix
     fy, fx = (fy * fy * (3 - 2 * fy))[:, None], (fx * fx * (3 - 2 * fx))[None, :]
-    top = knots[np.ix_(iy, ix)] * (1 - fx) + knots[np.ix_(iy, ix + 1)] * fx
-    bottom = knots[np.ix_(iy + 1, ix)] * (1 - fx) + knots[np.ix_(iy + 1, ix + 1)] * fx
-    return top * (1 - fy) + bottom * fy
+    across = knots[:, ix] * (1 - fx) + knots[:, ix + 1] * fx
+    return across[iy] * (1 - fy) + across[iy + 1] * fy
 
 
 def fractal(shape: Shape, cell: float | tuple[float, float], *seed: object,

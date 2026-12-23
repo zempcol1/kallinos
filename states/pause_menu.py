@@ -28,15 +28,15 @@ class PauseMenu(State):
     """
 
     VEIL_ALPHA = 150
-    NAV_PANEL = pygame.Rect(16, 36, 218, 516)
-    PAGE_PANEL = pygame.Rect(244, 36, 540, 516)
-    PAGE_MARGIN = (28, 28)
+    NAV_PANEL = pygame.Rect(86, 22, 218, 478)
+    PAGE_PANEL = pygame.Rect(314, 22, 560, 478)
+    PAGE_MARGIN = (28, 22)
     TITLE_HEIGHT = 44              # page title and the Greek key below it
     KEY_HEIGHT = 10
-    HINT_Y = s.SCREEN_HEIGHT - 32
+    HINT_Y = s.SCREEN_HEIGHT - 30
     NAV_ROW_HEIGHT = 44
     HINT = "Up / Down  choose     Enter  open     Esc  close"
-    ASK_PANEL = pygame.Rect(170, 210, 460, 172)
+    ASK_PANEL = pygame.Rect(250, 180, 460, 172)
     NO, YES = "No", "Yes"
 
     def __init__(self, game: Game) -> None:

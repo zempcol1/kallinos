@@ -192,7 +192,7 @@ def draw_level_up(surface: pygame.Surface, level_up: LevelUp) -> None:
     panel = LEVEL_PANEL.copy()
     panel.h = 212 + len(level_up.stats) * 28 + len(skills) * 78
     draw_panel(surface, panel, ornate=True)
-    prize = medallion(LEVEL_WREATH, 1)
+    prize = medallion(LEVEL_WREATH)
     crown = prize.get_rect(midtop=(panel.centerx, panel.y + 12))
     surface.blit(prize, crown)
     draw_shadowed_text(surface, str(level_up.level), font(56), crown.center, s.COLOR_TITLE_GOLD,

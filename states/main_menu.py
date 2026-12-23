@@ -16,7 +16,7 @@ from systems.sprites import laurel, title
 from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import lerp
 from systems.sprites.skies import FOOT
-from ui.effects import draw_leaves, draw_veil, ease_out
+from ui.effects import draw_leaves, draw_motes, draw_veil, ease_out
 from ui.menu import Menu
 from ui.widgets import (
     draw_fade_strip, draw_meander, draw_ornament_rules, draw_shadowed_text, font,
@@ -73,10 +73,9 @@ class MainMenu(State):
     GULL_BEAT_MS = 170
     STARLIGHT = (255, 240, 222)
     STAR_TWINKLE_MS = 2600
-    MOTES = 6
-    MOTE = ((0, 0, 1), (1, 0, 0.35), (-1, 0, 0.35), (0, 1, 0.35), (0, -1, 0.35))
-    MOTE_RISE_MS = 9000
-    MOTE_BOX = (30, 330, 200, 210)     # left, bottom, width, height: the olive's crown
+    MOTES = 6                          # rising from Athena's olive: a hint of what is to come
+    MOTE_RISE_MS, MOTE_SWAY = 9000, 7
+    MOTE_BOX = pygame.Rect(30, 120, 200, 210)      # the olive's crown
     LEAVES = 8                         # from Athena's olive, on the evening wind
     LEAF_FALL_MS = 15000
     LEAF_COLORS = ((98, 88, 92), (214, 152, 102), (128, 112, 92))
@@ -177,7 +176,8 @@ class MainMenu(State):
                              (glint.left, glint.y, glint.width, 1))
         self._paint_gulls(surface, t)
         surface.blit(title.boy(int(t / self.BAND_MS) % title.BOY_FRAMES), title.BOY)
-        self._paint_motes(surface, t)
+        draw_motes(surface, self.MOTE_BOX.bottomleft, self.MOTE_BOX.size, t, count=self.MOTES,
+                   rise_ms=self.MOTE_RISE_MS, sway=self.MOTE_SWAY)
         draw_leaves(surface, t, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
                     colors=self.LEAF_COLORS)
 
@@ -213,18 +213,6 @@ class MainMenu(State):
             if -bird.get_width() < x < s.SCREEN_WIDTH:
                 place = surface.blit(bird, (x, y + round(3 * math.sin(t / 1700 + i * 2))))
                 surface.blit(near, place, place.move(-near_x, -near_y))
-
-    def _paint_motes(self, surface: pygame.Surface, t: float) -> None:
-        """Golden motes rising from Athena's olive, a hint of what is to come."""
-        left, bottom, width, height = self.MOTE_BOX
-        for i in range(self.MOTES):
-            life = (t / self.MOTE_RISE_MS + i / self.MOTES) % 1.0
-            x = round(left + (i * 0.618 % 1) * width + 7 * math.sin(life * math.tau + i))
-            y = round(bottom - life * height)
-            glow = math.sin(life * math.pi)
-            for dx, dy, share in self.MOTE:
-                under = surface.get_at((x + dx, y + dy))
-                surface.set_at((x + dx, y + dy), lerp(under, s.COLOR_TITLE_GOLD, glow * share))
 
     # ── Rendering ────────────────────────────────────────────────────────────
 

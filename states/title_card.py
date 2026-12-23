@@ -75,7 +75,7 @@ class TitleCard(State):
                    alpha=self.MOTE_ALPHA)
 
         draw_leaves(surface, self._timer, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
-                    colors=self.LEAF_COLORS, pixel=s.SCALE)
+                    colors=self.LEAF_COLORS)
 
         fade = min(1.0, self._timer / self.TITLE_FADE_MS)
         rise = round((1 - ease_out(fade)) * self.RISE)

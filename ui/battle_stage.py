@@ -83,6 +83,7 @@ def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None
     sprites += [enemy(enemy_id, 0, pose) for pose in (ATTACK, HURT)]
     for sprite in sprites:
         cast_shadow(sprite)
+    medallion(BattleStage.WREATH_RADIUS)
 
 
 class BattleStage:
@@ -291,7 +292,7 @@ class BattleStage:
             return
         x, y = self.WREATH_POS
         y -= round((1 - t) * self.WREATH_DROP)
-        prize = medallion(self.WREATH_RADIUS, 1).copy()
+        prize = medallion(self.WREATH_RADIUS).copy()
         draw_shadowed_text(prize, self.WREATH_WORD, font(self.NUMBER_SIZE),
                            prize.get_rect().center, s.COLOR_TITLE_GOLD, anchor="center")
         prize.set_alpha(int(255 * t))

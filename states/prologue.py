@@ -150,4 +150,4 @@ class Prologue(State):
         left, width, height = self.MOTE_BOX
         bottom = self.BAND_Y + height
         draw_motes(surface, (left, bottom), (width, height), self._timer, count=self.MOTES,
-                   rise_ms=self.MOTE_RISE_MS, sway=self.MOTE_SWAY, glints=True, snap=True)
+                   rise_ms=self.MOTE_RISE_MS, sway=self.MOTE_SWAY, glints=True)

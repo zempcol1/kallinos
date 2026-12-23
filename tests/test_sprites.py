@@ -197,7 +197,7 @@ def test_the_logo_is_gilded():
 
 
 def test_ornaments():
-    assert has_pixels(wreath()) and has_pixels(medallion(20, 2))
+    assert has_pixels(wreath()) and has_pixels(medallion(40))
     assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
     for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
         assert width - meander(10).get_width() < meander(width).get_width() <= width

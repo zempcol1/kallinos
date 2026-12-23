@@ -14,12 +14,11 @@ import numpy as np
 import pygame
 
 from systems.sprites.paint import Array, Picture, Shape, grid, grow, light, noise, tones
-from systems.sprites.palette import Ramp
+from systems.sprites.ornaments import GOLD_LEAF
 from systems.sprites.pixel_art import cached
 
 Stroke = Sequence[tuple[float, float, float]]
 
-GOLD = Ramp((86, 44, 34), (148, 84, 42), (212, 146, 62), (246, 202, 108), (255, 244, 196))
 EDGE = (44, 22, 34)
 SHADE = (22, 14, 34)
 
@@ -120,7 +119,7 @@ def gilded(text: str) -> pygame.Surface:
     pic.alpha[edge] = 1
     bright = 0.52 + 1.15 * (light(1.3 * field) - 0.62) + 0.2 * (0.5 - down)
     leaf = noise(shape, (9, 14), "gilding") + 0.4 * noise(shape, 3, "wear")
-    pic.paint(letters, tones(bright + 0.12 * (leaf - 0.7), GOLD, steps=12))
+    pic.paint(letters, tones(bright + 0.12 * (leaf - 0.7), GOLD_LEAF, steps=12))
     return pic.surface()
 
 

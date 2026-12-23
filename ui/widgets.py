@@ -203,7 +203,7 @@ def draw_wrapped_text(surface: pygame.Surface, text: str, text_font: PixelFont,
 
 def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height: int,
               time: float, active: bool = True, notes: Sequence[str] = ()) -> None:
-    """A menu's rows with the laurel cursor, scrolled to fit ``area``.
+    """A menu's rows with the laurel cursor, scrolled to fit ``area``, for keys and mouse.
 
     Args:
         time: animation clock in ms (the cursor sways).
@@ -216,6 +216,7 @@ def draw_list(surface: pygame.Surface, menu: Menu, area: pygame.Rect, row_height
     for row, (index, option) in enumerate(menu.window(area.h // row_height)):
         selected = index == menu.selected
         y = area.y + row * row_height
+        menu.rects[index] = pygame.Rect(area.x, y - 3, area.w, row_height)
         color = s.COLOR_SAND
         if selected:
             color = s.COLOR_TITLE_GOLD if active else s.COLOR_ACCENT_GOLD

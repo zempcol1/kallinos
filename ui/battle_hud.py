@@ -114,16 +114,24 @@ def draw_player_panel(surface: pygame.Surface, player: Player, level: int, side:
     _statuses(surface, side, (panel.x, panel.y - STATUS_CHIP[1] - 8))
 
 
-def _option(surface: pygame.Surface, panel: pygame.Rect, y: int, text: str, color: tuple,
-            selected: bool, time: float) -> None:
-    """One row of a menu; the selected one glows and has the laurel before it."""
+def _option(surface: pygame.Surface, panel: pygame.Rect, menu: Menu, index: int, line: int,
+            row: Row, time: float) -> None:
+    """An option on one line of a menu; the selected one glows and has the laurel before it."""
+    y = panel.y + PADDING + line * MENU_ROW_HEIGHT
+    selected = index == menu.selected
+    color = (s.COLOR_TEXT_DISABLED if not row.enabled
+             else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
+    area = menu.rects[index] = pygame.Rect(panel.x + PADDING - 4, y - 4,
+                                           panel.w - 2 * PADDING + 8, MENU_ROW_HEIGHT)
     if selected:
-        draw_selection(surface, pygame.Rect(panel.x + PADDING - 4, y - 4,
-                                            panel.w - 2 * PADDING + 8, MENU_ROW_HEIGHT - 2))
+        draw_selection(surface, pygame.Rect(area.topleft, (area.w, area.h - 2)))
         cursor = laurel(flip=True)
         sway = round(math.sin(time / CURSOR_SWAY_MS) * 2)
         surface.blit(cursor, cursor.get_rect(midright=(panel.x + MENU_TEXT_X - 6 + sway, y + 11)))
-    draw_shadowed_text(surface, text, font(30), (panel.x + MENU_TEXT_X, y), color)
+    draw_shadowed_text(surface, row.label, font(30), (panel.x + MENU_TEXT_X, y), color)
+    if row.note:
+        draw_shadowed_text(surface, row.note, font(24), (panel.right - PADDING, y + 4), color,
+                           anchor="topright")
 
 
 def draw_action_menu(surface: pygame.Surface, menu: Menu, disabled: set[str],
@@ -132,32 +140,22 @@ def draw_action_menu(surface: pygame.Surface, menu: Menu, disabled: set[str],
     panel = ACTION_PANEL
     draw_panel(surface, panel, ornate=True)
     for index, option in enumerate(menu.options):
-        y = panel.y + PADDING + index * MENU_ROW_HEIGHT
-        selected = index == menu.selected
-        color = (s.COLOR_TEXT_DISABLED if option in disabled
-                 else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
-        _option(surface, panel, y, option, color, selected, time)
+        _option(surface, panel, menu, index, index, Row(option, enabled=option not in disabled),
+                time)
 
 
 def draw_list_menu(surface: pygame.Surface, menu: Menu, rows: list[Row], time: float) -> None:
     """Skills or items: name, cost or count, and what the selected one does."""
     panel = LIST_PANEL
     draw_panel(surface, panel, ornate=True)
-    text_font = font(24)
     for line, (index, _) in enumerate(menu.window(LIST_ROWS)):
-        row = rows[index]
-        y = panel.y + PADDING + line * MENU_ROW_HEIGHT
-        selected = index == menu.selected
-        color = (s.COLOR_TEXT_DISABLED if not row.enabled
-                 else s.COLOR_TITLE_GOLD if selected else s.COLOR_SAND)
-        _option(surface, panel, y, row.label, color, selected, time)
-        draw_shadowed_text(surface, row.note, text_font, (panel.right - PADDING, y + 4), color,
-                           anchor="topright")
+        _option(surface, panel, menu, index, line, rows[index], time)
 
     rule_y = panel.y + PADDING + LIST_ROWS * MENU_ROW_HEIGHT
     pygame.draw.line(surface, s.COLOR_RULE, (panel.x + PADDING, rule_y),
                      (panel.right - PADDING, rule_y), 2)
     y = rule_y + 10
+    text_font = font(24)
     for text in wrap_text(rows[menu.selected].description, text_font, panel.w - 2 * PADDING)[:3]:
         draw_shadowed_text(surface, text, text_font, (panel.x + PADDING, y), s.COLOR_TEXT_LIGHT)
         y += text_font.get_linesize()

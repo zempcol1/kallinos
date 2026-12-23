@@ -42,6 +42,29 @@ def press_all(play, *keys: int) -> None:
         play.press(key)
 
 
+def spot(rect: pygame.Rect) -> tuple[int, int]:
+    """Somewhere in a row, away from what it might show at its right end."""
+    return rect.x + rect.w // 3, rect.centery
+
+
+def click_page(play, title: str):
+    """Open the menu if it isn't, click a page's name and return the page."""
+    if play.state != "PauseMenu":
+        play.press(ESC)
+    shell = play.game.state_machine.current
+    play.click(spot(shell._nav.rects[[page.title for page in PAGES].index(title)]))
+    play.step()
+    return shell._page
+
+
+@pytest.fixture
+def played(village, monkeypatch) -> list[str]:
+    """The sounds the game asks for from now on."""
+    names: list[str] = []
+    monkeypatch.setattr(village.game.audio, "play", lambda name, volume=1.0: names.append(name))
+    return names
+
+
 def test_every_page_opens_and_escape_steps_back_out(village):
     village.press(ESC)
     for _ in PAGES:
@@ -129,6 +152,141 @@ def test_settings_change_and_persist(village):
     prefs = village.game.preferences
     assert (prefs.music, prefs.text_speed) == (8, "Fast")
     assert type(prefs).load() == prefs
+
+
+# ── With the mouse alone ─────────────────────────────────────────────────────
+
+def test_mouse_over_the_names_previews_until_one_is_clicked(village):
+    village.press(ESC)
+    shell = village.game.state_machine.current
+    names = shell._nav.rects
+    village.move_mouse(spot(names[4]))
+    assert shell._page.title == "Save" and not shell._inside
+    village.press(pygame.K_DOWN)                        # the mouse lies still: keys win
+    village.step(5)
+    assert shell._page.title == "Settings"
+
+    village.click(spot(names[0]))
+    assert shell._page.title == "Items" and shell._inside
+    village.move_mouse(spot(names[4]))                  # just passing by
+    assert shell._page.title == "Items"
+    village.click((5, 5))                               # beside both panels
+    assert shell._inside
+
+    village.click(spot(names[2]))                       # nothing to do in there, only to see
+    assert shell._page.title == "Status" and not shell._inside
+    village.click(shell.PAGE_PANEL.center)
+    assert not shell._inside
+    village.click(shell.PAGE_PANEL.center, pygame.BUTTON_RIGHT)
+    assert village.state == "Exploration"
+
+
+def test_mouse_eats_and_dresses(village):
+    player = village.player
+    page = click_page(village, "Items")
+    player.hp = 10
+    village.click(spot(page._list.rects[0]))
+    assert player.hp == 20 and not player.inventory.has_item("figs")
+    village.click(spot(page._tabs.rects[1]))
+    village.move_mouse(spot(page._tabs.rects[2]))       # only a click changes the category
+    village.click(spot(page._list.rects[1]))
+    assert player.inventory.equipped("armor")["id"] == "leather_cuirass"
+    village.click((600, 300), pygame.BUTTON_RIGHT)      # out of the page...
+    assert village.state == "PauseMenu"
+    village.click(spot(page._list.rects[1]))            # ...and right back into it
+    assert player.inventory.equipped("armor") is None
+
+
+def test_mouse_fills_and_empties_a_slot(village):
+    inventory = village.player.inventory
+    page = click_page(village, "Equipment")
+    weapon, _, accessory = (page._slots.rects[i] for i in range(3))
+    village.click(spot(weapon))
+    village.click(spot(page._choices.rects[0]))
+    assert inventory.weapon["id"] == "olive_branch"
+    village.click(spot(weapon))
+    village.click(spot(page._choices.rects[1]), pygame.BUTTON_RIGHT)
+    assert inventory.weapon and not page._choosing
+    village.click(spot(weapon))
+    village.click(spot(accessory))                      # nothing to put there
+    assert not page._choosing
+    village.click(spot(weapon))
+    village.click(spot(page._choices.rects[1]))         # "Nothing"
+    assert inventory.weapon is None
+
+
+def test_mouse_saves_overwrites_and_loads(village):
+    page = click_page(village, "Save")
+    answers = village.game.state_machine.current._answer
+    village.click(spot(page._list.rects[1]))            # empty: saved at once
+    assert save.read("slot2").loadable
+    player = village.player
+    player.hp = 5
+    village.click(spot(page._list.rects[1]))
+    village.click(spot(page._actions.rects[0]))         # Save here
+    village.click((5, 5))                               # the question stays
+    village.click(answers.rects[0].center)              # No
+    assert save.read("slot2").session["stats"]["hp"] == player.max_hp
+    village.click(spot(page._list.rects[1]))
+    village.click(spot(page._list.rects[0]))            # rather that one (empty)
+    assert save.read("slot1").session["stats"]["hp"] == 5
+
+    village.click(spot(page._list.rects[1]))
+    village.click(spot(page._actions.rects[1]))         # Load
+    village.click(answers.rects[1].center)              # Yes
+    assert village.state == "Exploration" and village.player.hp == player.max_hp
+
+
+def test_mouse_pulls_the_volume(village, played, monkeypatch):
+    prefs = village.game.preferences
+    stored = []
+    monkeypatch.setattr(type(prefs), "store", lambda prefs: stored.append(prefs.music))
+    page = click_page(village, "Settings")
+    bar = page._bars["Music"]
+    played.clear()
+    village.drag((bar.right, bar.centery), (bar.x - 40, bar.bottom + 30), steps=40)
+    assert prefs.music == 0 and stored == [0]           # written once, when let go
+    assert played == ["menu_move"] * 10                 # one sound per step
+    village.move_mouse((bar.right, bar.centery))        # no longer held
+    assert prefs.music == 0
+
+    for x, level in ((bar.right + 8, 10), (bar.x - 8, 0), (bar.x + bar.w // 2, 5)):
+        village.click((x, bar.centery))
+        assert prefs.music == level
+    assert prefs.effects == 10
+
+    village.click((page._bars["Effects"].x, page._bars["Effects"].bottom + 5))
+    assert (prefs.music, prefs.effects) == (5, 0)
+
+
+def test_volume_is_kept_when_the_button_goes_up_unseen(village):
+    page = click_page(village, "Settings")
+    bar = page._bars["Effects"]
+    village.move_mouse(bar.center)
+    village.send(pygame.MOUSEBUTTONDOWN, pos=bar.center, button=pygame.BUTTON_LEFT)
+    village.move_mouse(bar.midleft)                     # not held any more
+    prefs = village.game.preferences
+    assert prefs.effects == 5 and type(prefs).load() == prefs
+
+
+def test_mouse_changes_the_text_speed(village):
+    page = click_page(village, "Settings")
+    prefs = village.game.preferences
+    for step, speed in ((1, "Fast"), (1, "Instant"), (1, "Instant"), (-1, "Fast")):
+        village.click(page._arrows[step].center)
+        assert prefs.text_speed == speed
+    village.click(spot(page._rows.rects[2]))            # the row itself changes nothing
+    assert prefs.text_speed == "Fast" and type(prefs).load() == prefs
+
+
+def test_mouse_quits_to_the_title(village):
+    click_page(village, "Quit to Title")
+    answers = village.game.state_machine.current._answer
+    village.click(answers.rects[1].center, pygame.BUTTON_RIGHT)     # No
+    assert village.state == "PauseMenu"
+    click_page(village, "Quit to Title")
+    village.click(answers.rects[1].center)
+    assert village.state == "MainMenu"
 
 
 def test_a_saved_spot_that_is_blocked_now_falls_back_to_the_spawn(village):

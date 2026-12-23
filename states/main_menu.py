@@ -122,10 +122,11 @@ class MainMenu(State):
         if self._leaving_at is not None:
             return
         intro_ms = self.MENU_DELAY_MS + self.MENU_FADE_MS
-        for key in controls.pressed_keys(events):
+        for event in events:
             if self._time < intro_ms:
-                self._time = intro_ms   # any key skips the intro
-            elif self._menu.handle_key(key):
+                if event.type == pygame.KEYDOWN or controls.clicked(event):
+                    self._time = intro_ms   # any key skips the intro
+            elif self._menu.handle(event):
                 self._select(self._menu.choice)
 
     def _select(self, choice: str) -> None:
@@ -301,9 +302,11 @@ class MainMenu(State):
                 color = s.COLOR_SAND
             x = cx + (shake if selected and disabled else 0)
             rect = draw_shadowed_text(surface, option, menu_font, (x, y), color, anchor="center")
+            left, right = laurel(flip=True), laurel()
+            self._menu.rects[i] = rect.inflate(2 * left.get_width() + 24,
+                                               self.MENU_SPACING - rect.h)
             if selected:
                 sway = round(math.sin(self._time / 300) * 2)
-                left, right = laurel(flip=True), laurel()
                 surface.blit(left, left.get_rect(midright=(rect.left - 12 - sway, y)))
                 surface.blit(right, right.get_rect(midleft=(rect.right + 12 + sway, y)))
 

@@ -68,12 +68,12 @@ class Prologue(State):
     # ── Input and flow ───────────────────────────────────────────────────────
 
     def handle_events(self, events: list[pygame.event.Event]) -> None:
-        for key in controls.pressed_keys(events):
+        for event in events:
             if self._leaving:
                 return
-            if key in controls.CANCEL:
+            if controls.pressed(event, controls.CANCEL):
                 self._leave()
-            elif key in controls.CONFIRM:
+            elif controls.confirms(event):
                 if self._complete:
                     self._next()
                 else:

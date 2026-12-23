@@ -81,6 +81,21 @@ def test_title_menu(play):
     assert not play.game.running
 
 
+def test_the_mouse_starts_a_new_game(play):
+    menu = play.game.state_machine.current._menu
+    play.click((480, 270))                      # skips the intro, selects nothing
+    play.step()
+    play.click(menu.rects[1].center)            # Continue: nothing to load yet
+    assert play.state == "MainMenu" and menu.choice == "Continue"
+    play.click((5, 5))
+    assert play.state == "MainMenu"
+    play.click(menu.rects[0].center)
+    play.wait_for("Prologue")
+    play.click((480, 270))
+    play.click((480, 270), pygame.BUTTON_RIGHT)         # only Esc skips it all
+    assert play.state == "Prologue" and play.game.running
+
+
 def test_tutorial_from_title_to_village(play):
     reach_free_roam(play)
     scene, player = play.scene, play.player
@@ -224,6 +239,5 @@ def test_defeat_then_back_to_the_title(play):
     play.step(60)
     fight_until_over(play, key=pygame.K_SPACE)
     play.step(60)
-    play.press(pygame.K_s)
-    play.press(pygame.K_SPACE)                      # Main Menu
+    play.click(play.game.state_machine.current._menu.rects[1].center)       # Main Menu
     assert play.state == "MainMenu"

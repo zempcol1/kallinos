@@ -27,6 +27,7 @@ from systems.sprites.paint import (
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
 from systems.sprites.scatter import DRY, FRESH, GOLD, GRASS, blades, scatter
+from systems.sprites.skies import FOOT, cloud
 from systems.sprites.trees import CYPRESS_SUN, olive_tree
 
 Point = tuple[float, float]
@@ -71,34 +72,11 @@ def _fitted(color: Array, shape: Shape) -> Array:
     return whole
 
 
-def _clouds(pic: Picture, horizon: int, banks: Sequence[tuple[float, float, float, float]]) -> None:
-    """Heaped evening clouds (x, y of the flat foot, half width, height), lit from the left."""
+def _clouds(pic: Picture, banks: Sequence[tuple[float, float, float, float]]) -> None:
+    """Evening clouds: (x, y of the flat foot, half width, height)."""
     for number, (cx, foot, half, tall) in enumerate(banks):
-        left, top = max(0, round(cx - 1.3 * half - 12)), max(0, round(foot - 2 * tall - 8))
-        here = np.s_[top:min(horizon, round(foot) + 9), left:round(cx + 1.3 * half + 12)]
-        under_it = pic.color[here]
-        shape = under_it.shape[:2]
-        y, x = grid(shape)
-        cx, foot = cx - left, foot - top
-        seed = ("cloud", number)
-        dice = rng(*seed)
-        heap = np.zeros(shape)
-        count = max(4, round(half / 9))
-        for i in range(count):
-            aside = (i + 0.5) / count * 2 - 1 + dice.normal(0, 0.12)
-            rise = tall * (1 - abs(aside) ** 1.7) * dice.uniform(0.45, 1.0)
-            r = max(5.0, tall * dice.uniform(0.34, 0.6) * (1 - 0.4 * abs(aside)))
-            heap = np.maximum(heap, dome(shape, cx + aside * half, foot - rise + r * 0.5,
-                                         r * 1.5, r, r))
-        body = np.maximum(heap, dome(shape, cx, foot, half * 1.05, tall * 0.3, tall * 0.3))
-        frayed = body + 4.5 * (fractal(shape, (6, 12), *seed) - 0.62)
-        under = np.clip((foot - y + 2) / 5, 0, 1)
-        where = (body > 0) & (frayed * under > 0.4)
-        soft = blur(np.where(where, body, 0), 1)
-        bright = 0.18 + 0.72 * light(soft + 2.0 * fractal(shape, 9, "puff", *seed), 0.55) \
-            - 0.3 * np.clip((y - foot + tall * 0.45) / tall, 0, 1)
-        thin = where * np.clip(frayed * under / 4, 0.35, 0.92)
-        pic.color[here] = mix(under_it, tones(bright, CLOUD, steps=14), thin)
+        one = cloud(half, tall, CLOUD, number)
+        pic.stamp(one, round(cx - one.shape[1] / 2), round(foot) - one.shape[0] + FOOT)
 
 
 def _lie_back(shape: Shape, squeeze: float, spread: float) -> tuple[Array, Array, Shape]:
@@ -164,8 +142,8 @@ def _garden(spots: Sequence[Point]) -> Picture:
     """The olive garden over the Aegean: a trodden clearing, the wall, the headland beyond."""
     pic = Picture(*SIZE)
     _sky(pic, _HORIZON + 2, (60, _HORIZON - 10))
-    _clouds(pic, _HORIZON, ((430, 66, 74, 26), (610, 104, 60, 17), (356, 132, 52, 11),
-                            (150, 150, 90, 14), (930, 92, 70, 24), (520, 146, 80, 9)))
+    _clouds(pic, ((430, 66, 74, 26), (610, 104, 60, 17), (356, 132, 52, 11),
+                  (150, 150, 90, 14), (930, 92, 70, 24), (520, 146, 80, 9)))
     _bay(pic)
     _headland(pic)
     _grove(pic)
@@ -249,7 +227,7 @@ def _far_cypress(pic: Picture, x: float, foot: float, tall: float) -> None:
 
 
 def _temple() -> Picture:
-    """The painted temple of the headland, small with distance: columns, blue and red above."""
+    """The painted temple of the headland, small with distance: columns, a blue gable above."""
     pic = Picture(66, 46)
     left, right, floor = 5, 58, 43
     for step in range(3):
@@ -272,7 +250,7 @@ def _temple() -> Picture:
     for row in range(9):                                            # the gable
         half = 30 - row * 3.3
         middle = (left + right) / 2
-        color = TEMPLE_STONE.light if row in (0, 8) else (150, 82, 72)
+        color = TEMPLE_STONE.light if row in (0, 8) else (86, 104, 140)
         pic.paint(_rows(pic, middle - half, middle + half, eaves - 9 - row, 1), color)
         pic.paint(_rows(pic, middle - half, middle - half + 4, eaves - 9 - row, 1),
                   TEMPLE_STONE.glow)

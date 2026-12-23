@@ -51,6 +51,11 @@ def _grid(shape: Shape) -> tuple[Array, Array]:
     return _part((slice(0, shape[0]), slice(0, shape[1])))
 
 
+def _lines(shape: Shape) -> tuple[Array, Array]:
+    """The y of every row and the x of every column: :func:`grid` for sums that broadcast."""
+    return np.arange(shape[0])[:, None] + 0.5, np.arange(shape[1])[None, :] + 0.5
+
+
 _small_grid = functools.lru_cache(maxsize=256)(_grid)       # sprites ask for the same few sizes
 
 
@@ -94,6 +99,15 @@ def speckle(shape: Shape, *seed: object, stretch: Shape = (1, 1)) -> Array:
     return (smeared - smeared.min()) / (spread or 1) * 2 - 1
 
 
+def enlarge(field: Array, times: int, shape: Shape) -> Array:
+    """A smooth field measured every ``times`` px, with the values in between filled in."""
+    rows, columns = np.arange(shape[0]) / times, np.arange(shape[1]) / times
+    iy, ix = rows.astype(int), columns.astype(int)
+    fy, fx = (rows - iy)[:, None], (columns - ix)[None, :]
+    across = field[:, ix] * (1 - fx) + field[:, ix + 1] * fx
+    return across[iy] * (1 - fy) + across[iy + 1] * fy
+
+
 def blur(field: Array, radius: int) -> Array:
     """A soft box blur, twice; edges count as more of the same."""
     result = field.astype(float)
@@ -111,13 +125,13 @@ def blur(field: Array, radius: int) -> Array:
 
 def polygon(shape: Shape, points: Sequence[tuple[float, float]]) -> Array:
     """The pixels inside a polygon of (x, y) points."""
-    y, x = grid(shape)
+    y, x = _lines(shape)
     inside = np.zeros(shape, bool)
     for (x0, y0), (x1, y1) in zip(points, [*points[1:], points[0]]):
         rows = _between(y0, y1, shape[0])
         if y0 != y1:
             crosses = (y0 > y[rows]) != (y1 > y[rows])
-            inside[rows] ^= crosses & (x[rows] < (x1 - x0) * (y[rows] - y0) / (y1 - y0) + x0)
+            inside[rows] ^= crosses & (x < (x1 - x0) * (y[rows] - y0) / (y1 - y0) + x0)
     return inside
 
 
@@ -176,11 +190,11 @@ def distance(shape: Shape, points: Sequence[tuple[float, float]],
 
     Pixels further than ``reach`` just count as that far, which is much quicker on big pictures.
     """
-    y, x = grid(shape)
+    y, x = _lines(shape)
     nearest = np.full(shape, reach)
     for (x0, y0), (x1, y1) in zip(points, points[1:] or points):
         near = _between(y0, y1, shape[0], reach), _between(x0, x1, shape[1], reach)
-        from_x, from_y = x[near] - x0, y[near] - y0
+        from_x, from_y = x[:, near[1]] - x0, y[near[0]] - y0
         dx, dy = x1 - x0, y1 - y0
         along = np.clip((from_x * dx + from_y * dy) / (dx * dx + dy * dy or 1), 0, 1)
         away = np.hypot(from_x - along * dx, from_y - along * dy)

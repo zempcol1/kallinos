@@ -24,6 +24,7 @@ from systems.sprites import (
     plants,
     potter,
     puddles,
+    shore,
     shrines,
     stable,
     structures,
@@ -83,6 +84,7 @@ class ObjectType:
         smoke: where smoke rises from it, in px from the sprite's top-left corner.
         sill: for buildings with steps to walk up: how far above the sprite's bottom edge the
             door is, in canvas px. People below it are drawn in front.
+        walkway: ``(w, h) -> rects`` on which one can walk over water (a jetty), in canvas px.
     """
 
     draw: Callable[..., pygame.Surface]
@@ -102,6 +104,7 @@ class ObjectType:
     smoke: tuple[int, int] | None = None
     sill: int | None = None
     footprints: Mapping[int, Callable[..., list[Rect]]] = field(default_factory=dict)
+    walkway: Callable[..., list[Rect]] | None = None
 
     def blocked(self, geometry: tuple, variant: int = 0) -> list[Rect]:
         """What of it blocks movement; ``geometry`` is ``(w, h)``, or ``(links,)`` if tiled."""
@@ -186,6 +189,15 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                       frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
     "cat": ObjectType(animals.cat, SORTED, animals.small_animal_footprint, pixel=1,
                       frames=animals.SLEEP_FRAMES, frame_ms=animals.SLEEP_FRAME_MS),
+    # The shore, and the floor where the grain is threshed
+    "fishing_boat": ObjectType(shore.fishing_boat, SORTED, shore.boat_footprint, pixel=1,
+                               foot=None, height=26),
+    "jetty": ObjectType(shore.jetty, pixel=1, foot=None, walkway=shore.jetty_walkway),
+    "drying_net": ObjectType(shore.drying_net, SORTED, shore.net_footprint, pixel=1, foot=None),
+    "anchor_stones": ObjectType(shore.anchor_stones, SORTED, shore.anchors_footprint, pixel=1),
+    "threshing_floor": ObjectType(shore.threshing_floor, pixel=1, foot=None),
+    "straw_heap": ObjectType(shore.straw_heap, SORTED, shore.heap_footprint, pixel=1,
+                             height=20),
     # Interiors: home
     "rug": ObjectType(weaving.rug, pixel=1, foot=None),
     "bed": ObjectType(home.bed, SORTED, home.bed_footprint, pixel=1, foot=None,

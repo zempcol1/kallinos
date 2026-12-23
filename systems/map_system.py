@@ -19,11 +19,14 @@ from systems.interior import Interior
 from systems.sprites import (
     GROUND_TYPES, OBJECT_TYPES, OVERHEAD, SORTED, ObjectType, scale,
 )
-from systems.terrain import Standing, Terrain, ground_of
+from systems.sprites.sea import FRAME_MS
+from systems.terrain import Standing, Terrain, ground_of, layout_of, sea_of
 
 _SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))     # neighbours, in the order tiled sprites expect
 TILE_LOOKS = 8          # how many looks a tiled type on the single pixel grid takes turns in
 PICTURES_KEPT = 6       # painted maps that stay in memory, so going back to one is quick
+WATER_CELL = 8          # px: the shoreline blocks the way in steps this fine,
+WADE = 9                # and this far into the water one may still go
 
 
 @dataclass
@@ -44,7 +47,8 @@ class Picture:
 
     ``feet`` and ``shades`` follow the map's props: what grows in front of each (see
     ``Terrain.foot``) and how deep it lies in the shade of a tree. ``bare`` is where the
-    ground is trodden, per pixel (None indoors).
+    ground is trodden, per pixel (None indoors). ``waves`` are the pictures the sea goes
+    through, and ``coast`` is the place they cover.
     """
 
     ground: pygame.Surface
@@ -52,6 +56,8 @@ class Picture:
     bare: np.ndarray | None
     feet: list[tuple[pygame.Surface, tuple[int, int]] | None]
     shades: list[np.ndarray | None]
+    waves: list[pygame.Surface] = field(default_factory=list)
+    coast: tuple[int, int] = (0, 0)
 
 
 _pictures: OrderedDict[str, Picture] = OrderedDict()
@@ -130,6 +136,7 @@ class TileMap:
         self.props: list[Prop] = []
         self._solid_ground()
         layout = self._stand_objects()
+        self._block_sea(layout)
         self._picture = _picture(self._looks(), lambda: self._paint(layout))
         for prop, foot, shade in zip(self.props, self._picture.feet, self._picture.shades):
             prop.foot = foot
@@ -226,7 +233,7 @@ class TileMap:
 
     def _looks(self) -> str:
         """Everything the picture depends on, as a key."""
-        layout = {key: self.data[key] for key in ("paths", "yards") if key in self.data}
+        layout = {key: self.data[key] for key in ("paths", "yards", "sea") if key in self.data}
         return json.dumps([self.name, self.width, self.height, self.ground, layout, self.objects,
                            self.ambience.get("daylight")])
 
@@ -251,6 +258,33 @@ class TileMap:
                 self.props.append(prop)
             placed.append(_Placed(obj, kind, dest, geometry, footprints, prop))
         return placed
+
+    def _block_sea(self, placed: list[_Placed]) -> None:
+        """Collision rects for the water, except where a jetty leads over it."""
+        sea = sea_of(layout_of(self.data))
+        if sea is None:
+            return
+        cell = WATER_CELL
+        wet = sea.depth[cell // 2::cell, cell // 2::cell] > WADE
+        for thing in placed:
+            for x, y, w, h in thing.kind.walkway(*thing.geometry) \
+                    if thing.kind and thing.kind.walkway else ():
+                left, top = thing.dest.x + x - sea.left, thing.dest.y + y - sea.top
+                wet[max(0, top // cell):(top + h) // cell,
+                    max(0, left // cell):(left + w) // cell] = False
+        open_runs: dict[tuple[int, int], pygame.Rect] = {}
+        for row, line in enumerate(wet):
+            edges = np.flatnonzero(np.diff(line, prepend=False, append=False))
+            runs = {}
+            for start, end in zip(edges[::2], edges[1::2]):
+                run = open_runs.get((start, end))           # goes on from the row above
+                if run is None:
+                    run = pygame.Rect(sea.left + start * cell, sea.top + row * cell,
+                                      (end - start) * cell, 0)
+                    self.collisions.append(run)
+                run.height += cell
+                runs[start, end] = run
+            open_runs = runs
 
     def _paint(self, placed: list[_Placed]) -> Picture:
         size = (self.pixel_width, self.pixel_height)
@@ -298,22 +332,43 @@ class TileMap:
                 for prop in self.props]
         shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
                   for prop in self.props]
-        painted = terrain.finish(ground)
+        flat = ground
+        painted = terrain.finish(flat)
         for wall in walls:
             if growth := terrain.foot(wall):
                 painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
         ground = painted
         ground.blit(scale(shadows), (0, 0))
+        coast, waves = (0, 0), []
+        if isinstance(terrain, Terrain) and (sea := terrain.waves()):
+            coast, water = sea
+            waves = [self._lay_water(ground, flat, frame, coast) for frame in water]
         if pygame.display.get_surface():
             ground = ground.convert_alpha()
             overhead = overhead.convert_alpha() if overhead else None
-        return Picture(ground, overhead, terrain.bare, feet, shades)
+            waves = [wave.convert() for wave in waves]
+        return Picture(ground, overhead, terrain.bare, feet, shades, waves, coast)
+
+    @staticmethod
+    def _lay_water(ground: pygame.Surface, flat: pygame.Surface, water: pygame.Surface,
+                   coast: tuple[int, int]) -> pygame.Surface:
+        """One picture of the coast: the water over the ground, and what stands flat in it."""
+        area = water.get_rect(topleft=coast)
+        picture = pygame.Surface(area.size)
+        picture.blit(ground, (0, 0), area)
+        picture.blit(water, (0, 0))
+        picture.blit(flat, (0, 0), area)
+        return picture
 
     # ── Rendering ────────────────────────────────────────────────────────────
 
     def render(self, surface: pygame.Surface, camera_x: int, camera_y: int) -> None:
         """Draw the ground layer (tiles, ground-level objects and shadows)."""
         surface.blit(self._picture.ground, (-camera_x, -camera_y))
+        if waves := self._picture.waves:            # the clock runs them, as with animated props
+            wave = waves[pygame.time.get_ticks() // FRAME_MS % len(waves)]
+            x, y = self._picture.coast
+            surface.blit(wave, (x - camera_x, y - camera_y))
 
     def render_overhead(self, surface: pygame.Surface, camera_x: int, camera_y: int) -> None:
         """Draw objects that should appear above characters."""

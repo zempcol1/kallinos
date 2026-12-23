@@ -73,7 +73,7 @@ def fishers_house(w: int = 7, h: int = 6, variant: int = 0, door: int = 3) -> ob
 
     _octopus_line(pic, door_x + 21, right - (34 if door_x < 130 else 7), edge, *seed)
     _oars(pic, right - 32 if door_x < 130 else left + 37, base + (0 if door_x < 130 else 2), *seed)
-    _net_rack(pic, 5, left - 6, base + 1, *seed)
+    net_rack(pic, 5, left - 6, base + 1, *seed)
     _catch(pic, door_x + 34 if door_x < 130 else door_x + 32, base + 3, *seed)
     pic.outline()
     return pic.surface()
@@ -133,7 +133,7 @@ def _thatched_roof(pic: Picture, left: int, right: int, edge: Array, *seed: obje
         place += 27 + 9 * dice.random()
 
 
-def _net_rack(pic: Picture, left: int, right: int, base: int, *seed: object) -> None:
+def net_rack(pic: Picture, left: int, right: int, base: int, *seed: object) -> None:
     """A net hung over a pole between two forked posts, its floats along one hem."""
     shape = pic.shape
     y, x = grid(shape)

@@ -13,6 +13,7 @@ from game.session import GameSession
 from game.state_machine import State
 from systems import controls, save
 from systems.sprites import laurel, title
+from systems.sprites.frieze import frieze
 from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import lerp
 from systems.sprites.skies import FOOT
@@ -98,20 +99,22 @@ class MainMenu(State):
         self.game.audio.play_music("title")
         self.game.audio.play_soundscape("sea")
         self._saved = save.newest()
-        self._prepare_maps()
         self._menu.reset()
         if self._saved:
             self._menu.selected = self.MENU_OPTIONS.index(self.CONTINUE)
         self._time = 0.0
         self._leaving_at = None
         self._notice_at = self.NEVER
+        self._let_drift()           # paints the scene before the maps get the processor
+        self._prepare_journey()
 
-    def _prepare_maps(self) -> None:
-        """Have the maps behind "Continue" and "New Game" painted while the title shows."""
+    def _prepare_journey(self) -> None:
+        """Have what is behind "Continue" and "New Game" painted while the title shows."""
         sessions = [GameSession(s.START_MAP)]
         if self._saved:
             sessions.insert(0, GameSession.from_dict(self._saved.session))
-        self.game.preloader.want((session.current_map, session.check) for session in sessions)
+        self.game.preloader.want(((session.current_map, session.check) for session in sessions),
+                                 errands=(frieze,))
 
     # ── Input ────────────────────────────────────────────────────────────────
 
@@ -154,7 +157,8 @@ class MainMenu(State):
 
     # ── Scene ────────────────────────────────────────────────────────────────
 
-    def _paint_scene(self, surface: pygame.Surface) -> None:
+    def _let_drift(self) -> None:
+        """Move ship and clouds; what stands still is only put together again if they moved."""
         t = self._time
         left, right = self.SHIP_WAY
         drifted = [round(left + (self.SHIP_START - left + t * self.SHIP_SPEED) % (right - left))]
@@ -164,6 +168,10 @@ class MainMenu(State):
         if self._still_at != tuple(drifted):
             self._still_at = tuple(drifted)
             self._compose(*drifted)
+
+    def _paint_scene(self, surface: pygame.Surface) -> None:
+        t = self._time
+        self._let_drift()
         surface.blit(self._still, (0, 0))
         for i, (x, y, phase) in enumerate(title.stars()):
             if i % 5 == 0:
@@ -182,7 +190,7 @@ class MainMenu(State):
                     colors=self.LEAF_COLORS)
 
     def _compose(self, ship_x: int, *cloud_x: int) -> None:
-        """Lay the layers over each other; only when something has drifted on by a pixel."""
+        """Lay the layers over each other."""
         still = self._still
         still.blit(title.sky(), (0, 0))
         for x, y, phase in title.stars():

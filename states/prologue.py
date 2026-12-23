@@ -25,7 +25,7 @@ class Prologue(State):
     ``{"next_state": str, "next_params": dict | None}``.
     """
 
-    BAND_Y = 44
+    BAND_Y = 32
     TEXT_Y = 400
     LINE_SPACING = 32
     HINT_Y = s.SCREEN_HEIGHT - 34
@@ -38,7 +38,7 @@ class Prologue(State):
     STAY_MS = 7000              # until the next verse comes by itself
     HINT_DELAY_MS = 2500
 
-    MOTE_BOX = (330, 200, 260)  # around the boy's olive branch: left, width, height
+    MOTE_BOX = (360, 150, 240)  # around the boy's olive branch: left, width, height
     MOTES = 18
     MOTE_RISE_MS = 5200
     MOTE_SWAY = 10
@@ -116,7 +116,7 @@ class Prologue(State):
         """The left edge of the view on the frieze, in screen pixels."""
         if self._leaving:
             return self._from_x
-        goal = self._verse * SCENE_WIDTH * s.SCALE
+        goal = self._verse * SCENE_WIDTH
         glide = ease_out(self._timer / self.GLIDE_MS)
         x = self._from_x + (goal - self._from_x) * glide + self._timer * self.DRIFT
         return min(x, frieze().get_width() - s.SCREEN_WIDTH)

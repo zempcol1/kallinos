@@ -50,7 +50,6 @@ SILHOUETTE_LIGHT = (74, 58, 78)
 OLIVE_BASE = (40, 174)            # where the title olive's trunk meets the rock
 CLOUD = (120, 62, 108)
 CLOUD_LIT = (238, 146, 108)
-CLOUD_GLOW = (252, 190, 130)
 BIRD = (36, 22, 46)
 
 LOGO_SCALE = 5

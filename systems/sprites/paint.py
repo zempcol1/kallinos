@@ -171,15 +171,6 @@ def grow(mask: Array, pixels: int = 1) -> Array:
     return mask
 
 
-def shrink(mask: Array, pixels: int = 1) -> Array:
-    """The mask with its border moved inwards; the picture's edge counts as outside."""
-    for _ in range(pixels):
-        padded = np.pad(mask, 1)
-        mask = (padded[1:-1, 1:-1] & padded[:-2, 1:-1] & padded[2:, 1:-1]
-                & padded[1:-1, :-2] & padded[1:-1, 2:])
-    return mask
-
-
 # ── Light and color ──────────────────────────────────────────────────────────
 
 def light(height: Array, relief: float = 1.0) -> Array:

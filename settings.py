@@ -38,12 +38,7 @@ ICON_SIZE = 64          # Window icon size in pixels
 # A bundled build (build_exe.py) unpacks the code and assets into sys._MEIPASS
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
-IMAGES_DIR = os.path.join(ASSETS_DIR, "images")
-SOUNDS_DIR = os.path.join(ASSETS_DIR, "sounds")
 DATA_DIR = os.path.join(ASSETS_DIR, "data")   # read through systems/content.py
-
-
 
 def _user_dir() -> str:
     """Where this user's saves live (never BASE_DIR: the .exe unpacks to a temp folder)."""

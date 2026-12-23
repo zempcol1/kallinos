@@ -18,7 +18,7 @@ import pygame
 
 import settings as s
 from systems.sprites.palette import (
-    BLUE_PAINT, MARBLE, OCHRE, PLASTER, RED_PAINT, STONE, WOOD, Ramp, cast_shade, patches, ramp,
+    BLUE_PAINT, MARBLE, OCHRE, PLASTER, RED_PAINT, WOOD, Ramp, cast_shade, patches, ramp,
     tone,
 )
 from systems.sprites.pixel_art import Color, cached, lerp, scale, seeded, stamp

@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from game.session import GameSession
     from states.exploration import Exploration
 
-REACTION_KEYS = {"condition", "lines", "script", "set_flag"}
 
 Lines = list[tuple[str, str]]
 

@@ -78,7 +78,7 @@ def lay_courses(left: float, right: float, top: float, foot: float, size: tuple[
                 blocks.append((middle + dice.random() * 2 - 1, y - height * (1 + share) / 2,
                                width / 2, height * (1 - share) / 2, course))
             else:
-                lift = (dice.random() - 0.5) * (2.6 if last else 1.8) * variety
+                lift = (dice.random() - 0.5) * (4.4 if last else 1.8) * variety
                 blocks.append((middle, y - height / 2 - lift / 2, width / 2,
                                (height + lift) / 2, course))
             x += width
@@ -216,18 +216,28 @@ def terrace_wall(w: int, h: int, variant: int = 0) -> object:
     pic.outline(0.42, 0.12)
 
     line = _first(hull)
-    for _ in range(max(1, round(width * h / 190))):         # capers root in the upper joints
+    for _ in range(max(1, round(width * h / 230))):         # capers root in the upper joints
         x0 = 12 + dice.random() * (width - 24)
-        greenery.caper(pic, x0, line[int(x0)] + 7 + dice.random() * 10 * h, 9 + 5 * dice.random(),
+        greenery.caper(pic, x0, line[int(x0)] + 6 + dice.random() * 9 * h, 8 + 6 * dice.random(),
                        *seed)
-    x0 = 1.0
-    while x0 < width - 1:                                   # and the sward hangs over the edge
-        thick = noise((1, width), (1, 40), "sward", *seed)[0, int(x0)]
-        size = 4 + 6 * thick * (0.6 + 0.6 * dice.random())
-        greenery.grass_tuft(pic, x0, line[int(x0)] + 1.5 + dice.random() * 2, size, *seed,
-                            blades=int(3 + 5 * thick), droop=0.9 * dice.random() * (thick > 0.4))
-        x0 += 2.5 + 9 * dice.random() * (1.15 - thick)
+    _sward(pic, line, *seed)
     return pic.surface()
+
+
+def _sward(pic: Picture, line: Array, *seed: object) -> None:
+    """The grass of the field above leans over the edge of the wall, here thick, there thin."""
+    dice = rng("sward", *seed)
+    width = pic.shape[1]
+    thick = fractal((1, width), (1, 34), "sward", *seed, octaves=2)[0]
+    x = 0.5
+    while x < width - 0.5:
+        much = np.clip((thick[int(x)] - 0.22) * 1.7, 0.05, 1)
+        size = 4 + 7 * much * (0.6 + 0.6 * dice.random())
+        colors = greenery.STRAW if dice.random() < 0.3 else greenery.GRASS
+        greenery.grass_tuft(pic, x, line[int(x)] + 1 + 3 * much * dice.random(), size, *seed,
+                            colors=colors, blades=int(3 + 5 * much),
+                            droop=1.5 * dice.random() * (much > 0.35))
+        x += 1.6 + 5 * dice.random() * (1.25 - much)
 
 
 def _fallen(pic: Picture, foot: int, *seed: object) -> None:
@@ -319,22 +329,24 @@ def steps_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 Links = tuple[bool, bool, bool, bool]
 
 _WALL_HIGH = 14                     # px the garden wall stands up
-_WALL_THICK = 10                    # and how thick it is on the ground
+_WALL_THICK = 10                    # how thick it is seen from the front, on the ground,
+_WALL_WIDE = 16                     # and how wide its crown is where it runs away from us
 _WALL_FOOT = 28                     # its front edge in the tile
 
 
 def _field_plan(links: Links) -> list[tuple[float, float, float, float]]:
     """The wall's outline on the ground, as (x, y, w, h) boxes in the tile."""
     north, east, south, west = links
-    back, middle = _WALL_FOOT - _WALL_THICK, T / 2
-    half = _WALL_THICK / 2 + 1
-    left = 0 if west else middle - half
-    right = T if east else middle + half
-    plan = [(left, back, right - left, _WALL_THICK)]
+    back, half = _WALL_FOOT - _WALL_THICK, _WALL_WIDE / 2
+    left = 0 if west else T / 2 - half
+    right = T if east else T / 2 + half
+    plan = []
+    if east or west or not (north or south):
+        plan.append((left, back, right - left, _WALL_THICK))
     if north:
-        plan.append((middle - half, 0, 2 * half, back + 1))
+        plan.append((T / 2 - half, 0, _WALL_WIDE, back + 1 if south else _WALL_FOOT))
     if south:
-        plan.append((middle - half, back, 2 * half, T - back))
+        plan.append((T / 2 - half, back, _WALL_WIDE, T - back))
     return plan
 
 
@@ -345,50 +357,96 @@ def field_wall(links: Links, variant: int = 0) -> object:
     y, x = grid(pic.shape)
     north, east, south, west = links
     seed = ("field", variant)
-    plan = np.zeros(pic.shape, bool)
-    for bx, by, bw, bh in _field_plan(links):
-        plan |= box(pic.shape, bx, by, bw, bh)
-    # Seen from above: the top is the plan lifted up, the face hangs below its front edge
-    top = np.zeros(pic.shape, bool)
-    top[:-_WALL_HIGH] = plan[_WALL_HIGH:]
-    if south:                       # the next tile's wall reaches up into this one
-        half = _WALL_THICK / 2 + 1
-        top |= (np.abs(x - T / 2) < half) & (y > T - _WALL_HIGH - 1)
-    face = plan & ~top
-    for lift in range(_WALL_HIGH):
-        face[:T - lift] |= plan[lift:]
-    face &= ~top
+    # Both edges of the crown wander, but meet the next tile where it expects them
+    along = np.sin(np.pi * np.linspace(0, 1, T))
+    drift = 4.4 * (noise((T, 4), (6, 1), "drift", *seed) - 0.5) * along[:, None]
+    back, half = _WALL_FOOT - _WALL_THICK - _WALL_HIGH, _WALL_WIDE / 2
+    beam = np.zeros(pic.shape, bool)            # the part that runs left and right
+    if east or west or not (north or south):
+        beam = (y > back + drift[:, 0][None, :]) & (y < back + _WALL_THICK) \
+            & (x > (0 if west else T / 2 - half)) & (x < (T if east else T / 2 + half))
+    arm = np.zeros(pic.shape, bool)             # the part that runs away from us
+    if north or south:
+        arm = (x > T / 2 - half + drift[:, 1][:, None]) & (x < T / 2 + half + drift[:, 2][:, None])
+        arm &= (y < T if south else y < back + _WALL_THICK) & (y > (0 if north else back))
+    crown = beam | arm
+    face = np.zeros(pic.shape, bool)
+    for drop in range(1, _WALL_HIGH + 1):
+        face[drop:] |= crown[:-drop]
+    face &= ~crown
 
     face_blocks = _shared_blocks((7.0, 11.0), _WALL_FOOT - _WALL_HIGH - 0.5, _WALL_FOOT + 1.5,
                                  "face", *seed)
-    face_stones = fit(pic.shape, face_blocks, "face")
-    color, body = stonework(face_stones, "face", *seed, bright=-0.05)
+    color, body = stonework(fit(pic.shape, face_blocks, "face"), "face", *seed, bright=-0.05)
     pic.paint(face, joints(pic.shape, "face"))
     pic.paint(face & body, color)
 
-    top_blocks = _shared_blocks((8.0, 12.0), -1, T + 1, "top", *seed)
-    top_stones = fit(pic.shape, top_blocks, "top")
-    color, body = stonework(top_stones, "top", *seed, bright=0.07)
-    rough = noise(pic.shape, 5, "rim") * 2.4 - 0.7
-    edge = top & ~_near_outside(top, rough, (north, east, south, west))
-    pic.paint(edge, joints(pic.shape, "top"))
-    pic.paint(edge & body, color)
+    straight = (north and south and not (east or west)) or (east and west and not (north or south))
+    blocks = []
+    if beam.any():
+        blocks += _shared_blocks((9.0, 12.0), back - 0.5, back + _WALL_THICK + 0.5, "crown", *seed,
+                                 heavy=0 if straight else _WALL_WIDE + 1)
+    if arm.any():
+        blocks += _arm_blocks(half, back + _WALL_THICK + 0.5 if beam.any() else None, *seed)
+    color, body = stonework(fit(pic.shape, blocks, "crown", *seed, warp=0.7), "crown", *seed,
+                            bright=0.07)
+    pic.paint(crown, joints(pic.shape, "crown"))
+    pic.paint(crown & body, color)
+    if arm.any():                               # its right side turns away from the sun
+        turned = arm & ~beam & (x > T / 2 + half - 2.4 + drift[:, 2][:, None])
+        pic.shade(turned, 0.30)
+        lit = arm & ~beam & (x < T / 2 - half + 1.6 + drift[:, 1][:, None])
+        pic.color = np.where(lit[..., None], mix(pic.color, FIELDSTONES[0].glow, 0.22), pic.color)
     lip = np.zeros(pic.shape, bool)
-    lip[1:] = edge[:-1]
+    lip[1:] = crown[:-1]
     pic.shade(lip & face, 0.36)
     pic.shade(face & (y > _WALL_FOOT - 4), 0.2)
     _rim(pic, links)
     dice = rng("weeds", *links, variant)
     for _ in range(int(dice.integers(0, 3))):
         gx = 6 + dice.random() * 20
-        greenery.grass_tuft(pic, gx, _WALL_FOOT - _WALL_HIGH + 2, 3 + 3 * dice.random(), "weed",
-                            variant, blades=4)
+        gy = _WALL_FOOT - _WALL_HIGH + 2 if beam.any() else 4 + dice.random() * 24
+        if pic.alpha[int(gy) - 1, int(gx)]:
+            greenery.grass_tuft(pic, gx, gy, 3 + 3 * dice.random(), "weed", variant, blades=4)
     return pic.surface()
 
 
-def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: object
-                   ) -> list[Block]:
-    """Courses in which the stones across the tile's borders are the same in every tile."""
+def _arm_blocks(half: float, start: float | None, *seed: object) -> list[Block]:
+    """The crown of a wall running away from us: pairs of stones, now and then a through-stone.
+
+    ``start`` is the y where a wall across ends, if there is one in this tile.
+    """
+    common, dice = rng("across", "arm"), rng("arm", *seed)
+    tall, split = 9.0, 1.5 * (common.random() - 0.5)
+    middle = T / 2
+
+    def pair(cy: float, high: float, cut: float) -> list[Block]:
+        left, right = middle - half - 0.5, middle + half + 0.5
+        return [((left + middle + cut) / 2, cy, (middle + cut - left) / 2, high / 2, 0),
+                ((middle + cut + right) / 2, cy + 0.7, (right - middle - cut) / 2, high / 2, 0)]
+
+    blocks = pair(0, tall, split) + pair(T, tall, split)
+    top, foot = start or tall / 2, T - tall / 2
+    rows = int(dice.integers(1, 3) if start else dice.integers(2, 4))
+    cuts = np.linspace(0, 1, rows + 1)
+    cuts[1:-1] += (dice.random(rows - 1) - 0.5) * 0.12
+    edges = top + cuts * (foot - top)
+    side = 1 if dice.random() < 0.5 else -1
+    for a, b in zip(edges, edges[1:]):
+        if dice.random() < 0.28:
+            blocks.append((middle, (a + b) / 2, half + 0.5, (b - a) / 2, 0))
+        else:
+            blocks += pair((a + b) / 2, b - a, side * (1.2 + 2.6 * dice.random()))
+            side = -side
+    return blocks
+
+
+def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: object,
+                   heavy: float = 0) -> list[Block]:
+    """Courses in which the stones across the tile's borders are the same in every tile.
+
+    ``heavy`` puts one stone this wide in the middle of the tile, for corners and ends.
+    """
     tall, wide = size
     count = max(1, round((foot - top) / tall))
     height = (foot - top) / count
@@ -401,29 +459,20 @@ def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: ob
         start, end = shift + half, T + shift - half
         blocks += [(shift, cy, half, height / 2, course), (T + shift, cy, half, height / 2, course)]
         dice = rng("inner", course, *seed)
-        pieces = max(1, round((end - start) / wide + (dice.random() - 0.5) * 0.8))
-        cuts = np.sort(np.linspace(0, 1, pieces + 1)[1:-1] + (dice.random(pieces - 1) - 0.5) * 0.3)
-        edges = start + np.array([0, *cuts, 1]) * (end - start)
-        for a, b in zip(edges, edges[1:]):
-            blocks.append(((a + b) / 2, cy + dice.random() - 0.5, (b - a) / 2,
-                           height / 2 * (0.95 + 0.15 * dice.random()), course))
+        spans = [(start, end)]
+        if heavy:
+            left, right = (T - heavy) / 2, (T + heavy) / 2
+            blocks.append((T / 2, cy + 0.4, heavy / 2, height / 2 + 0.6, course))
+            spans = [(a, b) for a, b in ((start, left), (right, end)) if b - a > 1.5]
+        for first, last in spans:
+            pieces = max(1, round((last - first) / wide + (dice.random() - 0.5) * 0.8))
+            cuts = np.linspace(0, 1, pieces + 1)
+            cuts[1:-1] += np.sort((dice.random(pieces - 1) - 0.5) * 0.3)
+            edges = first + cuts * (last - first)
+            for a, b in zip(edges, edges[1:]):
+                blocks.append(((a + b) / 2, cy + dice.random() - 0.5, (b - a) / 2,
+                               height / 2 * (0.95 + 0.15 * dice.random()), course))
     return blocks
-
-
-def _near_outside(mask: Array, reach: Array, links: Links) -> Array:
-    """Pixels close to the free border of a mask; linked tile borders don't count."""
-    north, east, south, west = links
-    pad = np.pad(mask, 2, mode="constant")
-    if north:
-        pad[:2] = pad[2:3]
-    if south:
-        pad[-2:] = pad[-3:-2]
-    if west:
-        pad[:, :2] = pad[:, 2:3]
-    if east:
-        pad[:, -2:] = pad[:, -3:-2]
-    near = grow(~pad, 1)[2:-2, 2:-2]
-    return near & mask & (reach > 0.7)
 
 
 def _rim(pic: Picture, links: Links) -> None:

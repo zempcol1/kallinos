@@ -214,6 +214,14 @@ def mix(a: Array | Sequence[float], b: Array | Sequence[float], share: Array | f
     return np.asarray(a, float) * (1 - share) + np.asarray(b, float) * share
 
 
+def _bounds(where: Array) -> tuple[slice, slice]:
+    """The smallest part of a picture that holds everything set in ``where``."""
+    rows, columns = np.flatnonzero(where.any(axis=1)), np.flatnonzero(where.any(axis=0))
+    if not rows.size:
+        return slice(0, 0), slice(0, 0)
+    return slice(rows[0], rows[-1] + 1), slice(columns[0], columns[-1] + 1)
+
+
 class Picture:
     """A sprite being painted: ``color`` (h, w, 3) and ``alpha`` (h, w), 0 to 255 and 0 to 1."""
 
@@ -232,15 +240,19 @@ class Picture:
 
         ``opacity`` below 1 tints what is there already.
         """
-        cover = where.astype(float) * opacity
-        self.color = mix(self.color, np.broadcast_to(np.asarray(color, float), self.color.shape),
-                         np.where(self.alpha > 0, cover, where.astype(float)))
-        self.alpha = np.maximum(self.alpha, cover)
+        here = _bounds(where)
+        where, alpha = where[here].astype(float), self.alpha[here]
+        cover = where * opacity
+        color = np.broadcast_to(np.asarray(color, float), self.color.shape)[here]
+        self.color[here] = mix(self.color[here], color, np.where(alpha > 0, cover, where))
+        self.alpha[here] = np.maximum(alpha, cover)
 
     def shade(self, where: Array, amount: Array | float,
               tint: Sequence[float] = (46, 34, 62)) -> None:
         """Let a cool shadow fall on what is painted (``amount`` 0 to 1)."""
-        self.color = mix(self.color, tint, np.asarray(amount, float) * where)
+        here = _bounds(where)
+        amount = np.broadcast_to(np.asarray(amount, float), self.shape)[here]
+        self.color[here] = mix(self.color[here], tint, amount * where[here])
 
     def outline(self, strength: float = 0.55, lit: float = 0.3) -> None:
         """Darken the rim in the sprite's own colors: soft towards the light, firm away from it.

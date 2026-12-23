@@ -14,8 +14,9 @@ from systems.sprites.paint import Picture, rng
 from systems.sprites.palette import Ramp
 
 GRASS = Ramp((54, 66, 42), (80, 92, 50), (110, 120, 62), (142, 148, 80), (180, 180, 112))
-CAPER = Ramp((42, 60, 46), (64, 88, 58), (92, 120, 74), (128, 154, 96), (174, 192, 132))
-VINE = Ramp((44, 58, 36), (68, 88, 44), (98, 122, 56), (138, 156, 74), (186, 192, 110))
+STRAW = Ramp((88, 78, 48), (122, 110, 62), (152, 140, 80), (180, 166, 102), (206, 194, 134))
+CAPER = Ramp((48, 58, 44), (70, 84, 56), (98, 112, 70), (130, 142, 92), (170, 176, 126))
+VINE = Ramp((46, 56, 38), (70, 84, 46), (100, 114, 58), (136, 146, 76), (178, 182, 110))
 GRAPE = Ramp((44, 26, 48), (74, 40, 72), (108, 62, 96), (150, 104, 132), (204, 172, 190))
 STEM = Ramp((54, 38, 36), (88, 62, 50), (124, 94, 70), (160, 128, 96), (192, 164, 126))
 
@@ -92,27 +93,27 @@ def clump(cx: float, cy: float, rx: float, ry: float, count: int, *seed: object)
 
 
 def caper(pic: Picture, x: float, y: float, size: float, *seed: object) -> None:
-    """A caper bush rooted in a joint: thin arching stems of round leaves, white flowers."""
+    """A caper bush rooted in a joint: arching stems of round dusty leaves that hang down."""
     dice = rng("caper", x, y, *seed)
     spots = []
-    for _ in range(int(3 + size / 4)):
-        lean, drop = (dice.random() * 2 - 1) * size * 0.8, size * (0.5 + 0.7 * dice.random())
-        pieces = int(size * 0.75)
+    stems = int(5 + size / 3)
+    for stem in range(stems):
+        lean = ((stem + 0.5) / stems * 2 - 1) * size * (0.9 + 0.4 * dice.random())
+        drop = size * (0.35 + 0.75 * dice.random()) * (1.15 - 0.5 * abs(lean) / size)
+        pieces = int(size * 0.9)
         for step in range(pieces):
             along = (step + 1) / pieces
-            px, py = x + lean * along, y + drop * along ** 1.7 - 2.5 * np.sin(np.pi * along)
-            dot(pic, round(px), round(py), ramp_color(STEM, 0.4))
-            if step % 2 == 0:
-                spots.append((px, py, 0.5 - 0.22 * lean / size - 0.1 * along
-                              + 0.12 * (dice.random() - 0.5)))
-    spots += clump(x, y + 1, size * 0.32, size * 0.22, int(size), *seed)
-    leaves(pic, sorted(spots, key=lambda s: s[1]), (SMALL_LEAF, TINY_LEAF, ROUND_LEAF), CAPER,
-           "caper", x, y, *seed)
-    for _ in range(int(size / 6)):
-        fx, fy = (spots[int(dice.integers(len(spots)))][i] for i in (0, 1))
-        for dx, dy, color in ((0, 0, (246, 236, 232)), (1, 0, (228, 206, 218)),
-                              (0, 1, (222, 204, 210)), (1, 1, (168, 106, 146))):
-            dot(pic, round(fx) + dx, round(fy) + dy, color)
+            px, py = x + lean * along, y + drop * along ** 1.8 - 2.2 * np.sin(np.pi * along)
+            dot(pic, round(px), round(py), ramp_color(STEM, 0.3))
+            if (step + stem) % 2 == 0:
+                spots.append((px, py, 0.46 - 0.16 * lean / size - 0.12 * along
+                              + 0.16 * (dice.random() - 0.5)))
+    leaves(pic, sorted(spots, key=lambda spot: spot[1] + 5 * spot[2]),
+           (SMALL_LEAF, TINY_LEAF, SMALL_LEAF, ROUND_LEAF), CAPER, "caper", x, y, *seed)
+    fx, fy, _ = spots[int(dice.integers(len(spots)))]           # one flower: pale, long stamens
+    for dx, dy, color in ((0, 0, (232, 220, 214)), (1, 0, (214, 194, 200)), (0, 1, (206, 186, 190)),
+                          (1, -1, (178, 128, 156))):
+        dot(pic, round(fx) + dx, round(fy) + dy, color)
 
 
 def grapes(pic: Picture, x: int, y: int, *seed: object, colors: Ramp = GRAPE) -> None:

@@ -156,6 +156,7 @@ def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
     post, lintel = 4, 6
     inner_x, inner_y = x + post, y + lintel
     inner_w, inner_h = w - 2 * post, h - lintel
+    pic.paint(_spot(pic, x + 1, y + 2, w - 2, 8), OLD_TIMBER.deep)
     planks(pic, inner_x, inner_y, inner_w, inner_h, "door", *seed, width=5)
     _old_paint(pic, inner_x, inner_y, inner_w, inner_h, *seed)
     middle = inner_x + inner_w // 2

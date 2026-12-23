@@ -19,12 +19,12 @@ from systems.sprites.paint import (
 from systems.sprites.palette import Ramp
 
 # One clay, fired hotter or cooler in every batch
-TILE_RED = Ramp((82, 46, 46), (122, 72, 58), (162, 99, 74), (192, 130, 97), (220, 168, 130))
-TILE_BUFF = Ramp((86, 54, 50), (132, 86, 66), (174, 119, 88), (202, 150, 114), (226, 184, 146))
+TILE_RED = Ramp((80, 48, 48), (118, 73, 60), (156, 99, 77), (187, 131, 101), (216, 170, 134))
+TILE_BUFF = Ramp((84, 56, 52), (128, 88, 70), (169, 121, 93), (198, 152, 118), (222, 185, 149))
 TILE_DARK = Ramp((70, 42, 46), (106, 64, 56), (144, 87, 70), (174, 116, 91), (202, 150, 118))
 LICHEN = (168, 164, 116)
 THATCH = Ramp((74, 58, 48), (112, 92, 68), (150, 128, 92), (182, 162, 120), (212, 196, 152))
-UNDERLAY = (58, 38, 38)             # the clay bed under a slipped tile
+UNDERLAY = (82, 56, 50)             # the clay bed under a slipped tile
 
 PITCH = 15                          # px from cover tile to cover tile
 COVER = 3.1                         # half the width of a cover tile
@@ -41,6 +41,12 @@ class Slope:
     courses: float                  # rows of tiles from top to foot
     away: bool = False              # the side that falls away from us
 
+    @property
+    def seams(self) -> tuple[float, float]:
+        """The x of the first cover tile, and px from one to the next: one lies on each verge."""
+        span = self.right - self.left - 2 * COVER
+        return self.left + COVER, span / max(1, round(span / PITCH))
+
     def place(self, shape: tuple[int, int]) -> tuple[Array, Array]:
         """Per pixel, how far down the slope it lies (0 to 1), and whether it is on it."""
         y, x = grid(shape)
@@ -49,7 +55,7 @@ class Slope:
 
 
 def tile_slope(pic: Picture, slope: Slope, *seed: object, bright: float = 0.0,
-               slipped: float = 0.05, vent: tuple[int, int] | None = None) -> None:
+               slipped: float = 0.035, vent: tuple[int, int] | None = None) -> None:
     """Cover a slope with pan and cover tiles; ``vent`` is an (x, y) that is sooty."""
     shape = pic.shape
     dice = rng("tiles", *seed)
@@ -59,9 +65,10 @@ def tile_slope(pic: Picture, slope: Slope, *seed: object, bright: float = 0.0,
     _, x = grid(shape)
     run = (slope.foot - slope.top)[None, :] / slope.courses         # px one course is high
     v = np.clip(down, 0, 1) * slope.courses
-    u = (np.clip(x, slope.left, slope.right) - slope.left - 1) / PITCH \
-        + 0.05 * (noise(shape, 21, "lean", *seed) - 0.5)
-    rows, columns = int(slope.courses) + 4, int((slope.right - slope.left) / PITCH) + 4
+    first, pitch = slope.seams
+    u = np.maximum(x - first, -pitch) / pitch + 1 + 0.05 * (noise(shape, 21, "lean", *seed) - 0.5)
+    u = np.clip(u, 0, (slope.right - first) / pitch + 2)
+    rows, columns = int(slope.courses) + 4, int((slope.right - slope.left) / pitch) + 6
 
     column = np.floor(u).astype(int)
     v_pan = v + 1 + (0.26 * (dice.random(columns) - 0.5))[column]
@@ -76,7 +83,7 @@ def tile_slope(pic: Picture, slope: Slope, *seed: object, bright: float = 0.0,
     into = np.where(covered, into + run, into)
 
     seam = np.round(u).astype(int)
-    beside = (u - seam) * PITCH + (0.9 * (dice.random((rows, columns)) - 0.5))[
+    beside = (u - seam) * pitch + (0.9 * (dice.random((rows, columns)) - 0.5))[
         np.clip(np.floor(v).astype(int) + 1, 0, rows - 1), seam]
     v_cover = v + 1 + (0.5 * dice.random(columns))[seam]
     cover_row = np.floor(v_cover).astype(int)
@@ -106,6 +113,8 @@ def tile_slope(pic: Picture, slope: Slope, *seed: object, bright: float = 0.0,
     color = np.where((kind > 0.86)[..., None], tones(value, TILE_DARK, grain, 0.055), color)
     color = np.where((gap & ~is_cover)[..., None], UNDERLAY, color)
     # Lichen grows in rounds where the rain stays, thickest near the lips
+    ragged = (1.8 * dice.random((2, rows)))[:, np.clip(cover_row, 0, rows - 1)]
+    where &= (x > slope.left + ragged[0]) & (x < slope.right - ragged[1])
     spots = fractal(shape, 8, "lichen", *seed) + 0.28 * fractal(shape, 44, "damp", *seed)
     color = mix(color, mix(LICHEN, color, 0.45), np.clip((spots - 0.80) * 14, 0, 0.75))
     if vent:
@@ -154,11 +163,9 @@ def eave(pic: Picture, slope: Slope, *seed: object, missing: float = 0.12) -> li
     pic.paint(inside & (under >= -0.5) & (under < 2.4),
               tones(0.60 - 0.13 * np.clip(under, 0, 3), TILE_RED, grain, 0.10))
     places = []
-    for column in range(int((slope.right - slope.left) / PITCH) + 2):
-        cx = round(slope.left + 1 + column * PITCH + 0.8 * (dice.random() - 0.5))
-        if not slope.left - 2 <= cx <= slope.right + 1:
-            continue
-        cx = int(np.clip(cx, slope.left + 3, slope.right - 3))
+    first, pitch = slope.seams
+    for column in range(round((slope.right - first - COVER) / pitch) + 1):
+        cx = int(first + column * pitch + 0.8 * (dice.random() - 0.5))
         places.append(cx)
         cy = int(slope.foot[np.clip(cx, 0, pic.shape[1] - 1)])
         if dice.random() < missing:             # broken off: only the end of the cover tile

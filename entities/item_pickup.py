@@ -20,9 +20,10 @@ class ItemPickup:
 
     SIZE = s.TILE // 2
 
-    def __init__(self, item_id: str, tile_x: float, tile_y: float) -> None:
+    def __init__(self, item_id: str, tile_x: float, tile_y: float,
+                 thing_id: str | None = None) -> None:
         self.item_id = item_id
-        self.world_id = f"{item_id}@{tile_x},{tile_y}"
+        self.world_id = thing_id or f"{item_id}@{tile_x},{tile_y}"      # in the story flags
         self.x = tile_x * s.TILE + s.TILE // 2
         self.y = tile_y * s.TILE + s.TILE // 2
         self.collected = False

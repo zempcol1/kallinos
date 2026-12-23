@@ -20,9 +20,9 @@ STEP = s.TILE // 4      # the walk is tried on a grid this fine
 class Walk:
     """Every spot of a map that the player can walk to from its start."""
 
-    def __init__(self, map_name: str) -> None:
-        self.data = content.load_map(map_name)
-        self.tile_map = TileMap(self.data)
+    def __init__(self, tile_map: TileMap) -> None:
+        self.data = tile_map.data
+        self.tile_map = tile_map
         self.feet = self._flood(Player(*self.tile_map.player_start).rect)
 
     def is_free(self, feet: pygame.Rect) -> bool:
@@ -49,8 +49,8 @@ class Walk:
 
 
 @pytest.fixture(scope="module", params=MAP_NAMES)
-def walk(request) -> Walk:
-    return Walk(request.param)
+def walk(request, maps) -> Walk:
+    return Walk(maps[request.param])
 
 
 def test_everything_can_be_reached(walk):
@@ -115,8 +115,8 @@ def test_paths_are_free_and_lead_somewhere(walk):
                 f"path ends nowhere at {end}"
 
 
-def test_the_garden_is_shut_in_the_evening():
+def test_the_garden_is_shut_in_the_evening(maps):
     """The first chapter stays inside the garden wall."""
     garden = pygame.Rect(1, 5, 26, 12)
     inside = pygame.Rect([value * s.TILE for value in garden])
-    assert all(inside.contains(feet) for feet in Walk("tutorial").feet)
+    assert all(inside.contains(feet) for feet in Walk(maps["tutorial"]).feet)

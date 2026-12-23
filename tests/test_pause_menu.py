@@ -16,7 +16,7 @@ ESC, ENTER = pygame.K_ESCAPE, pygame.K_RETURN
 
 
 @pytest.fixture
-def village(play):
+def village(play, unpainted):
     """In the village with some belongings, in control."""
     play.game.session.current_map = "village"
     play.game.state_machine.restart("exploration", {"map": "village"})

@@ -15,8 +15,8 @@ from ui.toasts import Toast, Toasts
 
 
 @pytest.fixture
-def canvas(game) -> pygame.Surface:
-    return game.screen
+def canvas() -> pygame.Surface:
+    return pygame.display.get_surface()
 
 
 def play_out(shown, surface: pygame.Surface, limit: int = 10_000) -> int:

@@ -16,7 +16,7 @@
      "dialogue": ["Don't look at me like that. Just go check!",
                   "And grab some figs from the tree first. In case you get hungry. Or hurt."]},
     {"id": "niko", "name": "Niko", "x": 15, "y": 9.8, "color": [206, 140, 62], "hair": [142, 62, 34],
-     "skin": [226, 174, 130], "hair_style": "curly", "trim": [112, 62, 46], "face": "bold", "dialogue": []}
+     "skin": [226, 174, 130], "hair_style": "curly", "trim": [112, 62, 46], "face": "bold"}
   ],
   "triggers": [
     {"id": "boulder_zone", "x": 21.6, "y": 10, "w": 4, "h": 3.2,

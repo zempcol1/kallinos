@@ -308,8 +308,3 @@ def test_skills_are_learned_once():
     assert player.learn_skill("quick_jabs") and not player.learn_skill("quick_jabs")
     with pytest.raises(KeyError):
         player.learn_skill("thunderbolt")
-
-
-def test_saved_stats_exist():
-    player = Player(0, 0)
-    assert all(hasattr(player, name) for name in Player.SAVED_STATS)

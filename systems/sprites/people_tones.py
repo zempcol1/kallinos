@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+import numpy as np
+
+from systems.sprites.paint import Picture, mix
 from systems.sprites.pixel_art import Color, cached, lerp
 
+CONTOUR = (56, 30, 26)            # the line around people
 _WHITE_HAIR = 480                   # hair brighter than this (r + g + b) is white
 
 
@@ -77,6 +81,23 @@ def cloth_tones(cloth: Color) -> Cloth:
     return Cloth(deep=lerp(cloth, (40, 24, 50), 0.58), dark=lerp(cloth, (70, 48, 66), 0.36),
                  mid=lerp(cloth, (120, 96, 90), 0.1), light=lerp(cloth, (250, 232, 196), 0.24),
                  glow=lerp(cloth, (255, 246, 220), 0.55))
+
+
+def contour(pic: Picture) -> None:
+    """A dark brown line that lifts the figure off the ground, thin where the light comes from.
+
+    On the right and below it runs around the figure; to the left and above the figure's own
+    rim is darkened instead, and at the top left the line is almost open.
+    """
+    solid = np.pad(pic.mask, 1)
+    inside = solid[1:-1, 1:-1]
+    above, before = solid[:-2, 1:-1], solid[1:-1, :-2]
+    for rim, amount in ((inside & ~before, 0.5), (inside & before & ~above, 0.3),
+                        (inside & ~before & ~above, 0.0)):
+        pic.shade(rim, amount, CONTOUR)
+    beside = np.pad(pic.color, ((1, 0), (1, 0), (0, 0)))
+    for around, color in ((~inside & before, beside[1:, :-1]), (~inside & above, beside[:-1, 1:])):
+        pic.paint(around, mix(color, CONTOUR, 0.82))
 
 
 # ── Portraits ────────────────────────────────────────────────────────────────

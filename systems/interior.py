@@ -21,9 +21,9 @@ EDGE = 11                       # px of a cut wall that are shown before it gets
 CORNER_SHADE = 0.5              # how dark it is where floor and wall meet,
 CORNER_REACH = 13               # and how far that reaches, px
 DAYLIGHT = (1.30, 1.20, 1.0)    # what the sun at the door does to the floor (r, g, b),
-# how far it gets, in tiles; how many px it moves to the right per px into the room; how
-# strong it is. A map can set its own in ``ambience.daylight``.
-DAYLIGHT_FALL = {"reach": 5.0, "lean": 0.5, "strength": 1.0}
+# How far it gets, in tiles; how many px it moves to the right per px into the room; what is
+# left of the light where it doesn't shine. A map can set its own in ``ambience.daylight``.
+DAYLIGHT_FALL = {"reach": 5.0, "lean": 0.5, "dim": (1.0, 1.0, 1.0)}
 THROWN = 0.5                    # indoors shadows are short,
 THROWN_DEPTH = 0.6              # and light from all sides fills them
 CONTACT = 1.1                   # darkness right under a thing
@@ -116,8 +116,8 @@ class Interior:
         shade = np.where(self._floor, np.round(shade * STEPS) / STEPS, 0)
         color = painted * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         sun = np.where(self._floor, np.round(self._daylight() * STEPS) / STEPS, 0)
-        warmth = self._sun["strength"] * (np.array(DAYLIGHT) - 1)
-        color *= 1 + sun[..., None] * warmth * (1 - 0.6 * shade[..., None])
+        dim = np.array(self._sun["dim"])
+        color *= dim + sun[..., None] * (np.array(DAYLIGHT) - dim) * (1 - 0.6 * shade[..., None])
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         return surface.convert() if pygame.display.get_surface() else surface

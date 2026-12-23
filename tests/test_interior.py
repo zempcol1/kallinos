@@ -47,6 +47,13 @@ def test_the_sun_falls_in_at_the_door_and_corners_are_dark(floor):
     assert layer.get_at((2, 4 * T))[:3] == (0, 0, 0)            # nothing beyond the walls
 
 
+def test_a_map_sets_how_dim_it_is_and_how_far_the_sun_gets():
+    hall = picture(room(ambience={"daylight": {"reach": 9, "lean": 0, "dim": [0.5, 0.5, 0.6]}}))
+    plain = picture(room())
+    assert brightness(hall, 5.5, 5.4) < brightness(plain, 5.5, 5.4) * 0.7       # beside the sun
+    assert brightness(hall, 2.5, 4.6) > brightness(hall, 5.5, 4.6) * 1.4        # deep in the room
+
+
 def test_furniture_darkens_the_floor_beside_it():
     bench = {"type": "stone_bench", "x": 3, "y": 4, "w": 2, "h": 1}
     with_bench, without = room(objects=[bench]), room()

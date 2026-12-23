@@ -15,9 +15,9 @@ from systems.sprites.cult_statue import GOLD
 from systems.sprites.doric import (
     BLUE, LAUREL, OCHRE, RED, STUCCO, column as doric_column, fillet, hanging, swag,
 )
-from systems.sprites.fireside import FIRE_FRAMES, FLAME, flames
+from systems.sprites.fireside import FLAME, flames
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, limb, mix, noise, polygon, rng,
+    Array, Picture, box, distance, dome, fractal, grid, light, limb, noise, polygon, rng,
     speckle, tones,
 )
 from systems.sprites.palette import Ramp
@@ -35,8 +35,10 @@ WOOD = Ramp((52, 34, 34), (84, 56, 46), (120, 84, 62), (156, 116, 82), (194, 154
 PALE_CLAY = Ramp((120, 84, 66), (164, 122, 92), (204, 164, 126), (228, 196, 158), (244, 222, 190))
 SHADOW = (40, 26, 44)               # what hangs on the wall throws a thin shadow
 
-BRAZIER_LIGHT = (84, (150, 84, 30))     # radius (in 2 px) and color of the light cast
-BRAZIER_FRAME_MS = 110
+DUSK = (58, 52, 78)                  # what the half-dark away from the fires adds to things
+FIRELIGHT = np.array((74, 40, 8))    # and what a fire close by does
+
+BRAZIER_LIGHT = (84, (136, 86, 34))     # radius (in 2 px) and color of the light cast
 
 
 def _throw(pic: Picture, where: Array, right: int = 3, down: int = 3) -> None:
@@ -60,7 +62,10 @@ def _drawing(pic: Picture, rows: tuple[str, ...], left: float, top: float,
 
 @cached
 def column(w: int = 1, h: int = 4, variant: int = 0) -> object:
-    """An inner column: slimmer than the ones outside, clean, on a slab of its own."""
+    """An inner column: slimmer than the ones outside, on a slab of its own.
+
+    It stands in the half-dark; a fire warms its right side on even variants, its left on odd.
+    """
     pic = Picture(w * T, h * T)
     seed = ("inner column", variant)
     shape = pic.shape
@@ -68,12 +73,17 @@ def column(w: int = 1, h: int = 4, variant: int = 0) -> object:
     cx, foot = w * T / 2, h * T - 3.0
     grain = speckle(shape, "slab", *seed, stretch=(1, 2))
     rough = fractal(shape, 5, "slab", *seed)
-    pic.paint(box(shape, cx - 14, foot - 12, 28, 8), tones(light(rough) + 0.06, STUCCO, grain, 0.04))
+    pic.paint(box(shape, cx - 14, foot - 12, 28, 8),
+              tones(light(rough) + 0.06, STUCCO, grain, 0.04))
     pic.paint(box(shape, cx - 14, foot - 4, 28, 4),
               tones(light(rough) - 0.24 - 0.006 * (x - cx), STUCCO, grain, 0.04))
     pic.paint(box(shape, cx - 14, foot - 4, 28, 1), STUCCO.glow, 0.5)
     pic.shade((dome(shape, cx + 2, foot - 7.5, 13, 4.6) > 0) & pic.mask, 0.36)
     doric_column(pic, cx, foot - 8, 108, 10.2, 8.0, *seed, flutes=18, capital=12, spread=1.75)
+    pic.shade(pic.mask, 0.34, DUSK)
+    toward = (x - cx) / 14 * (-1 if variant % 2 else 1)
+    warm = np.clip(toward + 0.15, 0, 1) * np.clip(1.1 - (foot - y) / 130, 0, 1)
+    pic.color = pic.color + (warm * pic.mask)[..., None] * FIRELIGHT
     pic.outline(0.46, 0.12)
     return pic.surface()
 
@@ -164,7 +174,7 @@ def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> object:
 
     under = box(shape, cx - half + 5, front + 4, 2 * half - 10, 18)
     pic.paint(under, tones(0.12 + 0.2 * rough, CHAR))
-    pic.alpha[under] = 0.62
+    pic.alpha[under] = 0.45
     for side in (-1, 1):                                # each foot: a scroll above, a paw below
         fx = cx + side * (half - 10)
         leg = polygon(shape, [(fx - 7, front + 4), (fx + 7, front + 4), (fx + 4.6, front + 12),
@@ -231,7 +241,6 @@ def offering_table(w: int = 3, h: int = 2, variant: int = 0) -> object:
     for dx in (-24, 24):
         fillet(pic, cx + dx, front + 3, 13, *seed, colors=OCHRE if dx > 0 else RED)
     pic.outline(0.5, 0.14)
-    pic.alpha[pic.alpha < 0.5] = 0.62 * (pic.alpha[pic.alpha < 0.5] > 0)
     return pic.surface()
 
 
@@ -304,6 +313,7 @@ def wall_gifts(w: int = 2, h: int = 4, variant: int = 0) -> object:
     pic = Picture(w * T, h * T)
     paint = (_shields, _wreaths, _tablets, _oar)[variant % 4]
     paint(pic, w * T / 2, "gifts", variant)
+    pic.shade(pic.alpha > 0.5, 0.24, DUSK)
     return pic.surface()
 
 
@@ -377,7 +387,8 @@ _PICTURES = (
      "...kkkkkkkkk", "...kk....kk.", "...kk....kk.", "..gkkg.ggkkg", "gggggggggggg"),
     ("....kk....", "...kkkk...", "...koo....", "...oo.....", "..rrrr.oo.", ".rrrroooww",
      ".rrroowwww", ".rrrrrrww.", ".rrrrrr...", ".rrrrrrr..", ".rrrrrrr.."),
-    ("..ooo...", "..ooo...", "..ooo...", "..ooo...", "..oooo..", "..ooooo.", "..oooooo", "...ooooo"),
+    ("..ooo...", "..ooo...", "..ooo...", "..ooo...", "..oooo..", "..ooooo.", "..oooooo",
+     "...ooooo"),
     ("...kkk....", "..kookk...", "...ook....", "...www..k.", "..owwwo.k.", ".o.www.ok.",
      "...www..k.", "...o.o..k.", "...o.o..k.", "..oo.oo.k."),
 )
@@ -390,8 +401,8 @@ def _tablets(pic: Picture, cx: float, *seed: object) -> None:
     grain = speckle(shape, "tablets", *seed, stretch=(1, 2))
     ink = {"k": (58, 38, 42), "r": RED.mid, "b": BLUE.mid, "w": STUCCO.glow, "o": (178, 112, 78),
            "g": (112, 122, 70)}
-    places = ((-28, 8, 0, 0.0), (3, 2, 1, 0.03), (8, 28, 2, -0.02), (-26, 34, 4, 0.02),
-              (-8, 52, 3, 0.0))
+    places = ((-28, 20, 0, 0.0), (3, 12, 1, 0.03), (8, 38, 2, -0.02), (-26, 46, 4, 0.02),
+              (-7, 63, 3, 0.0))
     for (dx, top, index, lean), ground in zip(places, (STUCCO, PALE_CLAY, STUCCO, OCHRE, STUCCO)):
         rows = _PICTURES[index]
         wide, tall = len(rows[0]) + 8, len(rows) + 9

@@ -107,8 +107,3 @@ def stone_wall(w: int, h: int, variant: int = 0) -> pygame.Surface:
 def stone_wall_shadow(w: int, h: int, variant: int = 0) -> Shapes:
     pw, ph = w * T, h * T
     return [("rect", (2, ph, pw - 1, 3))]
-
-
-def small_shadow(w: int, h: int, variant: int = 0) -> Shapes:
-    pw, ph = w * T, h * T
-    return [("ellipse", (2, ph - 5, pw, 5))]

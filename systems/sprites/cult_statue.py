@@ -13,7 +13,7 @@ import settings as s
 from systems.sprites import greenery
 from systems.sprites.doric import BLUE, OCHRE, RED, STUCCO
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, limb, noise, speckle, tones,
+    Picture, box, distance, dome, fractal, grid, light, limb, noise, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pediment import owl
@@ -117,12 +117,12 @@ def _base(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     rough = fractal(shape, 6, "base", *seed)
     side = -0.05 * (x - cx) / 56
 
-    def slab(half: float, base: float, front: float, deep: float, bright: float = 0.0) -> None:
+    def slab(half: float, base: float, front: float, deep: float) -> None:
         top = box(shape, cx - half, base - front - deep, 2 * half, deep)
         face = box(shape, cx - half, base - front, 2 * half, front)
-        pic.paint(top, tones(light(1.2 * rough) + 0.10 + bright, RELIEF, grain, 0.04))
-        pic.paint(face, tones(light(1.4 * rough) - 0.20 + side + bright, RELIEF, grain, 0.04))
-        pic.paint(face & (y < base - front + 1), RELIEF.glow, 0.5)
+        pic.paint(top, tones(light(1.2 * rough) - 0.12, RELIEF, grain, 0.04))
+        pic.paint(face, tones(light(1.4 * rough) - 0.32 + side, RELIEF, grain, 0.04))
+        pic.paint(face & (y < base - front + 1), RELIEF.glow, 0.4)
 
     slab(61, foot, 5, 5)
     pic.shade(box(shape, cx - 57, foot - 8, 116, 2.4), 0.30)
@@ -130,11 +130,11 @@ def _base(pic: Picture, cx: float, foot: float, *seed: object) -> None:
     slab(56, bottom, FRONT, 9)
     top = bottom - FRONT
     # Mouldings, painted, and between them the carved field on its blue ground
-    pic.paint(box(shape, cx - 57.5, top - 1, 115, 3), tones(0.80 + side, RELIEF, grain, 0.04))
+    pic.paint(box(shape, cx - 57.5, top - 1, 115, 3), tones(0.66 + side, RELIEF, grain, 0.04))
     pic.shade(box(shape, cx - 56, top + 2, 112, 1), 0.4)
     field = box(shape, cx - 53, top + 4, 106, FRONT - 8)
     worn = fractal(shape, 5, "worn", *seed)
-    pic.paint(field, tones(0.34 + 0.5 * (worn - 0.5) + side, BLUE, grain, 0.05))
+    pic.paint(field, tones(0.20 + 0.4 * (worn - 0.5) + side, BLUE, grain, 0.05))
     pic.shade(field & (y < top + 5.5), 0.35)
     for line in (top + 3.4, bottom - 3.0):
         stripe = box(shape, cx - 54.5, line - 0.5, 109, 1)

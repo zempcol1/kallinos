@@ -42,7 +42,6 @@ sound_effects = functools.cache(lambda: {*effects(), *JINGLES})
 # Every key the game reads, by kind of entry. Whatever else is in a file is a typo that would
 # be ignored in silence. (Scripts are checked when they are loaded.)
 AREA = {"x", "y", "w", "h"}
-SHARED = {"id", "name", "description"}
 EFFECTS = {field.name for field in dataclasses.fields(Action)}
 KEYS = {
     "map": {"name", "display_name", "section", "battle_place", "script", "intro_toast", "music",
@@ -64,12 +63,11 @@ KEYS = {
              *NPC._LOOK_COLORS, *NPC._LOOK_STYLES},
     "item_pickups": {"item_id", "x", "y", "color", "condition"},
     "reaction": {"condition", "lines", "script", "set_flag"},
-    "items": SHARED | EFFECTS | {"type", "use_text", "attack_bonus", "defense_bonus",
-                                 "speed_bonus"},
-    "skills": SHARED | EFFECTS | {"level"},
-    "enemies": SHARED | {"type", "hp", "attack", "defense", "speed", "crit_chance", "moves",
-                         "phases", "defeat_text", "sprite", "place", "xp_reward", "drachma",
-                         "loot"},
+    "items": EFFECTS | {"id", "name", "description", "type", "use_text", "attack_bonus",
+                        "defense_bonus", "speed_bonus"},
+    "skills": EFFECTS | {"id", "name", "description", "level"},
+    "enemies": {"id", "name", "type", "hp", "attack", "defense", "speed", "crit_chance", "moves",
+                "phases", "defeat_text", "sprite", "place", "xp_reward", "drachma", "loot"},
     "phases": {"hp_below", "text", "sound", "sprite", "moves", *Enemy._PHASE_STATS},
     "loot": {"item", "chance"},
     "quests": {"id", "title", "start", "stages", "reward"},

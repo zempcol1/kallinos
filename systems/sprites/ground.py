@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from systems.sprites.marks import shifted
 from systems.sprites.paint import (
     Array, Shape, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
 )
@@ -130,17 +131,16 @@ def _slabs(wear: Array, base: Array, seed: str) -> Array:
     # Joints lie in the shade of their stones, deepest below and to the right of them
     shade = np.zeros(shape)
     for step, depth in ((1, 0.42), (2, 0.2)):
-        fallen = np.zeros(shape, bool)
-        fallen[step:, step:] = stones[:-step, :-step]
-        shade = np.maximum(shade, depth * (fallen | grow(stones, step)))
+        shade = np.maximum(shade, depth * (shifted(stones, step, step) | grow(stones, step)))
     ground = mix(base, (70, 50, 48), np.where(stones, 0, shade))
     sunken = np.clip(1 - rim, 0, 1) * 0.45                  # the edge goes down into the earth
     faces = mix(faces, SLAB.deep, np.where(stones, sunken, 0))
     return mix(ground, faces, stones.astype(float))
 
 
-def _around(mask: Array, margin: int = 24) -> tuple[slice, slice]:
-    """The window of the picture that holds everything set in ``mask``."""
+def _around(mask: Array) -> tuple[slice, slice]:
+    """The window of the picture that holds everything set in ``mask``, with some space around."""
+    margin = 24
     rows, columns = np.flatnonzero(mask.any(axis=1)), np.flatnonzero(mask.any(axis=0))
     if not len(rows):
         return slice(0, 1), slice(0, 1)
@@ -176,9 +176,7 @@ def _lay_beach(ground: Ground, sea: Sea, seed: str) -> None:
     # Sand blows into the grass, and over the end of a path
     dusty = np.clip(1 + inside / 30, 0, 1) * 0.5 * noise(shape, 9, "blown", seed)
     color = mix(ground.color[here], SAND.mid, dusty)
-    above = np.zeros(shape, bool)
-    above[2:] = ~sandy[:-2]
-    sand = mix(sand, (92, 72, 58), np.where(above & sandy, 0.28, 0))
+    sand = mix(sand, (92, 72, 58), np.where(shifted(~sandy, 0, 2) & sandy, 0.28, 0))
     ground.color[here] = np.where(sandy[..., None], sand, color)
     ground.bare[here] |= sandy
     ground.edge[here] = np.maximum(ground.edge[here], inside)
@@ -205,9 +203,7 @@ def _paint_land(shape: Shape, earth: Array | None, slabs: Array | None, seed: st
         area = _around(paved > -WORN_IN / 2)
         soil[area] = _slabs(paved[area], soil[area], seed)
     # The sward is a little higher than the path: it shades the earth right below it
-    above = np.zeros(shape, bool)
-    above[2:] = ~bare[:-2]
-    below = above & bare
+    below = shifted(~bare, 0, 2) & bare
     soil[below] = mix(soil[below], (74, 52, 48), 0.3)
     # Around the path the grass is trampled and dusty
     dusty = np.clip(1 + wear / 26, 0, 1) * 0.45 * noise(shape, 12, "dusty", seed)

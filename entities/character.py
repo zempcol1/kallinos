@@ -28,7 +28,7 @@ class Character:
     FOOT_INSET = s.TILE // 12   # gap between the feet and the tile's bottom edge
     SHADOW_HEIGHT = 26          # of a grown-up
 
-    def __init__(self, tile_x: int, tile_y: int, look: Look) -> None:
+    def __init__(self, tile_x: float, tile_y: float, look: Look) -> None:
         self.width = self.FOOT_WIDTH
         self.height = self.FOOT_HEIGHT
         self.place(tile_x, tile_y)
@@ -40,12 +40,12 @@ class Character:
         self.walk_speed: float = s.PLAYER_SPEED     # pixels per second
         self._walk_timer = 0.0
 
-    def tile_position(self, tile_x: int, tile_y: int) -> tuple[float, float]:
+    def tile_position(self, tile_x: float, tile_y: float) -> tuple[float, float]:
         """World position of the feet when standing on a tile, near its bottom edge."""
         return (tile_x * s.TILE + s.TILE // 2,
                 (tile_y + 1) * s.TILE - self.FOOT_INSET - self.height // 2)
 
-    def place(self, tile_x: int, tile_y: int) -> None:
+    def place(self, tile_x: float, tile_y: float) -> None:
         """Stand on a tile (and forget about any path)."""
         self._path: list[tuple[float, float]] = []
         self.x, self.y = self.tile_position(tile_x, tile_y)

@@ -15,7 +15,7 @@ import pygame
 from systems.sprites.looks import Look
 from systems.sprites.pixel_art import cached
 from systems.sprites.portrait_beards import paint_beard
-from systems.sprites.portrait_brush import GROUND, SHEEN, Vase
+from systems.sprites.portrait_brush import SHEEN, Vase
 from systems.sprites.portrait_dress import paint_body, paint_earring, paint_staff
 from systems.sprites.portrait_faces import paint_ear, paint_face
 from systems.sprites.portrait_hair import HAIR, paint_headdress
@@ -42,7 +42,7 @@ def portrait(look: Look, mouth: int = 0, lids: int = 0, mood: str | None = None)
     ``mood`` is one of the ``MOODS`` ("laughing", "afraid", "grieving"...); without it the
     person's usual ``look.face`` shows.
     """
-    vase = Vase(PORTRAIT_SIZE, GROUND)
+    vase = Vase(PORTRAIT_SIZE)
     _glaze(vase)
     colors = paints(look)
     feeling = MOODS.get(mood or look.face, Mood())
@@ -56,7 +56,7 @@ def portrait(look: Look, mouth: int = 0, lids: int = 0, mood: str | None = None)
     paint_face(vase, look, colors, face, feeling, mouth, lids)
     if look.bearded:
         paint_beard(vase, colors, face, look.beard, mouth)
-    HAIR.get(look.hair_style, HAIR["short"])(vase, colors, look)
+    HAIR[look.hair_style](vase, colors, look)
     paint_ear(vase, colors)
     if look.woman and look.years > 11:
         paint_earring(vase)

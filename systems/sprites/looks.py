@@ -43,7 +43,7 @@ class Look:
     mark: str = ""                     # "clay" on the cheek, a "scar" or a "mole"
     burly: bool = False                # broad in the shoulders
     carries: str = ""                  # on the head: a "hydria" for water
-    face: str = "plain"                # portrait expression set
+    face: str = ""                     # the mood it usually shows, one of the portrait's MOODS
 
     @property
     def woman(self) -> bool:
@@ -73,4 +73,4 @@ class Look:
 PLAYER_LOOK = Look(tunic=(206, 192, 158), hair=(92, 56, 34), skin=(212, 162, 114),
                    belt=(118, 70, 42),
                    hair_style="tousled", outfit="exomis", headband=(178, 66, 52),
-                   charm=True, barefoot=True, freckles=True, face="cheeky")
+                   charm=True, barefoot=True, freckles=True)

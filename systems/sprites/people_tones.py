@@ -8,6 +8,7 @@ import numpy as np
 
 from systems.sprites.looks import Look
 from systems.sprites.paint import Picture, mix
+from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import Color, cached, lerp
 
 CONTOUR = (56, 30, 26)            # the line around people
@@ -37,16 +38,6 @@ class Hair(NamedTuple):
     tip: Color
 
 
-class Cloth(NamedTuple):
-    """Wool or linen from the bottom of a fold to its ridge."""
-
-    deep: Color
-    dark: Color
-    mid: Color
-    light: Color
-    glow: Color
-
-
 def is_white(hair: Color) -> bool:
     """Whether hair counts as white with age."""
     return sum(hair[:3]) > _WHITE_HAIR
@@ -61,7 +52,7 @@ def skin_tones(skin: Color) -> Skin:
 
 
 @cached
-def hair_tones(hair: Color) -> Hair:
+def _hair_tones(hair: Color) -> Hair:
     """Six tones of hair. White hair is shaded in violet greys, dark hair shines warm."""
     if is_white(hair):
         return Hair(gap=(92, 80, 98), dark=(132, 120, 132), mid=(176, 166, 168),
@@ -76,7 +67,7 @@ def hair_tones(hair: Color) -> Hair:
 @cached
 def hair_of(look: Look) -> Hair:
     """The tones of a person's hair; age puts grey into its lights first."""
-    tones = hair_tones(look.hair)
+    tones = _hair_tones(look.hair)
     if is_white(look.hair) or not look.greying:
         return tones
     shares = (0, 0.05, 0.14, 0.32, 0.8, 0.85)
@@ -84,11 +75,11 @@ def hair_of(look: Look) -> Hair:
 
 
 @cached
-def cloth_tones(cloth: Color) -> Cloth:
-    """Five tones of a natural dye."""
-    return Cloth(deep=lerp(cloth, (40, 24, 50), 0.58), dark=lerp(cloth, (70, 48, 66), 0.36),
-                 mid=lerp(cloth, (120, 96, 90), 0.1), light=lerp(cloth, (250, 232, 196), 0.24),
-                 glow=lerp(cloth, (255, 246, 220), 0.55))
+def cloth_tones(cloth: Color) -> Ramp:
+    """Five tones of a natural dye, from the bottom of a fold to its ridge."""
+    return Ramp(deep=lerp(cloth, (40, 24, 50), 0.58), dark=lerp(cloth, (70, 48, 66), 0.36),
+                mid=lerp(cloth, (120, 96, 90), 0.1), light=lerp(cloth, (250, 232, 196), 0.24),
+                glow=lerp(cloth, (255, 246, 220), 0.55))
 
 
 def contour(pic: Picture) -> None:

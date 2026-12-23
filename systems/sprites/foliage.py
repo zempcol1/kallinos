@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from systems.sprites.marks import shifted
 from systems.sprites.paint import SUN, Array, Picture, Shape, mix, rng, tones
 from systems.sprites.palette import Ramp
 
@@ -48,25 +49,28 @@ class Stamps(NamedTuple):
 @lru_cache(maxsize=None)
 def _stamps(shape: str, length: float) -> Stamps:
     """The leaves of one shape and length (px), turned in every direction (0 = right, clockwise)."""
-    rows = [_stamp(shape, length, math.tau * turn / TURNS) for turn in range(TURNS)]
-    longest = max(len(row[0]) for row in rows)
-    padded = [np.array([np.pad(row[i], (0, longest - len(row[i]))) for row in rows])
-              for i in range(4)]
-    used = np.arange(longest) < np.array([[len(row[0])] for row in rows])
-    return Stamps(padded[0], padded[1], padded[2], padded[3].astype(bool), used)
+    leaves = [_stamp(shape, length, math.tau * turn / TURNS) for turn in range(TURNS)]
+    sizes = np.array([len(down) for down, *_ in leaves])
+    used = np.arange(sizes.max()) < sizes[:, None]
+    rows = [np.zeros(used.shape, kind) for kind in (int, int, float, bool)]
+    for row, parts in zip(rows, zip(*leaves)):
+        row[used] = np.concatenate(parts)
+    return Stamps(*rows, used)
 
 
 def _stamp(shape: str, length: float, angle: float) -> tuple[Array, Array, Array, Array]:
     reach = math.ceil(length) + 2
     size = 2 * reach + 1
     step = (np.arange(size * _DETAIL) + 0.5) / _DETAIL - reach - 0.5
-    y, x = np.meshgrid(step, step, indexing="ij")
-    inside = np.zeros(x.shape, bool)
+    y, x = step[:, None], step[None, :]
+    inside = np.zeros((len(step), len(step)), bool)
     for lean, long, wide in LEAF_SHAPES[shape]:
         a = angle + lean
-        along = np.clip((x * math.cos(a) + y * math.sin(a)) / (length * long), 0, 1)
+        along = (x * math.cos(a) + y * math.sin(a)) / (length * long)
         across = np.abs(y * math.cos(a) - x * math.sin(a)) / length
-        inside |= across < wide * 2.6 * along ** 0.6 * (1 - along) ** 0.75
+        near = (along > 0) & (along < 1) & (across < wide * 1.04)       # it is never wider
+        along, across = along[near], across[near]
+        inside[near] |= across < wide * 2.6 * along ** 0.6 * (1 - along) ** 0.75
     mask = inside.reshape(size, _DETAIL, size, _DETAIL).mean(axis=(1, 3)) > 0.42
     under = np.zeros_like(mask)
     under[1:, 1:] = mask[:-1, 1:] | mask[1:, :-1] | mask[:-1, :-1]
@@ -187,11 +191,8 @@ class Leaves:
         ``shade`` lets it darken what is behind it on the picture.
         """
         if shade:
-            fallen = np.zeros(self.shape, bool)
-            for down, right in ((3, 1), (6, 3), (9, 4)):
-                fallen[:] = False
-                fallen[down:, right:] = self.cover[:-down, :-right]
-                pic.shade(fallen & pic.mask, shade / 2)
+            for right, down in ((1, 3), (3, 6), (4, 9)):
+                pic.shade(shifted(self.cover, right, down) & pic.mask, shade / 2)
         color = tones(self.value, colors)
         if second is not None:
             color = mix(color, tones(self.value, second), np.clip(self.hue, 0, 1))

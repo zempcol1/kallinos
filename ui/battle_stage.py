@@ -9,7 +9,7 @@ snapshots, so it stays in step with the messages.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -31,6 +31,7 @@ from ui.effects import draw_motes, draw_veil, ease_out
 from ui.widgets import draw_shadowed_text, font
 
 if TYPE_CHECKING:
+    from entities.enemy import Enemy
     from entities.player import Player
     from systems.sprites import Look
 
@@ -43,12 +44,13 @@ class Figure(NamedTuple):
     guard: str
     air: str                         # its pose when it is off the ground by accident
     dodge: str                       # its motion when a blow goes past
+    body: Spot                       # its middle: (px towards the other one, px up)
+    eyes: Spot
     way: tuple[int, int]             # px to where a blow touches the other side
     exit: tuple[int, int]            # px to outside of the picture
     away: tuple[int, int]            # px a blow pushes it back
-    face: Spot                       # from the feet to its eyes
     numbers: float                   # px above the feet where numbers start to rise
-    mouth: tuple[int, int] = (0, 0)  # (px towards the other one, px up), for a loud voice
+    mouth: Spot = (0, 0)             # for a loud voice
     closer: Spot = (0, 0)            # px it has to step nearer still to reach the other one
 
 
@@ -61,7 +63,6 @@ class Side:
     """
 
     feet: tuple[int, int]            # screen position of the feet
-    body: tuple[int, int]            # offset from the feet to the body center
     figure: Figure
     view: View                       # HP and statuses as of the event being shown
     max_hp: int
@@ -84,10 +85,6 @@ class Side:
 
     def __post_init__(self) -> None:
         self.shown_hp = self.trail_hp = float(self.view.hp)
-
-    @property
-    def center(self) -> tuple[int, int]:
-        return self.feet[0] + self.body[0], self.feet[1] + self.body[1]
 
 
 @dataclass
@@ -116,9 +113,11 @@ def _kallinos(look: Look, weapon: str | None, pose: str, breath: bool = False,
     return _mirrored(sprite) if turned else sprite
 
 
-def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None = None) -> None:
+def paint_ahead(look: Look, weapon: str | None, foes: Iterable[str],
+                place: str) -> None:
     """Paint all that a fight shows, so that nothing has to be painted in the middle of it.
 
+    ``foes`` are the sprites of the enemy: a boss may change its looks during the fight.
     Everything is cached. Called early (the map knows whom its scripts let you fight), the
     fight starts without a pause.
     """
@@ -128,10 +127,11 @@ def paint_ahead(look: Look, weapon: str | None, enemy_id: str, place: str | None
     sprites += [_kallinos(look, weapon, pose, breath=True) for pose in BattleStage.BREATHING]
     sprites += [_kallinos(look, weapon, pose, turned=True) for pose in battle_poses.POSES
                 if pose in _TURNED]
-    sprites += [enemy(enemy_id, frame, pose) for pose in creatures.enemy_poses(enemy_id)
-                for frame in range(creatures.enemy_frames(enemy_id, pose))]
-    sprites += [_mirrored(enemy(enemy_id, 0, pose))
-                for pose in creatures.enemy_poses(enemy_id) if pose in _TURNED]
+    for foe in foes:
+        poses = creatures.creature(foe).poses
+        sprites += [enemy(foe, frame, pose) for pose in poses
+                    for frame in range(creatures.enemy_frames(foe, pose))]
+        sprites += [_mirrored(enemy(foe, 0, pose)) for pose in poses if pose in _TURNED]
     for sprite in sprites:
         cast_shadow(sprite)
     battle_effects.paint_ahead(battle_poses.swing(look, weapon))
@@ -144,18 +144,14 @@ class BattleStage:
     # Screen-space feet positions of each combatant
     PLAYER_FEET = (196, 402)
     ENEMY_FEET = (566, 292)
-    PLAYER_BODY = (12, -95)
-    ENEMY_BODY = (0, -70)
 
     # The measures of his figure are, like the stances, those before the years are counted in
     PLAYER_FIGURE = Figure(battle_poses.READY, battle_poses.STRUCK, battle_poses.GUARD, "back",
-                           "dodge", way=(134, -54), exit=(-416, 147), away=(-12, 4),
-                           face=(24, 144), numbers=207)
+                           "dodge", body=(12, 95), eyes=(24, 144), way=(134, -54),
+                           exit=(-416, 147), away=(-12, 4), numbers=207)
     HANDS = (82, 97)                    # where they are when a blow lands
     BARE_STEP = (92, -14)               # with nothing but his fists he has to step closer
-    ENEMY_FIGURE = Figure(creatures.IDLE, creatures.HURT, creatures.GUARD, "hop",
-                          "hop_back", way=(-244, 68), exit=(580, 24), away=(14, -5),
-                          face=(-44, 74), numbers=136, mouth=(66, 50))
+    ENEMY_EXIT, ENEMY_AWAY = (580, 24), (14, -5)
 
     # Animation (ms and screen pixels), per design.md
     INTRO_MS = 700
@@ -198,18 +194,16 @@ class BattleStage:
     GUARD_COLOR = (150, 196, 240)
     POPUP_SHADOW = (40, 20, 24)
 
-    def __init__(self, player: Player, views: dict[str, View], enemy_max_hp: int,
-                 place: str | None = None,
-                 play: Callable[[str, float], None] = lambda name, volume: None) -> None:
+    def __init__(self, player: Player, foe: Enemy, views: dict[str, View],
+                 place: str, play: Callable[[str, float], None]) -> None:
         self._look = player.look        # to the end: a level gained here shows afterwards
-        paint_ahead(self._look, self._weapon(player), views[ENEMY].sprite, place)
+        paint_ahead(self._look, player.weapon_id, foe.sprites, place)
         self._player = player
         self._place = place             # where they fight, a key of ``backdrops.PLACES``
         self.sides = {
-            PLAYER: Side(self.PLAYER_FEET, self.PLAYER_BODY, self._figure_of_his_age(),
-                         views[PLAYER], player.max_hp),
-            ENEMY: Side(self.ENEMY_FEET, self.ENEMY_BODY, self.ENEMY_FIGURE, views[ENEMY],
-                        enemy_max_hp),
+            PLAYER: Side(self.PLAYER_FEET, self._figure_of_his_age(), views[PLAYER],
+                         player.max_hp),
+            ENEMY: Side(self.ENEMY_FEET, self.figure_of(foe.sprite), views[ENEMY], foe.max_hp),
         }
         self.play = play                # for the sounds of a motion
         self.time = 0.0
@@ -229,8 +223,15 @@ class BattleStage:
         step = (0, 0) if self.armed(PLAYER) else self.BARE_STEP
         (ahead, up), (_, numbers) = self.grown(self.HANDS), self.grown((0, plain.numbers))
         closer = step[0] + self.HANDS[0] - ahead, step[1] + up - self.HANDS[1]
-        return plain._replace(face=self.grown(plain.face), closer=closer,
+        return plain._replace(eyes=self.grown(plain.eyes), closer=closer,
                               numbers=max(numbers, plain.numbers))      # clear of his weapon
+
+    @classmethod
+    def figure_of(cls, foe: str) -> Figure:
+        """An enemy's figure, by the name of its sprite."""
+        it = creatures.creature(foe)
+        return Figure(creatures.IDLE, creatures.HURT, creatures.GUARD, it.air, it.dodge, it.body,
+                      it.eyes, it.way, cls.ENEMY_EXIT, cls.ENEMY_AWAY, it.numbers, it.mouth)
 
     # ── What happens ─────────────────────────────────────────────────────────
 
@@ -331,7 +332,7 @@ class BattleStage:
 
     def popup(self, side: str, text: str, color: tuple, size: int = NUMBER_SIZE) -> None:
         fighter = self.sides[side]
-        x, y = fighter.center[0], fighter.feet[1] - round(fighter.figure.numbers)
+        x, y = self.middle(side)[0], fighter.feet[1] - round(fighter.figure.numbers)
         if not self._popups:
             self._popup_count = 0
         x += self.POPUP_SPREAD[self._popup_count % len(self.POPUP_SPREAD)]
@@ -348,7 +349,7 @@ class BattleStage:
 
     def defeat_enemy(self) -> None:
         self._defeated_at = self.time
-        self.act(ENEMY, MOTIONS["hop_away"])
+        self.act(ENEMY, MOTIONS[creatures.creature(self.sides[ENEMY].view.sprite).beaten])
 
     # ── Where things are ─────────────────────────────────────────────────────
 
@@ -357,7 +358,7 @@ class BattleStage:
         return ENEMY if side == PLAYER else PLAYER
 
     def armed(self, side: str) -> bool:
-        return side == PLAYER and self._weapon(self._player) in battle_poses.WEAPONS
+        return side == PLAYER and self._player.weapon_id in battle_poses.WEAPONS
 
     def grown(self, spot: Spot) -> Spot:
         """Where a point of a stance is on Kallinos as he is now: (px ahead, px up)."""
@@ -365,7 +366,7 @@ class BattleStage:
 
     def swing(self) -> tuple[int, int]:
         """The measures of his widest swing (see ``battle_poses.swing``)."""
-        return battle_poses.swing(self._look, self._weapon(self._player))
+        return battle_poses.swing(self._look, self._player.weapon_id)
 
     def stands_at(self, side: str) -> tuple[int, int]:
         """The ground under a fighter, wherever its motion has taken it."""
@@ -382,14 +383,17 @@ class BattleStage:
     def _touch(self, side: str) -> Spot:
         """Where the weapon, the fist or whatever this side hits with is right now."""
         pose = self._pose(side)[0]
-        reach = (battle_poses.reach(self._look, pose, self._weapon(self._player)) if side == PLAYER
-                 else creatures.enemy_reach(self.sides[side].view.sprite, pose))
-        return self.spot(side, reach) if reach else self.sides[self.other(side)].center
+        reach = (battle_poses.reach(self._look, pose, self._player.weapon_id) if side == PLAYER
+                 else creatures.creature(self.sides[side].view.sprite).reach.get(pose))
+        return self.spot(side, reach) if reach else self.middle(self.other(side))
 
-    def face(self, side: str) -> Spot:
-        x, y = self.stands_at(side)
-        aside, up = self.sides[side].figure.face
-        return x + aside, y - up
+    def middle(self, side: str) -> Spot:
+        """The middle of a fighter as it stands in its place."""
+        (x, y), (ahead, up) = self.sides[side].feet, self.sides[side].figure.body
+        return x + (ahead if side == PLAYER else -ahead), y - up
+
+    def eyes(self, side: str) -> Spot:
+        return self.spot(side, self.sides[side].figure.eyes, grounded=True)
 
     def _offset(self, fighter: Side) -> tuple[float, float, float]:
         """How far a fighter is from its place: (x, y, px off the ground)."""
@@ -571,15 +575,10 @@ class BattleStage:
         if nearer:                              # on its way out it passes behind this
             surface.blit(*nearer)
 
-    @staticmethod
-    def _weapon(player: Player) -> str | None:
-        weapon = player.inventory.weapon
-        return weapon["id"] if weapon else None
-
     def _draw_player(self, surface: pygame.Surface, slide: int) -> None:
         pose, turned = self._pose(PLAYER)
         breath = pose in self.BREATHING and int(self.time // self.BREATH_MS) % 2 == 1
-        body = _kallinos(self._look, self._weapon(self._player), pose, breath, turned)
+        body = _kallinos(self._look, self._player.weapon_id, pose, breath, turned)
         x, ground = self.stands_at(PLAYER)
         self._draw_body(surface, PLAYER, body, (x + slide, ground),
                         self._offset(self.sides[PLAYER])[2])
@@ -591,9 +590,9 @@ class BattleStage:
             rise = round(ease_out(t * 2) * self.POPUP_RISE)
             alpha = int(255 * min(1.0, (1 - t) * 3))
             text_font = font(popup.size)
-            label = text_font.render(popup.text, True, popup.color)
+            label = text_font.render(popup.text, popup.color)
             rect = label.get_rect(center=(x, y - rise))
-            shadow = text_font.render(popup.text, True, self.POPUP_SHADOW)
+            shadow = text_font.render(popup.text, self.POPUP_SHADOW)
             shadow.set_alpha(alpha)
             for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)):
                 surface.blit(shadow, rect.move(dx, dy))

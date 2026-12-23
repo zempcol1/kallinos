@@ -7,8 +7,10 @@ the :class:`~systems.sprites.paint.Picture` of the thing they belong to.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
+from systems.sprites.masonry import Links, outline_tile
 from systems.sprites.paint import (
     Array, Picture, fractal, grid, limb, light, noise, rng, speckle, tones,
 )
@@ -95,11 +97,11 @@ def planks(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
     whole.put(pic, cut_x, cut_y)
 
 
-def studs(pic: Picture, xs: list[int], y: int, colors: Ramp = STUD) -> None:
+def studs(pic: Picture, xs: list[int], y: int) -> None:
     """A row of round nail heads, 2 px each, with a shadow under them."""
     for x in xs:
-        pic.color[y, x], pic.color[y, x + 1] = colors.glow, colors.light
-        pic.color[y + 1, x], pic.color[y + 1, x + 1] = colors.mid, colors.dark
+        pic.color[y, x], pic.color[y, x + 1] = STUD.glow, STUD.light
+        pic.color[y + 1, x], pic.color[y + 1, x + 1] = STUD.mid, STUD.dark
         pic.shade(_spot(pic, x, y + 2, 3, 1), 0.45)
 
 
@@ -226,8 +228,6 @@ def log_ends(pic: Picture, spots: list[tuple[float, float, float]], *seed: objec
 
 # ── Wattle: fences and gates ─────────────────────────────────────────────────
 
-Links = tuple[bool, bool, bool, bool]   # (north, east, south, west): where the fence goes on
-
 FENCE_HIGH = 18                         # px from its foot to the top withy
 FENCE_FOOT = 27                         # where it stands in its tile
 WITHY = 2.6                             # px from one woven row to the next
@@ -264,7 +264,7 @@ def _weave(pic: Picture, x0: float, x1: float, foot: float, tall: float, *seed: 
 
 
 @cached
-def fence(links: Links, variant: int = 0) -> object:
+def fence(links: Links, variant: int = 0) -> pygame.Surface:
     """One tile of a wattle fence; ``links`` say where its neighbours are."""
     pic = Picture(T, T)
     shape = pic.shape
@@ -314,23 +314,8 @@ def fence(links: Links, variant: int = 0) -> object:
              *seed)
         cap = ((x - middle - lean) / 2.6) ** 2 + ((y - top + 4) / 1.6) ** 2 < 1
         pic.paint(cap, tones(0.76 - 0.06 * (x - middle), LOG_PALE, shape=shape))
-    _open_rim(pic, links)
+    outline_tile(pic, links, 0.46, 0.16)
     return pic.surface()
-
-
-def _open_rim(pic: Picture, links: Links) -> None:
-    """``Picture.outline`` for a tile: no rim where its neighbours go on."""
-    north, east, south, west = links
-    big = Picture(T + 2, T + 2)
-    big.color[1:-1, 1:-1], big.alpha[1:-1, 1:-1] = pic.color, pic.alpha
-    for on, there, here in ((north, 0, 1), (south, -1, -2)):
-        if on:
-            big.alpha[there] = big.alpha[here]
-    for on, there, here in ((west, 0, 1), (east, -1, -2)):
-        if on:
-            big.alpha[:, there] = big.alpha[:, here]
-    big.outline(0.46, 0.16)
-    pic.color = big.color[1:-1, 1:-1]
 
 
 def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:
@@ -349,7 +334,7 @@ def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:
 
 
 @cached
-def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """Two rough posts and a leaf woven of withies: 0 pushed open towards the yard, 1 shut."""
     pic = Picture(w * T, h * T)
     seed = ("gate", variant)
@@ -421,6 +406,5 @@ def shut_gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 
 def gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
-
     """The posts and the open leaf; the way between them stays free."""
     return [(2, h * T - 9, 7, 7), (8, h * T - 14, 21, 8), (w * T - 9, h * T - 9, 7, 7)]

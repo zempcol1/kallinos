@@ -7,7 +7,6 @@ painted with ``paint.py``.
 from __future__ import annotations
 
 import functools
-import random
 from collections.abc import Callable, Sequence
 
 import numpy as np
@@ -49,7 +48,7 @@ def silhouette(surf: pygame.Surface, color: Color) -> pygame.Surface:
 
 
 @cached
-def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) -> pygame.Surface:
+def light_pool(radius: int, color: tuple[int, int, int], strength: float) -> pygame.Surface:
     """A soft, flattened pool of light to add (BLEND_RGB_ADD) around a fire.
 
     It falls off evenly from one pixel to the next: no rings on the floor.
@@ -61,8 +60,3 @@ def light_pool(radius: int, color: tuple[int, int, int], strength: float = 1.0) 
     pixels = np.round(level[..., None] * np.array(color)).astype(np.uint8)
     surf = pygame.image.frombytes(pixels.tobytes(), (width, height), "RGB")
     return surf.convert() if pygame.display.get_surface() else surf
-
-
-def seeded(*parts: object) -> random.Random:
-    """A deterministic RNG so procedural sprites look the same every run."""
-    return random.Random("|".join(str(p) for p in parts))

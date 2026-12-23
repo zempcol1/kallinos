@@ -7,9 +7,11 @@ its flames are drawn again for every frame.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery
+from systems.sprites import joinery, pottery
+from systems.sprites.marks import dot, front_of
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
     Picture, blur, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
@@ -66,7 +68,7 @@ def flames(pic: Picture, cx: float, base: float, wide: float, tall: float, frame
         px = cx + (dice.random() - 0.5) * wide * 0.9 + 2 * np.sin(6 * life + dice.random() * 6)
         py = base - tall * (0.55 + 0.75 * life)
         if life < 0.8:
-            greenery.dot(pic, round(px), round(py), FLAME[3 - int(life * 4)])
+            dot(pic, round(px), round(py), FLAME[3 - int(life * 4)])
 
 
 def _warm(pic: Picture, cx: float, cy: float, rx: float, ry: float, strength: float = 1) -> None:
@@ -115,10 +117,7 @@ class _Kerb:
         across = np.minimum(reach - 0.70 - wide[0], 1.0 + wide[1] - reach) * self.rx * 0.75
         edge = np.minimum(around, across) + 1.2 * (noise(shape, 4, "edge", stone, *self.seed) - 0.5)
         top = edge > 0.15
-        side = np.zeros(shape, bool)
-        for drop in range(1, tall + 1):
-            side[drop:] |= top[:-drop]
-        side &= ~top
+        side = front_of(top, tall)
         colors = FIELDSTONES[int(dice.integers(3))]
         own = 0.14 * (dice.random() - 0.5)
         grain = speckle(shape, "stone", stone, *self.seed, stretch=(1, 2))
@@ -212,7 +211,7 @@ def _pot_on_tripod(pic: Picture, cx: float, foot: float, *seed: object) -> None:
 
 
 @cached
-def hearth(w: int = 3, h: int = 3, variant: int = 0, frame: int = 0) -> object:
+def hearth(w: int = 3, h: int = 3, variant: int = 0, frame: int = 0) -> pygame.Surface:
     """The round hearth in the middle of the house, Hestia's own place.
 
     Even variants cook porridge in a pot on a tripod; odd ones only burn.
@@ -255,13 +254,13 @@ def _stand(w: int, h: int, variant: int) -> Picture:
     nose = distance(shape, [(cx - 2, top - 0.6), (cx - 6.4, top - 2)])
     pic.paint(nose < 1.4, tones(0.66, pottery.TERRACOTTA, shape=shape))
     pic.paint(lamp > 0, tones(light(lamp) + 0.04, pottery.TERRACOTTA))
-    greenery.dot(pic, int(cx + 1), int(top - 2), COAL.deep)
+    dot(pic, int(cx + 1), int(top - 2), COAL.deep)
     pic.outline(0.45, 0.16)
     return pic
 
 
 @cached
-def lampstand(w: int = 1, h: int = 2, variant: int = 0, frame: int = 0) -> object:
+def lampstand(w: int = 1, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.Surface:
     """A clay lamp on a tall iron stand: a wick floating in olive oil."""
     pic, _, _ = _stand(w, h, variant).cut(0, 0, w * T, h * T)
     turn = 2 * np.pi * frame / FIRE_FRAMES

@@ -58,6 +58,8 @@ def run(play, *commands) -> list[bool]:
     ([{"goto": "nowhere"}], "there is no label 'nowhere'"),
     ([{"label": "a"}, {"label": "a"}], "used twice"),
     ([{"give_item": "excalibur"}], "unknown item 'excalibur'"),
+    ([{"give_item": "figs", "count": 0}], "a whole number above 0, not 0"),
+    ([{"flash": 0}], "ms above 0, not 0"),
     ([{"start_combat": "hydra"}], "unknown enemy 'hydra'"),
     ([{"shimmer": "rock", "ms": 100}], "unknown map object id 'rock'"),
     ([{"if": {"flagg": "x"}, "then": []}], "exactly one of"),
@@ -96,6 +98,22 @@ def test_story_checks_what_people_and_things_say(world):
             Story({**room, key: [entry]})
     with pytest.raises(ScriptError, match="needs a script or a list of lines"):
         Story({**room, "npcs": [{"id": "sage", "dialogue": [{"set_flag": "met"}]}]})
+    with pytest.raises(ScriptError, match="bare lines can't stand beside reactions"):
+        Story({**room, "npcs": [{"id": "sage", "dialogue": ["Hello.", {"lines": ["Hi."]}]}]})
+
+
+@pytest.mark.parametrize("key, entry", [
+    ("npcs", {"id": "sage"}), ("objects", {"type": "well"}), ("collisions", {}),
+    ("item_pickups", {}), ("warps", {"to_map": "room"}),
+])
+def test_story_checks_every_condition_of_the_map(world, key, entry):
+    for condition, problem in (({"flags": "met"}, "needs exactly one of"),
+                               ({"has_item": "sword"}, "unknown item")):
+        with pytest.raises(ScriptError, match=problem):
+            Story({**world["map"], key: [{**entry, "condition": condition}]})
+        said = {"id": "sage", "dialogue": [{"lines": ["Hi."], "condition": condition}]}
+        with pytest.raises(ScriptError, match=problem):
+            Story({**world["map"], "npcs": [said]})
 
 
 # ── Flow ─────────────────────────────────────────────────────────────────────
@@ -338,10 +356,13 @@ def test_warp_and_title_card_arrive_at_a_spawn(play, world):
 
 # ── Scenes that are left, interrupted or come back ───────────────────────────
 
-def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch):
+@pytest.mark.parametrize("scripts", [
+    {"ambush": [{"start_combat": "vatrachos"}, {"set_flag": "won"}]},
+    {"ambush": [{"run": "fight"}, {"set_flag": "won"}],
+     "fight": [{"start_combat": "vatrachos"}]}])
+def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch, scripts):
     monkeypatch.setattr(random, "random", lambda: 0.0)
-    world["story"] = {"on_enter": [{"script": "ambush", "once": True}],
-                      "scripts": {"ambush": [{"start_combat": "vatrachos"}]}}
+    world["story"] = {"on_enter": [{"script": "ambush", "once": True}], "scripts": scripts}
     enter(play)
     play.wait_for("Combat")
     play.step(60)
@@ -349,6 +370,7 @@ def test_fleeing_lets_a_once_script_play_again(play, world, monkeypatch):
     play.press(pygame.K_RETURN)
     play.wait_for("Exploration")
     play.step(5)
+    assert not play.scene.script_running and not play.game.session.get_flag("won")
     enter(play)
     play.wait_for("Combat", limit=100)
 

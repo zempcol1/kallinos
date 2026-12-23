@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import math
 import operator
+import threading
 
+import numpy as np
 import pytest
 
 from systems.audio import Audio
@@ -68,6 +70,15 @@ def test_a_loop_closes_without_a_jump():
     assert abs(steady[0] - steady[-1]) <= max(steps)
 
 
+@pytest.mark.parametrize("module, name", [(music, name) for name in music.TRACKS]
+                         + [(soundscapes, name) for name in soundscapes.SOUNDSCAPES])
+def test_everything_that_loops_goes_round_without_a_click(module, name):
+    samples = np.frombuffer(module.render(name), np.int16).astype(int)
+    steps = np.abs(np.diff(samples))
+    assert abs(samples[0] - samples[-1]) <= np.quantile(steps, 0.99)
+    assert 0 < np.abs(samples).max() <= synth._MAX
+
+
 def test_soundscapes_stay_in_the_background():
     for name, (_, volume) in soundscapes.SOUNDSCAPES.items():
         assert volume <= 0.25, name
@@ -92,11 +103,11 @@ def test_plucked_strings_are_in_tune(note):
     assert abs(1200 * math.log2(synth.RATE / period / pitch)) < 10      # cents
 
 
-def test_music_is_rendered_after_the_first_picture():
+def test_music_is_rendered_after_the_first_picture(monkeypatch):
     """Painting the title needs the processor first, or the window stays black for long."""
+    begun = threading.Event()
+    monkeypatch.setattr(Audio, "_render_long_sounds", lambda self: begun.set())
     audio = Audio()
-    if not audio.enabled:
-        pytest.skip("no audio device")
-    assert not audio._worker.is_alive()
+    assert audio.enabled and not begun.is_set()
     audio.update()
-    assert audio._worker.is_alive() or audio._rendered
+    assert begun.wait(5)

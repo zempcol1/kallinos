@@ -8,10 +8,11 @@ arms, aegis and head. Heights are measured from the top of the base.
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery
 from systems.sprites.doric import BLUE, OCHRE, RED, STUCCO
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, limb, noise, speckle, tones,
 )
@@ -83,7 +84,7 @@ _PROCESSION = (
 
 
 @cached
-def athena_statue(w: int = 4, h: int = 6, variant: int = 0) -> object:
+def athena_statue(w: int = 4, h: int = 6, variant: int = 0) -> pygame.Surface:
     """Athena with her owl, shield, spear and the snake that guards her city."""
     pic = Picture(w * T, h * T)
     seed = ("athena", variant)
@@ -158,7 +159,7 @@ def _base(pic: Picture, cx: float, foot: float, *seed: object) -> None:
                         if field[py, px]:
                             pic.color[py, px] = pic.color[py, px] * 0.55
                     else:
-                        greenery.dot(pic, px, py, colors[mark])
+                        dot(pic, px, py, colors[mark])
         left += len(rows[0]) + 1.6 + (index % 3) * 0.9
     pic.shade(box(shape, cx + 40, top, 18, FRONT), 0.12)
 
@@ -264,9 +265,9 @@ def _aegis(pic: Picture, cx: float, foot: float, *seed: object) -> None:
         sx = cx - 15 + step * 7.5
         sy = foot - (77.5 + 0.024 * (sx - cx) ** 2)
         for px, py, tone in ((0, 0, 0.7), (1, 1, 0.55), (0, 2, 0.6), (-1, 2, 0.8)):
-            greenery.dot(pic, sx + px, sy + py, greenery.ramp_color(SERPENT, tone))
+            dot(pic, sx + px, sy + py, ramp_color(SERPENT, tone))
     colors = {"g": GOLD.light, "G": GOLD.dark, "w": IVORY.glow, "k": LINE, "r": RED.mid}
-    _grid(pic, _GORGON, int(cx) - 4, int(foot - 88), colors)
+    drawing(pic, _GORGON, int(cx) - 4, int(foot - 88), colors)
     collar = skin & (np.abs(np.hypot(dx / 7.5, (up - 101) / 5.5) - 1) < 0.16)
     pic.paint(collar, tones(0.72 - 0.03 * dx, GOLD))
 
@@ -302,10 +303,9 @@ def _head(pic: Picture, cx: float, chin: float, *seed: object) -> None:
             pic.mould(lock, GOLD, -0.08 - 0.06 * side - 0.20 * (np.floor(y) % 3 == 0), above=0.3)
     skull = dome(shape, cx, chin - 10.5, 10.2, 11.4, 9) * (y < chin - 5)
     pic.mould(skull, GOLD, 0.02, grain, 0.03, above=0.5)
-    skin = [greenery.ramp_color(IVORY, tone / 8) for tone in range(9)]
-    colors = {**{str(tone): color for tone, color in enumerate(skin)}, "b": (134, 92, 74),
-              "k": LINE, "e": IVORY.glow, "r": (164, 84, 72)}
-    _grid(pic, _FACE, int(cx) - 7, int(chin) - 15, colors)
+    skin = {str(tone): ramp_color(IVORY, tone / 8) for tone in range(9)}
+    colors = {**skin, "b": (134, 92, 74), "k": LINE, "e": IVORY.glow, "r": (164, 84, 72)}
+    drawing(pic, _FACE, int(cx) - 7, int(chin) - 15, colors)
     # The brow of the helmet rises to a point; its cheek pieces are folded up
     brow = 12.2 + 2.6 * np.clip(1 - np.abs(x - cx) / 7, 0, 1)
     dome_ = (skull > 0.5) & (chin - y > brow)
@@ -315,7 +315,7 @@ def _head(pic: Picture, cx: float, chin: float, *seed: object) -> None:
     for side in (-1, 1):
         flap = dome(shape, cx + side * 10.2, chin - 13.5, 3.0, 4.6, 3)
         pic.mould(flap, GOLD, 0.08 - 0.12 * (side > 0), grain, 0.03)
-        greenery.dot(pic, cx + side * 10.2, chin - 13.5, RED.mid)
+        dot(pic, cx + side * 10.2, chin - 13.5, RED.mid)
         ear = dome(shape, cx + side * 7.6, chin - 4.4, 1.5, 1.8, 1.4)
         pic.mould(ear, GOLD, 0.16, above=0.2)
 
@@ -380,14 +380,5 @@ def _snake(pic: Picture, cx: float, foot: float) -> None:
     pic.mould(head, SERPENT, 0.10, above=0.2)
     pic.mould(limb(shape, [(cx - 5, foot - 38.6, 1.1), (cx - 7, foot - 35.4, 0.9)]), OCHRE,
               above=0.2)                                # a beard: he is a holy snake
-    greenery.dot(pic, cx - 4.4, foot - 42.4, RED.mid)
-    greenery.dot(pic, cx - 1.4, foot - 42.6, RED.mid)
-
-
-def _grid(pic: Picture, rows: tuple[str, ...], left: int, top: int,
-          colors: dict[str, tuple[float, ...]]) -> None:
-    """Paint a small drawing, one letter per pixel."""
-    for row, marks in enumerate(rows):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                greenery.dot(pic, left + column, top + row, colors[mark])
+    dot(pic, cx - 4.4, foot - 42.4, RED.mid)
+    dot(pic, cx - 1.4, foot - 42.6, RED.mid)

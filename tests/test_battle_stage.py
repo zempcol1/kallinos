@@ -39,10 +39,12 @@ class Dice:
 
 
 @pytest.fixture
-def fight(play):
+def fight(play, monkeypatch):
     """Start a fight against the frog with ``fight(moves, chance)``; returns the combat state."""
     def start(moves=None, chance: float = 0.1, hp: int = 500,
-              weapon: str | None = "olive_branch", level: int = 1):
+              weapon: str | None = "olive_branch", level: int = 1, painted: bool = False):
+        if not painted:             # a test sees few of the pictures: each when it is needed
+            monkeypatch.setattr(battle_stage, "paint_ahead", lambda *fight: None)
         game, player = play.game, play.player
         player.level = level
         if weapon:
@@ -52,7 +54,7 @@ def fight(play):
         player.max_hp = player.hp = 500
         waits = [{"text": "It waits."}]
         foe = Enemy({**content.enemies()[FROG], "hp": hp, "moves": moves or waits})
-        game.state_machine.push("combat", {"player": player, "enemy": foe})
+        game.state_machine.change("combat", {"player": player, "enemy": foe})
         combat = game.state_machine.current
         game.step([], combat._stage.INTRO_MS)
         combat._battle._rng = Dice(chance)
@@ -89,6 +91,12 @@ def is_home(stage, side: str) -> bool:
     return math.dist(stage.stands_at(side), stage.sides[side].feet) <= OFF_HOME
 
 
+def play_round(play, combat, events) -> None:
+    """Watch a round to its end."""
+    combat._play(events)
+    play.wait_until(lambda: combat._phase != combat.PHASE_PLAYBACK, "the end of the round")
+
+
 # ── The motions themselves ───────────────────────────────────────────────────
 
 @pytest.mark.parametrize("name", MOTIONS)
@@ -101,7 +109,7 @@ def test_a_motion_is_well_formed(name):
     assert [ms for ms, _ in motion.cues] == sorted(ms for ms, _ in motion.cues)
     end = motion.keys[-1]
     assert motion.stays or (end.near, end.up, end.pose, end.turned) == (0, 0, None, False)
-    owners = [set(POSES), *(set(creatures.enemy_poses(foe)) for foe in creatures.CREATURES)]
+    owners = [set(POSES), *(set(creatures.creature(foe).poses) for foe in creatures.CREATURES)]
     assert any(poses_of(motion) <= poses for poses in owners), "nobody has all of its poses"
 
 
@@ -149,8 +157,7 @@ def landings(play, combat, events) -> tuple[Motion, list[float]]:
     combat._show = watch
     combat._play(events)
     motion = fighter.motion
-    while combat._phase == combat.PHASE_PLAYBACK and fighter.motion is motion:
-        play.step()
+    play.wait_until(lambda: fighter.motion is not motion, "the end of the motion")
     return motion, seen
 
 
@@ -203,9 +210,7 @@ def test_everybody_is_back_before_the_next_choice(play, fight):
     combat = fight([content.enemies()[FROG]["moves"][0]])
     for act in (Battle.attack, everything_kallinos_does()["wild_swing"]):
         combat._battle.menos = 99
-        combat._play(act(combat._battle))
-        while combat._phase == combat.PHASE_PLAYBACK:
-            play.step()
+        play_round(play, combat, act(combat._battle))
         assert is_home(combat._stage, PLAYER) and is_home(combat._stage, ENEMY)
 
 
@@ -238,7 +243,7 @@ def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon, l
     stage.update(motion.lands[0] + 1)
     pose, _ = stage._pose(side)
     ahead, up = (battle_poses.reach(stage._look, pose, weapon) if side == PLAYER
-                 else creatures.enemy_reach(FROG, pose))
+                 else creatures.creature(FROG).reach[pose])
     x, y = stage.stands_at(side)
     stage.land(side)
     stage.hit(other, 1)
@@ -249,8 +254,9 @@ def test_a_spark_flies_where_the_blow_touches(play, fight, side, name, weapon, l
     assert body.inflate(2 * TOUCH_PX, 0).collidepoint(spark), (spark, body)
 
 
-@pytest.mark.parametrize("name", sorted(name for name, motion in MOTIONS.items()
-                                        if poses_of(motion) <= set(creatures.enemy_poses(FROG))))
+@pytest.mark.parametrize("name", sorted(
+    name for name, motion in MOTIONS.items()
+    if poses_of(motion) <= set(creatures.creature(FROG).poses)))
 def test_the_frog_never_flies_with_folded_legs(play, fight, name):
     combat = fight()
     stage, foe = combat._stage, combat._stage.sides[ENEMY]
@@ -279,8 +285,7 @@ def test_who_is_missed_has_hopped_out_of_the_way(play, fight, side):
     battle, stage = combat._battle, combat._stage
     battle.enemy.speed = 0 if side == ENEMY else 99
     combat._play(battle.attack())
-    while not stage._popups:
-        play.step()
+    play.wait_until(lambda: stage._popups, "the blow")
     assert stage._popups[0].text == "Miss"
     aside = stage.stands_at(side)[0] - stage.sides[side].feet[0]
     assert (aside if side == ENEMY else -aside) > 20
@@ -288,14 +293,10 @@ def test_who_is_missed_has_hopped_out_of_the_way(play, fight, side):
 
 def test_the_frog_stays_puffed_up_until_it_is_hit(play, fight):
     combat = fight([{"text": "It puffs up!", "guard": 2, "motion": "swell"}])
-    combat._play(combat._battle.wait())
-    while combat._phase == combat.PHASE_PLAYBACK:
-        play.step()
+    play_round(play, combat, combat._battle.wait())
     assert combat._stage._pose(ENEMY)[0] == creatures.GUARD
     combat._battle._choose_move = lambda: Move("It waits.")
-    combat._play(combat._battle.attack())
-    while combat._phase == combat.PHASE_PLAYBACK:
-        play.step()
+    play_round(play, combat, combat._battle.attack())
     assert combat._stage._pose(ENEMY)[0] == creatures.IDLE
 
 
@@ -311,9 +312,7 @@ def test_he_holds_his_guard_until_the_blow_has_come(play, fight):
 
 def test_the_winner_raises_his_weapon(play, fight):
     combat = fight(hp=1)
-    combat._play(combat._battle.attack())
-    while combat._phase == combat.PHASE_PLAYBACK:
-        play.step()
+    play_round(play, combat, combat._battle.attack())
     assert combat._phase == combat.PHASE_VICTORY
     play.step(100)
     assert combat._stage._pose(PLAYER) == (CHEER, False) and is_home(combat._stage, PLAYER)
@@ -326,7 +325,7 @@ def test_nothing_is_painted_in_the_middle_of_a_fight(play, fight, monkeypatch):
                   battle_effects.dust_cloud, battle_effects.dust_clump, battle_effects.kicked_dust,
                   battle_effects.voice_arc, battle_effects.swing_trail, in_front):
         paint.cache_clear()
-    combat = fight()
+    combat = fight(painted=True)
     stage, surface = combat._stage, pygame.Surface((960, 540))
 
     def paint_now(picture: Picture) -> None:
@@ -335,7 +334,7 @@ def test_nothing_is_painted_in_the_middle_of_a_fight(play, fight, monkeypatch):
     monkeypatch.setattr(Picture, "surface", paint_now)
     mirrored = battle_stage._mirrored.cache_info().misses
     for motion in MOTIONS.values():
-        for side, poses in ((PLAYER, POSES), (ENEMY, creatures.enemy_poses(FROG))):
+        for side, poses in ((PLAYER, POSES), (ENEMY, creatures.creature(FROG).poses)):
             if not poses_of(motion) <= set(poses):
                 continue
             stage.act(side, motion)
@@ -357,7 +356,9 @@ def test_all_that_is_planned_can_be_seen():
     used = set().union(*map(poses_of, MOTIONS.values()))
     assert set(POSES) <= used | {figure.rest, figure.hurt, figure.guard, figure.air}
     for foe in creatures.CREATURES:
-        figure = battle_stage.BattleStage.ENEMY_FIGURE
-        assert {figure.rest, figure.hurt, figure.guard, figure.air} <= set(
-            creatures.enemy_poses(foe))
+        figure = battle_stage.BattleStage.figure_of(foe)
+        poses = set(creatures.creature(foe).poses)
+        assert {figure.rest, figure.hurt, figure.guard, figure.air} <= poses
+        for motion in (figure.dodge, creatures.creature(foe).beaten):
+            assert poses_of(MOTIONS[motion]) <= poses, (foe, motion)
     assert len(motion_for(Action("", power=1, hits=4), PLAYER).lands) >= 4

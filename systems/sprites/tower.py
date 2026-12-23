@@ -7,9 +7,11 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls
+from systems.sprites import joinery, pottery, roofing, walls
+from systems.sprites.marks import drawing
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
     Picture, box, distance, dome, grid, light, noise, rng, speckle, tones,
@@ -36,7 +38,7 @@ _DOVE_SLEEPS = ("...ww....", "..wwwll..", ".wwwllllg", ".lwllllgd", "..llgggd.")
 
 
 @cached
-def tower_house(w: int = 6, h: int = 8, variant: int = 0, door: int = 4) -> object:
+def tower_house(w: int = 6, h: int = 8, variant: int = 0, door: int = 4) -> pygame.Surface:
     """An old tower with doves under its roof and a low wing: a veteran's house (6x8 tiles).
 
     ``door`` is the tile column of the door: 4 in the wing or 1 in the tower.
@@ -70,7 +72,8 @@ def tower_house(w: int = 6, h: int = 8, variant: int = 0, door: int = 4) -> obje
     for x, y, sits, flip in ((left + 3, int(edge[left]) - 16, True, False),
                              (top[0] + 21, int(top[1]) + 21, True, True),
                              (top[0] + 32, int(top[1]) + 34, False, True)):
-        _dove(pic, x, y, _DOVE_SITS if sits else _DOVE_SLEEPS, flip)
+        dove = _DOVE_SITS if sits else _DOVE_SLEEPS
+        drawing(pic, [row[::-1] for row in dove] if flip else dove, int(x), int(y), DOVE)
     pic.outline()
     return pic.surface()
 
@@ -169,13 +172,6 @@ def _dove_holes(pic: Picture, x: int, y: int, count: int, *seed: object) -> None
                   walls.LIME.glow, 0.45)
 
 
-def _dove(pic: Picture, x: float, y: float, rows: tuple[str, ...], flip: bool) -> None:
-    for down, row in enumerate(rows):
-        for across, mark in enumerate(reversed(row) if flip else row):
-            if mark != ".":
-                greenery.dot(pic, int(x) + across, int(y) + down, DOVE[mark])
-
-
 def _finial(pic: Picture, x: float, y: float, *seed: object) -> None:
     """A clay palmette on a ball at the top of the roof."""
     pottery.vessel(pic, x, y + 5, ((0, 7.5), (4, 6.4), (6, 3.4), (8, 3)), roofing.TILE_BUFF,
@@ -196,11 +192,8 @@ def _shield(pic: Picture, cx: float, cy: float, radius: float, *seed: object) ->
         (62, 28, 36), (98, 42, 44), (134, 60, 54), (166, 90, 76), (204, 140, 118)),
         speckle(shape, "paint", *seed), 0.05))
     pic.shade((np.abs(away - radius + 2.2) < 0.7), 0.36)
-    for row, marks in enumerate(_OWL):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                greenery.dot(pic, int(cx) - 5 + column, int(cy) - 6 + row,
-                             {"w": (236, 214, 164), "l": (206, 172, 114), "e": (50, 30, 34)}[mark])
+    drawing(pic, _OWL, int(cx) - 5, int(cy) - 6,
+            {"w": (236, 214, 164), "l": (206, 172, 114), "e": (50, 30, 34)})
 
 
 # Athena's owl looks at everybody who comes to the door
@@ -214,11 +207,7 @@ def _spear(pic: Picture, x: int, base: int, *seed: object) -> None:
     pic.shade((distance(pic.shape, [(x + 3, base - 5), (x + 9, top + 14)]) < 1.1) & pic.mask, 0.26)
     joinery.pole(pic, [(x, base, 1.0), (x + 4, top + 8, 0.9)], "spear", *seed)
     point = ("..g..", ".gl..", ".gl..", "ggld.", "ggld.", ".gld.", ".gld.", "..l..", "..d..")
-    for down, row in enumerate(point):
-        for across, mark in enumerate(row):
-            if mark != ".":
-                greenery.dot(pic, x + 2 + across, top + down,
-                             {"g": BRONZE.glow, "l": BRONZE.light, "d": BRONZE.dark}[mark])
+    drawing(pic, point, x + 2, top, {"g": BRONZE.glow, "l": BRONZE.light, "d": BRONZE.dark})
 
 
 def tower_footprint(w: int, h: int) -> Rects:

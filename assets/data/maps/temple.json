@@ -41,7 +41,7 @@
 
     {"type": "wall_gifts", "x": 1.6, "y": 2, "w": 2, "h": 4, "variant": 2, "examine": ["Painted tablets: a ship in a storm, a donkey back on its feet, a baby, a foot.", "Everybody in the village has been afraid of something."]},
     {"type": "wall_gifts", "x": 5.4, "y": 2, "w": 2, "h": 4, "variant": 1, "examine": ["Wreaths from the games: olive, laurel, and one of celery.", "Nobody talks about the celery."]},
-    {"type": "wall_gifts", "x": 13.6, "y": 2, "w": 2, "h": 4, "variant": 0, "examine": ["Shields from a war that nobody here remembers.", "One has a dent. It seems proud of it."]},
+    {"type": "wall_gifts", "x": 13.6, "y": 2, "w": 2, "h": 4, "examine": ["Shields from a war that nobody here remembers.", "One has a dent. It seems proud of it."]},
     {"type": "wall_gifts", "x": 17.4, "y": 2, "w": 2, "h": 4, "variant": 3, "examine": ["An oar. The man who hung it up had promised to, halfway home."]},
     {"type": "small_bronzes", "x": 1.2, "y": 10, "w": 2, "h": 2, "examine": ["Small gifts: a horse, a bull, a wrestler, a foot that got better.", "The wrestler did not get better, but he won."]},
     {"type": "peplos_stand", "x": 18.6, "y": 7.4, "w": 1, "h": 2, "examine": ["The new robe for the goddess. Every loom in the village has a corner of it.", "Mother's corner has the owl. Or the very angry pigeon."]},
@@ -60,7 +60,7 @@
     {
       "id": "elder_theron", "name": "Elder Theron", "x": 12.6, "y": 8.6, "condition": {"flag": "theron_invited"},
       "color": [148, 104, 62], "hair": [226, 222, 214], "skin": [200, 150, 106],
-      "hair_style": "elder", "bearded": true, "face": "wise", "wreath": true, "staff": true, "outfit": "himation", "trim": [112, 62, 96],
+      "hair_style": "elder", "bearded": true, "wreath": true, "staff": true, "outfit": "himation", "trim": [112, 62, 96],
       "dialogue": [
         {"condition": {"flag": "theron_told"}, "lines": ["Keep that branch close, Kallinos. Olive wood has a long memory."]},
         {"script": "theron_talks"}

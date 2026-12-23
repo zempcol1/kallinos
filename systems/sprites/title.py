@@ -27,7 +27,7 @@ from systems.sprites.paint import (
 )
 from systems.sprites.modelling import Model, Space
 from systems.sprites.palette import Ramp, smooth
-from systems.sprites.people_tones import cloth_tones, contour, hair_tones, skin_tones
+from systems.sprites.people_tones import cloth_tones, contour, hair_of, skin_tones
 from systems.sprites.pixel_art import cached, from_grid
 from systems.sprites.skies import cloud
 from systems.sprites.trees import OLIVE_BARK, olive_tree, settle_roots
@@ -227,7 +227,7 @@ def ship() -> pygame.Surface:
     pic.paint(sail, tones(0.86 - 0.022 * (x - 6) - 0.10 * seams, CLOUD, steps=9))
     pic.paint((np.abs(y - 4.5) < 0.6) & (x > 6) & (x < 34), CLOUD.deep)
     pic.paint(hull, tones(0.34 - 0.016 * (y - 20) * 2, CLOUD, steps=7, shape=pic.shape))
-    pic.paint(hull & (y < 25.5) & (x < 20), CLOUD[3], 0.4)
+    pic.paint(hull & (y < 25.5) & (x < 20), CLOUD.light, 0.4)
     return pic.surface()
 
 
@@ -398,7 +398,6 @@ def foreground() -> tuple[pygame.Surface, tuple[int, int]]:
     """The rock we stand on, with the old olive and the boy; with where it goes."""
     top, width = 62, 352
     pic = Picture(width, HEIGHT - top)
-    shape = pic.shape
     columns = np.arange(width) + 0.5
     ledge = np.interp(columns, _LEDGE_X, _LEDGE_Y) - top + 5 * (fractal(
         (1, width), (1, 17), "ledge")[0] - 0.5)
@@ -486,7 +485,7 @@ def boy(frame: int = 0) -> pygame.Surface:
     look = PLAYER_LOOK
     model = Model(_SEAT)
     form = _SEAT.form
-    skin, cloth, hair = skin_tones(look.skin), cloth_tones(look.tunic), hair_tones(look.hair)
+    skin, cloth, hair = skin_tones(look.skin), cloth_tones(look.tunic), hair_of(look)
 
     def leg(aside: float, dim: float) -> None:
         shin = form(((-13 + aside, 37, 4.6), (-15 + aside, 27, 4), (-15.5 + aside, 17, 2.7)))

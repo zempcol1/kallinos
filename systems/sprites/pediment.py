@@ -15,6 +15,7 @@ from systems.sprites import greenery, roofing
 from systems.sprites.doric import (
     BLUE, GREEN, LIMESTONE, OCHRE, RED, STUCCO, bare, cuts, weathered,
 )
+from systems.sprites.marks import dot, shifted
 from systems.sprites.paint import (
     Array, Picture, box, dome, fractal, grid, light, limb, mix, noise, polygon, rng,
     speckle, tones,
@@ -110,7 +111,7 @@ def _verge_end(pic: Picture, x: float, y: float, side: int, index: int) -> None:
     """An antefix at the long eave, seen from its edge."""
     bump = dome(pic.shape, x, y - 2, 2.6, 4.6, 2.6)
     pic.mould(bump, TERRACOTTA, -0.06 - 0.14 * (side > 0))
-    greenery.dot(pic, int(x), int(y - 2), RED.mid if index % 2 else BLUE.dark)
+    dot(pic, int(x), int(y - 2), RED.mid if index % 2 else BLUE.dark)
 
 
 def _ridge(pic: Picture, gable: Gable, *seed: object) -> None:
@@ -148,11 +149,9 @@ def pediment(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
 
     relief = Picture(shape[1], shape[0])
     _branches(relief, gable, floor, *seed)
-    _serpents(relief, gable, floor, *seed)
+    _serpents(relief, gable, floor)
     owl(relief, gable.cx, floor - 1, *seed)
-    fallen = np.zeros(shape, bool)
-    fallen[2:, 2:] = relief.mask[:-2, :-2]
-    pic.shade(field & fallen, 0.42)
+    pic.shade(field & shifted(relief.mask, 2, 2), 0.42)
     relief.outline(0.45, 0.10)
     relief.alpha *= field
     pic.stamp(relief, 0, 0)
@@ -195,7 +194,7 @@ def _branches(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
             pic.mould(fruit, greenery.GRAPE, -0.02, above=0.3)
 
 
-def _serpents(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
+def _serpents(pic: Picture, gable: Gable, floor: float) -> None:
     """The house snakes of Athena fill the corners, heads raised to the branch."""
     y, x = grid(pic.shape)
     for side in (-1, 1):
@@ -211,8 +210,8 @@ def _serpents(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
         head_x, head_y, _ = points[-1]
         head = dome(pic.shape, head_x - side * 1.8, head_y - 0.5, 3.0, 2.0, 2)
         pic.mould(head, OCHRE, 0.05, above=0.2)
-        greenery.dot(pic, int(head_x - side * 2), int(head_y - 1), GLAZE.deep)
-        greenery.dot(pic, int(head_x - side * 5), int(head_y), RED.mid)
+        dot(pic, int(head_x - side * 2), int(head_y - 1), GLAZE.deep)
+        dot(pic, int(head_x - side * 5), int(head_y), RED.mid)
 
 
 # The face of the owl: big eyes in pale rings, a short beak. a-e are plumage, dark to light
@@ -269,7 +268,7 @@ def owl(pic: Picture, cx: float, base: float, *seed: object, small: bool = False
         leg = box(shape, cx + side * 3.4 * k - 1.5, base - 3.5 * k, 3, 3.5 * k)
         pic.paint(leg, tones(0.62 - 0.1 * side, OCHRE, shape=shape))
         for toe in (-2, 0, 2):
-            greenery.dot(pic, int(cx + side * 3.4 * k + toe), int(base), OCHRE.dark)
+            dot(pic, int(cx + side * 3.4 * k + toe), int(base), OCHRE.dark)
     palette = {"b": PLUMAGE.dark, "c": PLUMAGE.mid, "d": PLUMAGE.light, "e": PLUMAGE.glow,
                "y": (214, 162, 78), "k": GLAZE.deep, "w": (246, 238, 214), "o": (120, 76, 52)}
     wide = len(face[0])
@@ -278,7 +277,7 @@ def owl(pic: Picture, cx: float, base: float, *seed: object, small: bool = False
         for column, mark in enumerate(marks):
             if mark != ".":
                 shade = 1 - 0.012 * max(0, column - wide / 2)
-                greenery.dot(pic, left + column, top + row, tuple(c * shade for c in palette[mark]))
+                dot(pic, left + column, top + row, tuple(c * shade for c in palette[mark]))
 
 
 def _raking(pic: Picture, gable: Gable, floor: float, *seed: object) -> None:
@@ -341,18 +340,15 @@ def palmette(pic: Picture, cx: float, base: float, tall: float, *seed: object) -
         scroll = dome(shape, *eye, tall * 0.17, tall * 0.17, tall * 0.13)
         whole.mould(scroll, TERRACOTTA, 0.02, grain)
         whole.shade(np.abs(away - tall * 0.09) < 0.7, 0.42)
-        greenery.dot(whole, int(eye[0]), int(eye[1]), RED.mid)
+        dot(whole, int(eye[0]), int(eye[1]), RED.mid)
     knob = dome(shape, *heart, 2.6, 2.6, 2.4)
     whole.mould(knob, OCHRE)
     whole.outline(0.62, 0.34)
-    fallen = np.zeros(shape, bool)
-    fallen[:, 3:] = whole.mask[:, :-3]
-    pic.shade(fallen & pic.mask, 0.30)
+    pic.shade(shifted(whole.mask, 3, 0) & pic.mask, 0.30)
     pic.stamp(whole, 0, 0)
 
 
-def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ramp = STUCCO,
-           hair: Ramp = HAIR) -> None:
+def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, hair: Ramp = HAIR) -> None:
     """A painted sphinx sitting upright, about 27 px tall, looking right (``flip``: left)."""
     box_w, box_h = 30, 33
     whole = Picture(box_w, box_h)
@@ -362,9 +358,9 @@ def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ram
     def place(*points: tuple[float, float, float]) -> list[tuple[float, float, float]]:
         return [(2 + x, box_h - 29 + y, r) for x, y, r in points]
 
-    def part(*points: tuple[float, float, float], paint: Ramp = colors, bright: float = 0.0,
-             opacity: float = 1.0) -> None:
-        whole.mould(limb(shape, place(*points)), paint, bright, grain, opacity=opacity)
+    def part(*points: tuple[float, float, float], paint: Ramp = STUCCO, bright: float = 0.0
+             ) -> None:
+        whole.mould(limb(shape, place(*points)), paint, bright, grain)
 
     part((4, 24, 1.2), (0.8, 21, 1.1), (1.0, 16.5, 1.0), (3.4, 14.4, 0.9), bright=-0.08)
     part((14.2, 15, 1.8), (14.0, 21, 1.5), (14.4, 26, 1.4), (17, 26.3, 1.1), bright=-0.26)
@@ -385,9 +381,9 @@ def sphinx(pic: Picture, cx: float, base: float, flip: bool = False, colors: Ram
     part((14.0, 2.2, 1.9), (17.8, 0.9, 1.5), paint=hair, bright=0.05)
     part((14.6, -0.4, 1.1), (18.0, -0.9, 1.1), paint=RED)
     for x, y, color in ((18.6, 4.4, GLAZE.deep), (19.2, 6.8, RED.dark), (18.4, 6.8, RED.mid),
-                        (20.4, 5.4, colors.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
+                        (20.4, 5.4, STUCCO.mid), (14.2, 9.4, hair.deep), (13.4, 7.0, hair.deep)):
         (px, py, _), = place((x, y, 0))
-        greenery.dot(whole, int(px), int(py), color)
+        dot(whole, int(px), int(py), color)
     whole.outline(0.6, 0.3)
     left, top = round(cx - box_w / 2), round(base - box_h + 1)
     solid = whole.mask[:, ::-1] if flip else whole.mask
@@ -485,8 +481,8 @@ def _inscription(pic: Picture, cx: float, top: float, text: str = "ΑΘΗΝΑΙ"
 
 
 def entablature(pic: Picture, left: float, right: float, foot: float, middles: list[float],
-                *seed: object) -> float:
-    """The beam on the columns, frieze and cornice, from ``foot`` up; returns the cornice's top."""
+                *seed: object) -> None:
+    """The beam on the columns, frieze and cornice, from ``foot`` up."""
     shape = pic.shape
     y, x = grid(shape)
     grain = speckle(shape, "beam", *seed, stretch=(1, 2))
@@ -509,8 +505,8 @@ def entablature(pic: Picture, left: float, right: float, foot: float, middles: l
     for middle in middles:                              # little red bars with six drops
         pic.paint(box(shape, middle - 6.5, beam_top, 13, 1.6), tones(tone - 0.05, RED, grain, 0.05))
         for drop in range(6):
-            greenery.dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 2), STUCCO.glow)
-            greenery.dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 3), STUCCO.dark)
+            dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 2), STUCCO.glow)
+            dot(pic, int(middle - 6 + drop * 2.3), int(beam_top + 3), STUCCO.dark)
 
     # The cornice: slanting blue plates in its shade, a plain edge, its top side seen from above
     out, soffit = 8, frieze_top - 3
@@ -535,5 +531,3 @@ def entablature(pic: Picture, left: float, right: float, foot: float, middles: l
     pic.paint(top, tones(0.80 + 0.3 * (fractal(shape, 5, "crest", *seed) - 0.5), LIMESTONE, grain,
                          0.05))
     weathered(pic, beam | face | top, "beam", *seed, amount=0.7)
-    return crest
-

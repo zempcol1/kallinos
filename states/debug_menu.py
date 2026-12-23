@@ -14,7 +14,7 @@ from systems.sprites import PORTRAIT_SIZE, Look, character, character_shadow
 from ui.effects import draw_veil
 from ui.menu import Menu
 from ui.portraits import draw_portrait
-from ui.widgets import draw_list, draw_meander, draw_panel, draw_shadowed_text, font
+from ui.widgets import draw_list, draw_page, draw_shadowed_text, font
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -35,7 +35,6 @@ class DebugMenu(State):
     VEIL_ALPHA = 170
     PANEL = pygame.Rect(110, 18, 740, 504)
     MARGIN = (32, 24)
-    TITLE_HEIGHT = 48
     LIST_WIDTH = 400
     ROW_HEIGHT = 38
     HINT_SPACING = 24
@@ -119,13 +118,7 @@ class DebugMenu(State):
 
     def render(self, surface: pygame.Surface) -> None:
         draw_veil(surface, self.VEIL_ALPHA)
-        draw_panel(surface, self.PANEL, ornate=True)
-        area = self.PANEL.inflate(-2 * self.MARGIN[0], -2 * self.MARGIN[1])
-        draw_shadowed_text(surface, self.TITLE, font(30), area.topleft, s.COLOR_TITLE_GOLD)
-        draw_meander(surface, pygame.Rect(area.x, area.y + self.TITLE_HEIGHT - 14, area.w, 10),
-                     framed=False)
-        area.y += self.TITLE_HEIGHT + 8
-        area.h -= self.TITLE_HEIGHT + 8
+        area = draw_page(surface, self.PANEL, self.TITLE, self.MARGIN)
         for hint in reversed(self.HINTS):
             area.h -= self.HINT_SPACING
             draw_shadowed_text(surface, hint, font(22), (area.centerx, area.bottom + 6),

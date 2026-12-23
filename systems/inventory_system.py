@@ -6,6 +6,8 @@ from systems import content
 
 # Equipment slots; an item's ``type`` names the slot it goes into
 SLOTS = ("weapon", "armor", "accessory")
+# What gear can improve, with a key ``<stat>_bonus``
+GEAR_STATS = ("attack", "defense")
 # Every item type. Quest items can't be used, equipped or sold.
 ITEM_TYPES = ("consumable", *SLOTS, "quest")
 
@@ -28,6 +30,12 @@ class Inventory:
         if item_id not in content.items():
             raise KeyError(f"Unknown item id {item_id!r}")
         self._counts[item_id] = self._counts.get(item_id, 0) + count
+
+    def collect(self, item_id: str, count: int = 1) -> None:
+        """Add something found or given; gear goes into its slot at once if that is empty."""
+        self.add_item(item_id, count)
+        if self.equipped(content.items()[item_id]["type"]) is None:
+            self.equip(item_id)
 
     def remove_item(self, item_id: str) -> bool:
         """Take one away; False if there was none. The last copy is unequipped."""
@@ -63,10 +71,6 @@ class Inventory:
             return False
         self._equipped[slot] = item_id
         return True
-
-    def equip_weapon(self, item_id: str) -> bool:
-        """``equip``, but only for weapons."""
-        return content.items().get(item_id, {}).get("type") == "weapon" and self.equip(item_id)
 
     def unequip(self, slot: str) -> None:
         self._equipped.pop(slot, None)

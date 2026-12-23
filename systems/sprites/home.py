@@ -7,10 +7,12 @@ shows its front and a little of its top; its feet are at the lower edge of its t
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery
+from systems.sprites import joinery, pottery
 from systems.sprites.joinery import DOOR_WOOD, LOG_OLD, REED, SMOKED, STUD, WICKER
+from systems.sprites.marks import dot, drawing, front_of, ramp_color
 from systems.sprites.paint import (
     Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
@@ -32,6 +34,9 @@ CHEESE = Ramp((128, 86, 50), (172, 126, 70), (206, 166, 100), (230, 200, 140), (
 CRUST = Ramp((92, 54, 38), (136, 86, 52), (178, 124, 74), (208, 162, 106), (232, 200, 150))
 LAVA = Ramp((54, 48, 54), (84, 76, 78), (118, 108, 104), (150, 138, 130), (186, 174, 160))
 PAINTED = Ramp((58, 34, 38), (92, 50, 46), (128, 74, 58), (158, 104, 80), (190, 142, 112))
+SACKING = Ramp((82, 66, 54), (120, 98, 74), (158, 132, 98), (188, 162, 124), (214, 192, 154))
+GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), (250, 242, 226))
+DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 124))
 
 
 def _gap(pic: Picture, x: float, y: float, w: float, h: float, dark: float = 0.5) -> None:
@@ -52,7 +57,7 @@ def _pole(pic: Picture, points: list[tuple[float, float, float]], *seed: object)
 # ── Beds ─────────────────────────────────────────────────────────────────────
 
 @cached
-def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
+def bed(w: int = 2, h: int = 3, variant: int = 0) -> pygame.Surface:
     """A corded bed with a straw mattress, its head at the wall.
 
     Even variants belong to a boy who has just jumped out of it; odd ones were made at sunrise.
@@ -115,13 +120,13 @@ def bed(w: int = 2, h: int = 3, variant: int = 0) -> object:
         _overhang(pic, cx, half, end, *seed)
     for px in (left, right):
         _pole(pic, [(px, foot, 2.0), (px, foot - 5, 2.7), (px, rail - 2, 2.6)], "leg", px,
-                     *seed)
+              *seed)
         cap = dome(shape, px, rail - 2.6, 2.7, 2.0, 2)
         pic.paint(cap > 0, tones(light(cap) + 0.04, SMOKED))
     for _ in range(4):                          # straw that has worked its way out
         px, py = left + 5 + dice.random() * (2 * half - 10), foot - 5 + 3 * dice.random()
-        greenery.dot(pic, int(px), int(py), STRAW.light)
-        greenery.dot(pic, int(px) + 1, int(py), STRAW.mid)
+        dot(pic, int(px), int(py), STRAW.light)
+        dot(pic, int(px) + 1, int(py), STRAW.mid)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -209,7 +214,7 @@ def bed_footprint(w: int, h: int) -> Rects:
 # ── Shelves ──────────────────────────────────────────────────────────────────
 
 @cached
-def shelf(w: int = 3, h: int = 3, variant: int = 0) -> object:
+def shelf(w: int = 3, h: int = 3, variant: int = 0) -> pygame.Surface:
     """Open shelves: the good cups on top, bowls and cheese within reach, the heavy jars below."""
     pic = Picture(w * T, h * T)
     seed = ("shelf", variant)
@@ -240,7 +245,7 @@ def shelf(w: int = 3, h: int = 3, variant: int = 0) -> object:
     _beam(pic, left - 3, top - 1, right - left + 6, 5, "cornice", *seed, bright=0.08)
     for px in (left, right):
         _pole(pic, [(px, foot + 1, 2.3), (px + 0.4 * (dice.random() - 0.5), top - 3, 2.1)],
-                     "post", px, *seed)
+              "post", px, *seed)
     _garlic(pic, int(left + 12), int(top + 4), *seed)
     _herbs(pic, int(right - 11), int(top + 3), *seed)
     pic.outline(0.48, 0.14)
@@ -291,7 +296,7 @@ def _daily_things(pic: Picture, left: float, right: float, board: float, *seed: 
     pic.paint(slice_ & (face | lid) & (x > cx + 4 + 0.5 * (base - y)), CHEESE.deep)
     pottery.vessel(pic, left + 45, base, pottery.scaled(pottery.JUG, 15, 6.2), TERRACOTTA, "jug",
                    *seed, handles=((-1, 7, 14, 2.0),), bands=((7, 9.4, "wave", pottery.SLIP),))
-    _egg_basket(pic, right - 14, base, *seed)
+    _egg_basket(pic, right - 14, base)
 
 
 def _good_cups(pic: Picture, left: float, right: float, board: float, *seed: object) -> None:
@@ -314,21 +319,18 @@ def _good_cups(pic: Picture, left: float, right: float, board: float, *seed: obj
                        bands=((4.4, 6.2, "tongues", (186, 116, 80)),), worn=0.1)
 
 
-def _lid(pic: Picture, cx: float, y0: float, r: float, colors: Ramp = LOG_OLD) -> None:
+def _lid(pic: Picture, cx: float, y0: float, r: float) -> None:
     """A round wooden lid with a knob."""
     shape = pic.shape
     y, x = grid(shape)
     side = ((x - cx) / r) ** 2 + ((y - y0 - 1.6) / (r * 0.36)) ** 2 < 1
-    pic.paint(side, tones(0.30, colors, shape=shape))
+    pic.paint(side, tones(0.30, LOG_OLD, shape=shape))
     top = ((x - cx) / r) ** 2 + ((y - y0) / (r * 0.36)) ** 2 < 1
     pic.paint(top, tones(0.66 - 0.03 * (x - cx) + 0.3 * (fractal(shape, (1.6, 7), "lid", cx) - 0.5),
-                         colors))
+                         LOG_OLD))
     knob = dome(shape, cx, y0 - 1.4, 1.9, 1.7, 1.6)
     pic.shade(box(shape, cx - 1, y0, 4, 1), 0.3)
-    pic.paint(knob > 0, tones(light(knob), colors))
-
-
-SACKING = Ramp((82, 66, 54), (120, 98, 74), (158, 132, 98), (188, 162, 124), (214, 192, 154))
+    pic.paint(knob > 0, tones(light(knob), LOG_OLD))
 
 
 def _sack(pic: Picture, cx: float, base: float, half: float, tall: float, *seed: object) -> None:
@@ -345,7 +347,7 @@ def _sack(pic: Picture, cx: float, base: float, half: float, tall: float, *seed:
     pic.paint(body & (np.abs(up - 0.81) < 0.05), REED.dark)
 
 
-def _egg_basket(pic: Picture, cx: float, base: float, *seed: object) -> None:
+def _egg_basket(pic: Picture, cx: float, base: float) -> None:
     """A shallow wicker basket with this morning's eggs."""
     shape = pic.shape
     y, x = grid(shape)
@@ -360,22 +362,18 @@ def _egg_basket(pic: Picture, cx: float, base: float, *seed: object) -> None:
     pic.paint(side & (up > 5.4), tones(0.76 - 0.03 * (x - cx), WICKER))
 
 
-GARLIC = Ramp((120, 96, 94), (170, 146, 132), (212, 194, 172), (236, 222, 200), (250, 242, 226))
-DRIED = Ramp((62, 60, 44), (90, 90, 56), (120, 118, 72), (150, 144, 94), (182, 172, 124))
-
-
-def _garlic(pic: Picture, x: int, y: int, *seed: object, bulbs: int = 4) -> None:
+def _garlic(pic: Picture, x: int, y: int, *seed: object) -> None:
     """A short braid of garlic on a nail."""
     dice = rng("garlic", *seed)
-    for step in range(bulbs):
+    for step in range(4):
         for side in (-1, 1):
             cx, cy = x + side * 1.7 + 0.5, y + 2 + step * 3.0 + (side > 0) * 1.2
             bulb = dome(pic.shape, cx, cy, 2.1, 1.9, 2)
             pic.paint(bulb > 0, tones(light(bulb) + 0.10 * (dice.random() - 0.5) - 0.05 * side,
                                       GARLIC))
-        greenery.dot(pic, x, y + 3 + step * 3, (150, 128, 92))
+        dot(pic, x, y + 3 + step * 3, (150, 128, 92))
     for dx, dy in ((-1, 0), (0, 1), (1, 0), (2, 2)):        # the dry stalks at its end
-        greenery.dot(pic, x + dx, y + 2 + bulbs * 3 + dy, STRAW.mid)
+        dot(pic, x + dx, y + 14 + dy, STRAW.mid)
 
 
 def _herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
@@ -385,11 +383,10 @@ def _herbs(pic: Picture, x: int, y: int, *seed: object) -> None:
         lean, length = (blade - 4) * 0.9, 8 + 4 * dice.random()
         for step in range(int(length)):
             along = step / length
-            greenery.dot(pic, round(x + lean * along ** 1.3), y + step,
-                         greenery.ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10
-                                             * (blade < 4)))
+            dot(pic, round(x + lean * along ** 1.3), y + step,
+                ramp_color(DRIED, 0.3 + 0.5 * along * dice.random() + 0.10 * (blade < 4)))
     for dx in (-1, 0, 1):
-        greenery.dot(pic, x + dx, y + 2, REED.light)
+        dot(pic, x + dx, y + 2, REED.light)
 
 
 def shelf_footprint(w: int, h: int) -> Rects:
@@ -400,7 +397,7 @@ def shelf_footprint(w: int, h: int) -> Rects:
 # ── Table and stool ──────────────────────────────────────────────────────────
 
 @cached
-def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
+def table(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A low table on three legs. Even variants are laid: barley bread, olives, a cup."""
     pic = Picture(w * T, h * T)
     seed = ("table", variant)
@@ -412,7 +409,7 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
                  *seed, colors=DOOR_WOOD)
     for px, out in ((left + 6, -2), (right - 6, 2)):        # legs that end in lion's feet
         _pole(pic, [(px, front, 2.6), (px + out * 0.3, foot - 4, 2.0),
-                           (px + out, foot - 0.8, 2.3)], "leg", px, *seed)
+                    (px + out, foot - 0.8, 2.3)], "leg", px, *seed)
     fibre = fractal(shape, (1.8, 17), "top", *seed)
     slant = 2.0 * (y - front) / (front - top)
     board = (x > left - slant) & (x < right + slant) & (y > top) & (y < front)
@@ -429,13 +426,13 @@ def table(w: int = 2, h: int = 1, variant: int = 0) -> object:
                        *seed, fill=(70, 70, 44), tilt=0.42)
         for dx, dy, color in ((-2, -5, OLIVE.light), (1, -5, GLAZED.light), (3, -4, OLIVE.mid),
                               (-3, -4, GLAZED.mid), (0, -4, OLIVE.light), (0, -6, OLIVE.mid)):
-            greenery.dot(pic, 34 + dx, 18 + dy, color)
+            dot(pic, 34 + dx, 18 + dy, color)
         pottery.vessel(pic, 49, 17.5, ((0, 2.4), (2, 3.2), (4.5, 4.4), (7.6, 4.8)), TERRACOTTA,
                        "cup", *seed, handles=((-1, 4, 7, 1.8), (1, 4, 7, 1.8)), fill=(96, 40, 50),
                        bands=((4.6, 6.8, "line", pottery.SLIP),), worn=0.1, tilt=0.42)
         for px, py in ((26, 17), (28, 12), (24, 18)):       # crumbs and an olive stone
-            greenery.dot(pic, px, py, CRUST.glow)
-        greenery.dot(pic, 41, 18, GLAZED.dark)
+            dot(pic, px, py, CRUST.glow)
+        dot(pic, 41, 18, GLAZED.dark)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -463,7 +460,7 @@ def table_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def stool(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """A stool: even variants have a seat of dyed cord, odd ones are a slab on three legs."""
     pic = Picture(w * T, h * T)
     seed = ("stool", variant)
@@ -473,7 +470,7 @@ def stool(w: int = 1, h: int = 1, variant: int = 0) -> object:
     if variant % 2:
         for dx, dy in ((2, -4), (-7, 0), (7.5, -0.5)):
             _pole(pic, [(cx + dx * 0.7, foot - 11, 1.8), (cx + dx, foot + dy, 1.5)], "leg",
-                         dx, *seed)
+                  dx, *seed)
         seat = ((x - cx) / 10.4) ** 2 + ((y - foot + 13) / 5) ** 2 < 1
         side = np.roll(seat, 3, 0) & ~seat
         pic.paint(side, tones(0.36, SMOKED, speckle(shape, "side"), 0.06, shape=shape))
@@ -507,7 +504,7 @@ def stool_footprint(w: int, h: int) -> Rects:
 # ── The chest ────────────────────────────────────────────────────────────────
 
 @cached
-def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> object:
+def chest(w: int = 2, h: int = 2, variant: int = 0, ripe: bool = True) -> pygame.Surface:
     """The painted chest of the bride: closed while something is hidden in it, open afterwards."""
     pic = Picture(w * T, h * T)
     seed = ("chest", variant)
@@ -609,7 +606,7 @@ def chest_footprint(w: int, h: int) -> Rects:
 # ── Stores and tools ─────────────────────────────────────────────────────────
 
 @cached
-def grain_jars(w: int = 2, h: int = 2, variant: int = 0) -> object:
+def grain_jars(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
     """The year's barley: two tall jars with lids and a sack that is still full."""
     pic = Picture(w * T, h * T)
     seed = ("grain", variant)
@@ -631,7 +628,7 @@ def grain_jars_footprint(w: int, h: int) -> Rects:
 
 
 @cached
-def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def quern(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The hand mill: a stone hollowed by years of rubbing, barley on one side, flour below."""
     pic = Picture(w * T, h * T)
     seed = ("quern", variant)
@@ -644,11 +641,8 @@ def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
     plan = 1 + 0.16 * (noise(shape, 9, "plan", *seed) - 0.5)
     reach = np.hypot((x - cx) / (14 * plan), (y - cy) / (8.2 * plan))
     top = reach < 1
-    side = np.zeros(shape, bool)
-    for drop in range(1, 6):
-        side |= np.roll(top, drop, 0)
-    side &= ~top
-    pic.paint(side, tones(0.34 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain, 0.10))
+    pic.paint(front_of(top, 5), tones(0.34 - 0.012 * (x - cx) + 0.4 * (rough - 0.5), LAVA, grain,
+                                      0.10))
     pic.paint(top, tones(0.66 + 0.4 * (rough - 0.5) - 0.006 * (x - cx), LAVA, grain, 0.08))
     hollow = np.hypot((x - cx) / 11, (y - cy - 0.4) / 5.8) + 0.10 * (rough - 0.5) < 1
     pic.paint(hollow, tones(0.60 + 0.03 * (y - cy) + 0.5 * (rough - 0.5), FLEECE, grain, 0.06))
@@ -661,7 +655,7 @@ def quern(w: int = 1, h: int = 1, variant: int = 0) -> object:
     heap = dome(shape, cx - 3, foot - 0.2, 7.0, 3.2, 3.0) * (y < foot + 2)
     pic.paint(heap > 0.2, tones(light(heap) - 0.02, FLEECE, grain, 0.03))
     for px, dy in ((4, 2), (24, 1), (21, 2), (28, -1), (18, 3)):        # flour and husks
-        greenery.dot(pic, px, int(foot + dy), FLEECE.mid)
+        dot(pic, px, int(foot + dy), FLEECE.mid)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -697,22 +691,17 @@ _HORSE = (
 
 
 @cached
-def toys(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def toys(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """What lies beside a boy's bed: a clay horse that has lost its wheels, knucklebones."""
     pic = Picture(w * T, h * T)
     seed = ("toys", variant)
-    paints = {"m": FLEECE.light, "k": GLAZED.deep, "w": SMOKED.light, "v": SMOKED.dark}
-    left, top = 5, h * T - len(_HORSE) - 6
-    for row, marks in enumerate(_HORSE):
-        for column, mark in enumerate(marks):
-            if mark != ".":
-                color = paints.get(mark) or greenery.ramp_color(TERRACOTTA, int(mark) / 7)
-                greenery.dot(pic, left + column, top + row, color)
+    clay = {str(tone): ramp_color(TERRACOTTA, tone / 7) for tone in range(8)}
+    drawing(pic, _HORSE, 5, h * T - len(_HORSE) - 6,
+            {**clay, "m": FLEECE.light, "k": GLAZED.deep, "w": SMOKED.light, "v": SMOKED.dark})
     dice = rng(*seed)
     for px, py in ((23, h * T - 8), (27, h * T - 5), (22, h * T - 4)):      # knucklebones
         for dx, dy, tone in ((0, 0, 0.9), (1, 0, 0.7), (2, 0, 0.8), (0, 1, 0.5), (2, 1, 0.35)):
-            greenery.dot(pic, px + dx, py + dy,
-                         greenery.ramp_color(FLEECE, tone - 0.1 * dice.random()))
+            dot(pic, px + dx, py + dy, ramp_color(FLEECE, tone - 0.1 * dice.random()))
     pic.outline(0.4, 0.14)
     return pic.surface()
 

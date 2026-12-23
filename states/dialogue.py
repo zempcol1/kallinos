@@ -12,7 +12,7 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import controls
-from systems.sprites import Look, continue_arrow, laurel
+from systems.sprites import PORTRAIT_SIZE, Look, continue_arrow, laurel
 from ui.menu import Menu
 from ui.portraits import draw_portrait
 from ui.widgets import draw_panel, draw_shadowed_text, font, wrap_text
@@ -58,7 +58,6 @@ class Dialogue(State):
 
     BOX_SIZE = (768, 128)
     MARGIN = 16             # between the box and the screen's bottom edge
-    PORTRAIT_FRAME = 96
     PORTRAIT_X = 16         # portrait frame offset from the box's left edge
     PORTRAIT_GAP = 20       # between the portrait and the text
     TEXT_MARGIN = 24
@@ -72,7 +71,6 @@ class Dialogue(State):
     BLINK = (1, 2, 2, 1)                            # the lids' steps
     ARROW_BOB_MS = 250
     NARRATION_COLOR = s.COLOR_SAND
-    NAME_TAB_FILL = (*s.COLOR_GLAZE, 248)
     BLIP_EVERY = 3          # letters per text blip
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
@@ -116,7 +114,7 @@ class Dialogue(State):
     def _text_x(self, speaker: str) -> int:
         """Where the text starts: right of the portrait, if the speaker has one."""
         if speaker in self._looks:
-            return self._box.x + self.PORTRAIT_X + self.PORTRAIT_FRAME + self.PORTRAIT_GAP
+            return self._box.x + self.PORTRAIT_X + PORTRAIT_SIZE + self.PORTRAIT_GAP
         return self._box.x + self.TEXT_MARGIN
 
     def _paginate(self, speaker: str, text: str, mood: str | None = None) -> list[_Page]:
@@ -258,7 +256,7 @@ class Dialogue(State):
 
     def _draw_portrait(self, surface: pygame.Surface, box: pygame.Rect, look: Look) -> None:
         """Framed bust at the left of the box."""
-        frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
+        frame = pygame.Rect(0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE)
         frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
         mouth = lids = 0
         if self._typing:
@@ -271,9 +269,9 @@ class Dialogue(State):
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:
-        name_surf = font(self.TEXT_SIZE).render(name, True, s.COLOR_TITLE_GOLD)
+        name_surf = font(self.TEXT_SIZE).render(name, s.COLOR_TITLE_GOLD)
         tab = name_surf.get_rect().inflate(24, 10)
         tab.midleft = midleft
-        draw_panel(surface, tab, fill=self.NAME_TAB_FILL)
+        draw_panel(surface, tab)
         below = font(self.TEXT_SIZE).shadow + 1          # room for descenders that most names lack
         surface.blit(name_surf, name_surf.get_rect(center=(tab.centerx, tab.centery + below)))

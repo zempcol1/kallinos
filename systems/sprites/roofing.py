@@ -258,11 +258,8 @@ def ridge(pic: Picture, line: Array, left: int, right: int, *seed: object) -> No
     pic.shade(below, 0.34)
 
 
-def eave(pic: Picture, slope: Slope, *seed: object, missing: float = 0.12) -> list[int]:
-    """The lower edge from the front: the ends of the pan tiles and an antefix per cover.
-
-    Returns the x of every antefix.
-    """
+def eave(pic: Picture, slope: Slope, *seed: object, missing: float = 0.12) -> None:
+    """The lower edge from the front: the ends of the pan tiles and an antefix per cover."""
     dice = rng("eave", *seed)
     y, x = grid(pic.shape)
     under = y - slope.foot[None, :]
@@ -270,18 +267,15 @@ def eave(pic: Picture, slope: Slope, *seed: object, missing: float = 0.12) -> li
     grain = speckle(pic.shape, "eave", *seed)
     pic.paint(inside & (under >= -0.5) & (under < 2.4),
               tones(0.60 - 0.13 * np.clip(under, 0, 3), TILE_RED, grain, 0.10))
-    places = []
     first, pitch = slope.seams
     for column in range(round((slope.right - first - COVER) / pitch) + 1):
         cx = int(first + column * pitch + 0.8 * (dice.random() - 0.5))
-        places.append(cx)
         cy = int(slope.foot[np.clip(cx, 0, pic.shape[1] - 1)])
         if dice.random() < missing:             # broken off: only the end of the cover tile
             end = dome(pic.shape, cx, cy, 3.6, 3.6, 2)
             pic.paint(end > 0, tones(light(end) - 0.34, TILE_DARK))
             continue
         antefix(pic, cx, cy - 5, *seed, column)
-    return places
 
 
 # A palmette on a rounded shield of clay, its paint almost gone

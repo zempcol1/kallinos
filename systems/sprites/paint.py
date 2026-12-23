@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import functools
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
 import numpy as np
 import pygame
@@ -29,10 +29,12 @@ Shape = tuple[int, int]
 Array = np.ndarray
 
 SUN = (-0.55, -0.62, 0.56)      # towards the light: from the top left, a little in front
+SHADOW_REACH = (0.68, -0.36)    # where a px of height throws its shadow: right, behind
 AMBIENT = 0.34                  # brightness of a face turned away from the sun
 SHADOW_TINT = (0.56, 0.57, 0.68) # what is left of the light in a cast shadow (r, g, b)
 TONE_STEPS = 9                  # brightness levels a ramp is painted in
 SMALL = 40_000                  # px: pictures up to this size share their coordinates
+BAND = 24_000                   # px that are worked on at once, so that they stay in the cache
 
 
 def rng(*parts: object) -> np.random.Generator:
@@ -61,6 +63,15 @@ _small_grid = functools.lru_cache(maxsize=256)(_grid)       # sprites ask for th
 
 def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Array:
     """Smooth random hills between 0 and 1; ``cell`` is their size in px, or (tall, wide)."""
+    field = np.empty(shape)
+    for band, hills in _hills(shape, cell, *seed):
+        field[band] = hills
+    return field
+
+
+def _hills(shape: Shape, cell: float | tuple[float, float],
+           *seed: object) -> Iterator[tuple[slice, Array]]:
+    """:func:`noise` as (rows, values), band by band: a whole map takes half as long that way."""
     tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
     rows, columns = int(shape[0] / tall) + 2, int(shape[1] / wide) + 2
     knots = rng("noise", *seed).random((rows, columns)).astype(np.float32)
@@ -70,7 +81,11 @@ def noise(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Arr
     fy, fx = y - iy, x - ix
     fy, fx = (fy * fy * (3 - 2 * fy))[:, None], (fx * fx * (3 - 2 * fx))[None, :]
     across = knots[:, ix] * (1 - fx) + knots[:, ix + 1] * fx
-    return across[iy] * (1 - fy) + across[iy + 1] * fy
+    step = max(1, BAND // max(1, shape[1]))
+    for top in range(0, shape[0], step):
+        band = slice(top, top + step)
+        above, share = iy[band], fy[band]
+        yield band, across[above] * (1 - share) + across[above + 1] * share
 
 
 def fractal(shape: Shape, cell: float | tuple[float, float], *seed: object,
@@ -80,10 +95,12 @@ def fractal(shape: Shape, cell: float | tuple[float, float], *seed: object,
     total, weight, strength = np.zeros(shape), 0.0, 1.0
     for octave in range(octaves):
         size = (max(1.0, tall / 2 ** octave), max(1.0, wide / 2 ** octave))
-        total += strength * noise(shape, size, octave, *seed)
+        for band, hills in _hills(shape, size, octave, *seed):
+            total[band] += strength * hills
         weight += strength
         strength *= 0.5
-    return total / weight
+    total /= weight
+    return total
 
 
 def speckle(shape: Shape, *seed: object, stretch: Shape = (1, 1)) -> Array:
@@ -93,10 +110,14 @@ def speckle(shape: Shape, *seed: object, stretch: Shape = (1, 1)) -> Array:
     smeared = np.zeros(shape)
     for dy in range(tall):
         for dx in range(wide):
-            smeared = np.maximum(smeared, source[dy:dy + shape[0], dx:dx + shape[1]]
-                                 * (1 - 0.18 * (dy + dx)))
-    spread = smeared.max() - smeared.min()
-    return (smeared - smeared.min()) / (spread or 1) * 2 - 1
+            np.maximum(smeared, source[dy:dy + shape[0], dx:dx + shape[1]]
+                       * (1 - 0.18 * (dy + dx)), out=smeared)
+    low, high = smeared.min(), smeared.max()
+    smeared -= low
+    smeared /= (high - low) or 1
+    smeared *= 2
+    smeared -= 1
+    return smeared
 
 
 def enlarge(field: Array, times: int, shape: Shape) -> Array:
@@ -116,8 +137,9 @@ def blur(field: Array, radius: int) -> Array:
         padding[axis] = (radius + 1, radius)
         summed = np.cumsum(np.pad(result, padding, mode="edge"), axis=axis)
         size = 2 * radius + 1
-        result = (np.take(summed, range(size, summed.shape[axis]), axis)
-                  - np.take(summed, range(summed.shape[axis] - size), axis)) / size
+        result = summed[size:] - summed[:-size] if axis == 0 else \
+            summed[:, size:] - summed[:, :-size]
+        result /= size
     return result
 
 
@@ -243,11 +265,15 @@ def tones(brightness: Array | float, colors: Ramp, grain: Array | None = None,
     if grain is not None:
         value = value + grain * texture
     level = np.round(np.clip(value, 0, 1) * (steps - 1)).astype(np.intp)
-    stops = np.linspace(0, 1, len(colors))
-    levels = np.linspace(0, 1, steps)
-    table = np.stack([np.interp(levels, stops, [color[i] for color in colors])
-                      for i in range(3)], axis=-1)
-    return table[level]
+    return _levels(tuple(colors), steps)[level]             # (a list will do as a ramp, too)
+
+
+@functools.cache
+def _levels(colors: Ramp, steps: int) -> Array:
+    """The colors of a ramp at so many levels of brightness, from its deep tone to the glow."""
+    stops, levels = np.linspace(0, 1, len(colors)), np.linspace(0, 1, steps)
+    return np.stack([np.interp(levels, stops, [color[i] for color in colors])
+                     for i in range(3)], axis=-1)
 
 
 def mix(a: Array | Sequence[float], b: Array | Sequence[float], share: Array | float) -> Array:
@@ -292,8 +318,7 @@ class Picture:
         self.alpha[here] = np.maximum(alpha, cover)
 
     def mould(self, field: Array, colors: Ramp, bright: Array | float = 0.0,
-              grain: Array | None = None, texture: float = 0.05, above: float = 0.4,
-              opacity: float = 1.0) -> None:
+              grain: Array | None = None, texture: float = 0.05, above: float = 0.4) -> None:
         """Paint a height field in the sun where it is higher than ``above``.
 
         Works only on the part of the picture it covers, so small things stay quick.
@@ -309,7 +334,7 @@ class Picture:
         where[here] = part > above
         color = np.zeros((*self.shape, 3))
         color[here] = tones(value, colors, None if grain is None else grain[here], texture)
-        self.paint(where, color, opacity)
+        self.paint(where, color)
 
     def shade(self, where: Array, amount: Array | float,
               tint: Sequence[float] = (46, 34, 62)) -> None:

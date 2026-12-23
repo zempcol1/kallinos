@@ -20,11 +20,14 @@ the file, or a list of commands written right there.
 
 from __future__ import annotations
 
-from systems import conditions, content
-from systems.script_commands import LINE, Names
+from entities.reactions import Reactions
+from systems import content
+from systems.script_commands import CONDITION, LINE, Names
 from systems.script_runner import Program, ScriptError, compile_script
 
 ENTRY_KEYS = {"script", "once", "condition"}
+# The lists of a map whose things may be there, or work, only under a condition
+CONDITIONAL = ("objects", "npcs", "item_pickups", "collisions", "warps")
 # Not in ``on_load``: the map's own fade-in would cut these off
 NOT_BEHIND_BLACK = {"fade_out", "fade_in", "warp", "title_card", "start_combat", "say", "choice"}
 
@@ -89,18 +92,25 @@ class Story:
             self._check_unseen(entry["script"], set())
         for zone in self.triggers:
             self._check_entry(zone, f"trigger {zone['id']!r}")
-        for key, reactions in (("npcs", "dialogue"), ("objects", "examine")):
+        for key, answers in (("npcs", "dialogue"), ("objects", "examine")):
             for thing in map_data.get(key, []):
-                where = f"{reactions} of {thing.get('id') or thing.get('type')!r}"
-                for entry in thing.get(reactions) or []:
-                    if not isinstance(entry, dict):
-                        self._check_lines([entry], where)
-                    elif "script" in entry:
-                        self._check_entry(entry, where)
-                    else:
-                        self._check_lines(entry.get("lines"), where)
+                where = f"{answers} of {thing.get('id') or thing.get('type')!r}"
+                for reaction in Reactions(thing.get(answers)).entries:
+                    self._check_reaction(reaction, where)
         for warp in map_data.get("warps", []):
             self._check_lines(warp.get("locked", []), f"warp to {warp['to_map']!r}")
+        for key in CONDITIONAL:
+            for i, thing in enumerate(map_data.get(key, [])):
+                self._check_condition(thing, f"{key}[{i}]")
+
+    def _check_reaction(self, reaction: dict, where: str) -> None:
+        if not isinstance(reaction, dict):
+            raise ScriptError(f"{self._file}: {where}: bare lines can't stand beside reactions")
+        if "script" in reaction:
+            self._check_entry(reaction, where)
+        else:
+            self._check_lines(reaction.get("lines"), where)
+            self._check_condition(reaction, where)
 
     def _check_lines(self, lines: list | None, where: str) -> None:
         """What people and things say; a bare text is said by whoever was used."""
@@ -124,10 +134,12 @@ class Story:
 
     def _check_entry(self, entry: dict, where: str) -> None:
         self.program(entry["script"], where)
-        try:
-            conditions.validate(entry.get("condition"))
-        except conditions.ConditionError as error:
-            raise ScriptError(f"{self._file}: {where}: {error}") from error
+        self._check_condition(entry, where)
+
+    def _check_condition(self, thing: dict, where: str) -> None:
+        problem = CONDITION(thing.get("condition"), self._names, {})
+        if problem:
+            raise ScriptError(f"{self._file}: {where}: {problem}")
 
 
 def load_story(map_name: str) -> Story:

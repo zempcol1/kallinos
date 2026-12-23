@@ -14,7 +14,7 @@ ENOUGH_FRAMES = 1000        # more than one verse takes
 
 
 @pytest.fixture
-def prologue(play):
+def prologue(play, unpainted):
     play.press(pygame.K_SPACE)
     play.press(pygame.K_RETURN)
     play.wait_for("Prologue")

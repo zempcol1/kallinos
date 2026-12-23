@@ -19,15 +19,24 @@ from systems.sprites.pixel_art import cached
 
 IDLE, HURT, GUARD = "idle", "hurt", "guard"
 
-_PLACEHOLDER_SIZE = 96
-
 
 class Creature(NamedTuple):
-    """How an enemy is painted, and its poses: one picture each, or several that loop."""
+    """How an enemy is painted, how it moves, and its measures.
+
+    Points are ``(px ahead, px up)`` of its feet; ahead is where Kallinos stands.
+    """
 
     draw: Callable[..., pygame.Surface]
-    poses: dict[str, tuple]
-    reach: dict[str, Spot]      # where a blow in this pose touches: (px ahead, px up) of its feet
+    poses: dict[str, tuple]     # one picture each, or several that loop
+    reach: dict[str, Spot]      # where a blow in this pose touches
+    body: Spot                  # the middle of it
+    eyes: Spot
+    mouth: Spot                 # where a loud voice comes from
+    way: tuple[int, int]        # px on the screen from its place to where its blows touch him
+    numbers: int                # px above the feet where numbers start to rise
+    air: str = "hop"            # its pose when it is hit in the middle of a leap
+    dodge: str = "hop_back"     # its motion when a blow goes past
+    beaten: str = "hop_away"    # its motion when it has lost: out of the picture
 
 
 _BLOWN_UP = Frog(swell=1.0, puff=1.3, head=(3, -2))
@@ -49,34 +58,37 @@ CREATURES: dict[str, Creature] = {
         "swell": (Frog(swell=0.5, puff=0.8),),
         "croak": (Frog(mouth="wide", tilt=13, puff=0.8, head=(2, -2), eyes="shut"),),
         "croak_2": (Frog(mouth="wide", tilt=15, puff=1.2, head=(2, -2), eyes="shut"),),
-    }, reach={"leap": (80, 40), "lash_out": (250, 18)}),
+    }, reach={"leap": (80, 40), "lash_out": (250, 18)}, body=(0, 70), eyes=(44, 74),
+        mouth=(66, 50), way=(-244, 68), numbers=136),
 }
 
 
-def enemy_poses(enemy_id: str) -> tuple[str, ...]:
-    """The names of its poses."""
-    return tuple(CREATURES[enemy_id].poses) if enemy_id in CREATURES else (IDLE,)
+def _blob(size: int) -> pygame.Surface:
+    surf = pygame.Surface((size, size), pygame.SRCALPHA)
+    pygame.draw.circle(surf, (150, 40, 60), (size // 2, size // 2), size // 2 - 2)
+    return surf
+
+
+# Stands in for an enemy that nobody has painted yet
+_NOT_PAINTED = CREATURES["vatrachos"]._replace(draw=_blob, poses={IDLE: (96,)}, reach={})
+
+
+def creature(enemy_id: str) -> Creature:
+    return CREATURES.get(enemy_id, _NOT_PAINTED)
+
+
+def _pictures(enemy_id: str, pose: str) -> tuple:
+    poses = creature(enemy_id).poses
+    return poses.get(pose, poses[IDLE])
 
 
 def enemy_frames(enemy_id: str, pose: str = IDLE) -> int:
     """How many pictures of a pose loop."""
-    creature = CREATURES.get(enemy_id)
-    return len(creature.poses.get(pose, creature.poses[IDLE])) if creature else 1
-
-
-def enemy_reach(enemy_id: str, pose: str) -> Spot | None:
-    """Where its blow touches the other one in this pose, seen from its feet."""
-    return CREATURES[enemy_id].reach.get(pose) if enemy_id in CREATURES else None
+    return len(_pictures(enemy_id, pose))
 
 
 @cached
 def enemy(enemy_id: str, frame: int = 0, pose: str = IDLE) -> pygame.Surface:
-    """A picture of an enemy (one without a creature is a placeholder blob)."""
-    creature = CREATURES.get(enemy_id)
-    if creature:
-        frames = creature.poses.get(pose, creature.poses[IDLE])
-        return creature.draw(frames[frame % len(frames)])
-    surf = pygame.Surface((_PLACEHOLDER_SIZE, _PLACEHOLDER_SIZE), pygame.SRCALPHA)
-    middle = _PLACEHOLDER_SIZE // 2
-    pygame.draw.circle(surf, (150, 40, 60), (middle, middle), middle - 2)
-    return surf
+    """A picture of an enemy."""
+    pictures = _pictures(enemy_id, pose)
+    return creature(enemy_id).draw(pictures[frame % len(pictures)])

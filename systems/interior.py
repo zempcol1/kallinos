@@ -15,7 +15,7 @@ import settings as s
 from systems.sprites.paint import SHADOW_TINT, Array, Shape, blur, grid, grow, mix
 from systems.sprites.rooms import CUT_EDGE, FLOORS, WALLS, cut_edge
 from systems.sprites.tiles import GROUND_TYPES
-from systems.terrain import SHADOW_REACH, Standing
+from systems.terrain import Standing, contact, deepen, thrown
 
 EDGE = 11                       # px of a cut wall that are shown before it gets black
 CORNER_SHADE = 0.5              # how dark it is where floor and wall meet,
@@ -83,18 +83,9 @@ class Interior:
         height = thing.height if thing.height is not None else thing.base - thing.rect.y
         for f in thing.footprints:
             for rise in range(0, round(height * THROWN), 2):
-                x, y = round(rise * SHADOW_REACH[0]), round(rise * SHADOW_REACH[1])
-                spot = f.move(x, y).clip(pygame.Rect((0, 0), self.shape[::-1]))
-                part = self._shade[spot.top:spot.bottom, spot.left:spot.right]
-                np.maximum(part, THROWN_DEPTH, out=part)
-            around = f.inflate(18, 14).move(2, 1)
-            soft = np.zeros((around.h, around.w))
-            soft[6:-6, 8:-8] = 1
-            soft = np.clip(blur(soft, 4) * 1.5, 0, 1) * CONTACT
-            spot = around.clip(pygame.Rect((0, 0), self.shape[::-1]))
-            part = self._shade[spot.top:spot.bottom, spot.left:spot.right]
-            np.maximum(part, soft[spot.top - around.top:spot.bottom - around.top,
-                                  spot.left - around.left:spot.right - around.left], out=part)
+                deepen(self._shade, f.move(thrown(rise)), THROWN_DEPTH)
+            place, seam = contact(f)
+            deepen(self._shade, place, seam * CONTACT)
 
     def foot(self, thing: Standing) -> None:
         """Nothing grows around the legs of a table."""

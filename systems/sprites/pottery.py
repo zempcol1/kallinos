@@ -79,7 +79,7 @@ def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp 
     nz = np.sqrt(1 - nx ** 2)
     slope = (radius(np.clip(level + 1.2, 0, top)) - radius(np.clip(level - 1.2, 0, top))) / 2.4
     up = -slope / np.sqrt(1 + slope ** 2)
-    facing = (-nx * -SUN[0] * nz ** 0 + up * -SUN[1] + nz * SUN[2]) / np.sqrt(1 + 0.5 * up ** 2)
+    facing = (-nx * -SUN[0] + up * -SUN[1] + nz * SUN[2]) / np.sqrt(1 + 0.5 * up ** 2)
     value = AMBIENT + (1 - AMBIENT) * facing - 0.08 + bright
     value += 0.14 * (fractal(shape, 9, "fired", *seed) - 0.5)
     grain = speckle(shape, "potter", *seed, stretch=(1, 3))

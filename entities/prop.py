@@ -48,28 +48,29 @@ class Prop:
         if kind.sill is not None:               # people walk up its steps, in front of it
             self.depth = rect.bottom - kind.sill
         self.harvest: str | None = data.get("harvest") if kind.harvestable else None
-        self.harvest_text: str | None = data.get("harvest_text")
+        self.harvest_text: str = data.get("harvest_text", "Picked {name}")
         self.harvested = False
         self.examine = Reactions(data.get("examine"))
         self.world_id = self.id or f"{self.type}@{data['x']},{data['y']}"
         self.faded = False
         self.glow = 0.0
-        self.glow_color: tuple = s.COLOR_TITLE_GOLD
         # Grass and stones in front of the base (set by TileMap): (surface, offset)
         self.foot: tuple[pygame.Surface, tuple[int, int]] | None = None
 
         self.kind = kind
         self._draw_args = (*geometry, data.get("variant", 0))
         self._options = kind.options_from(data)
-        self._sprite = kind.draw(*self._draw_args, **self._options)
+        # All frames of an animated one at once, so that none is painted in the middle of the game
+        self._frames = [kind.draw(*self._draw_args, frame=frame, **self._options)
+                        for frame in range(kind.frames)] if kind.frames > 1 else []
+        self._sprite = self._frames[0] if self._frames else \
+            kind.draw(*self._draw_args, **self._options)
         self._faded_sprite: pygame.Surface | None = None
         self._mask: pygame.Mask | None = None
 
     @property
     def sprite(self) -> pygame.Surface:
-        if self.kind.frames == 1:
-            return self._sprite
-        return self.kind.draw(*self._draw_args, frame=self._frame, **self._options)
+        return self._frames[self._frame] if self._frames else self._sprite
 
     def set_in_shade(self, depth: np.ndarray) -> None:
         """Lie in the shade of a tree from now on, ``depth`` (0 to 1) deep at each pixel."""
@@ -112,12 +113,9 @@ class Prop:
         if not self.can_harvest:
             self.examine.play(scene)
             return
-        item_id = self.pick()
-        item_data = scene.give_item(item_id)
-        if item_data:
-            scene.mark_taken(self)
-            scene.show_find(item_id, self.prompt_anchor)
-            scene.show_toast(self.harvest_text or f"Picked {item_data['name']}", "harvest")
+        scene.mark_taken(self)
+        scene.give_item(self.pick(), text=self.harvest_text, sound="harvest",
+                        found_at=self.prompt_anchor)
 
     def update_fade(self, sprite_rect: pygame.Rect, feet_y: int) -> None:
         """Fade if the given character stands behind this prop and is hidden by it."""
@@ -156,7 +154,7 @@ class Prop:
             surface.blit(growth, (pos[0] + dx, pos[1] + dy))
         if self.glow > 0:
             # Drawn with the prop, so characters in front of it stay in front
-            light = silhouette(self.sprite, self.glow_color)
+            light = silhouette(self.sprite, s.COLOR_TITLE_GOLD)
             alpha = self.GLOW_ALPHA * self.glow
             light.set_alpha(int(alpha * (self.SEE_THROUGH_ALPHA / 255 if self.faded else 1)))
             surface.blit(light, pos)

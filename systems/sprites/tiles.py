@@ -14,12 +14,10 @@ class GroundType:
     """How one ground tile id behaves.
 
     Attributes:
-        name: for people (error messages, tools).
         indoors: a floor or wall of a room.
-        solid: blocks movement (walls, later deep water and cliffs).
+        solid: blocks movement.
     """
 
-    name: str
     indoors: bool = False
     solid: bool = False
 
@@ -29,14 +27,14 @@ CLAY_ID, PLANK_ID, MARBLE_ID = 4, 5, 6
 WALL_TOP_ID, PLASTER_WALL_ID, TEMPLE_WALL_ID = 7, 8, 9
 
 GROUND_TYPES: dict[int, GroundType] = {
-    GRASS_ID: GroundType("grass"),
-    PATH_ID: GroundType("path"),
-    EARTH_ID: GroundType("earth"),
-    COBBLE_ID: GroundType("cobble"),
-    CLAY_ID: GroundType("clay floor", indoors=True),
-    PLANK_ID: GroundType("plank floor", indoors=True),
-    MARBLE_ID: GroundType("marble floor", indoors=True),
-    WALL_TOP_ID: GroundType("wall top", indoors=True, solid=True),
-    PLASTER_WALL_ID: GroundType("plaster wall", indoors=True, solid=True),
-    TEMPLE_WALL_ID: GroundType("temple wall", indoors=True, solid=True),
+    GRASS_ID: GroundType(),
+    PATH_ID: GroundType(),
+    EARTH_ID: GroundType(),
+    COBBLE_ID: GroundType(),
+    CLAY_ID: GroundType(indoors=True),
+    PLANK_ID: GroundType(indoors=True),
+    MARBLE_ID: GroundType(indoors=True),
+    WALL_TOP_ID: GroundType(indoors=True, solid=True),
+    PLASTER_WALL_ID: GroundType(indoors=True, solid=True),
+    TEMPLE_WALL_ID: GroundType(indoors=True, solid=True),
 }

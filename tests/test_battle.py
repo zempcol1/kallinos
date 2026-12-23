@@ -65,7 +65,7 @@ def test_events_carry_the_state_of_their_moment():
 def test_weapon_adds_its_attack_bonus():
     battle = make_battle()
     battle.player.inventory.add_item("olive_branch")
-    battle.player.inventory.equip_weapon("olive_branch")
+    battle.player.inventory.equip("olive_branch")
     assert damage_to(ENEMY, battle.attack()) == [3 + 2 - 1]
 
 
@@ -276,6 +276,12 @@ def test_rewards():
     assert not reward.level_ups
 
 
+def test_won_gear_goes_into_an_empty_slot():
+    battle = make_battle(loot=[{"item": "olive_branch"}])
+    assert battle.claim_reward().drachma == 0
+    assert battle.player.inventory.weapon["id"] == "olive_branch"
+
+
 def test_level_up_raises_stats_heals_and_teaches():
     player = Player(0, 0)
     player.hp = 1
@@ -302,8 +308,3 @@ def test_skills_are_learned_once():
     assert player.learn_skill("quick_jabs") and not player.learn_skill("quick_jabs")
     with pytest.raises(KeyError):
         player.learn_skill("thunderbolt")
-
-
-def test_saved_stats_exist():
-    player = Player(0, 0)
-    assert all(hasattr(player, name) for name in Player.SAVED_STATS)

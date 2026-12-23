@@ -21,15 +21,16 @@ from entities.reactions import Line, Lines, spoken
 from entities.warp import Warp
 from game.state_machine import State
 from story import MapScript
-from systems import content, controls, progression, save
+from systems import content, controls, progression, rewards, save
 from systems.ambience import Ambience
 from systems.camera import Camera
 from systems.map_system import TileMap
+from systems.preload import paint_face, paint_walk
+from systems.progression import STAT_NAMES, LevelUp
 from systems.quests import ADVANCED, COMPLETED, STARTED, QuestLog
 from systems.sprites import Look, interact_bubble
 from ui.battle_stage import paint_ahead
 from ui.effects import ScreenFade
-from ui.rewards import STAT_NAMES
 from ui.toasts import Toast, Toasts
 from ui.widgets import draw_fade_strip, draw_shadowed_text, font
 
@@ -80,11 +81,17 @@ class Exploration(State):
         self._finds: list[Find] = []    # just found, on their way into the bag
         self._then: list = []           # script commands to play on arrival (trying things out)
         self._quests = QuestLog(game.session)
+        self._fighter: tuple[Look, str | None] | None = None    # as painted ahead for fights
         self._fade = ScreenFade()
 
     @property
     def player(self) -> Player:
         return self.game.session.player
+
+    @property
+    def _on_top(self) -> bool:
+        """Whether nothing (a dialogue, a fight, the pause menu) is open over the map."""
+        return self.game.state_machine.current is self
 
     def enter(self, params: dict | None = None) -> None:
         params = params or {}
@@ -107,7 +114,7 @@ class Exploration(State):
             self.game.save_game(save.AUTO)
 
         self._npcs = [NPC.from_data(nd) for nd in self.tile_map.npc_data]
-        self._pickups = [ItemPickup(pd["item_id"], pd["x"], pd["y"], tuple(pd["color"]))
+        self._pickups = [ItemPickup(pd["item_id"], pd["x"], pd["y"], pd.get("id"))
                          for pd in self.tile_map.item_pickup_data]
         self._remove_taken()
 
@@ -116,7 +123,6 @@ class Exploration(State):
         self._shut_warp = None
         self._hud, self._hud_left, self._still = 1.0, self.HUD_SHOW_MS, 0.0
         self._step_frame = 0
-        self._toasts.clear()
         self._finds = []
         self._then = params.get("then", [])
         self._quests = QuestLog(session)
@@ -128,28 +134,35 @@ class Exploration(State):
         self._look_ahead()
         self._fade.fade_in(self._on_faded_in)
 
+    def exit(self) -> None:
+        """Another state takes over. (Messages do come along through a door, see change_map.)"""
+        self._toasts.clear()
+
     def _look_ahead(self) -> None:
-        """Have what may come next painted in the background: fights here, maps next door."""
-        weapon = self.player.inventory.weapon
-        fights = [functools.partial(paint_ahead, self.player.look, weapon and weapon["id"],
-                                    enemy.sprite, self._battle_place(enemy))
+        """Have what may come next painted in the background: steps, faces, fights, maps."""
+        people = [functools.partial(paint_walk, self.player.look, self.player.stature),
+                  *(functools.partial(paint_face, look) for look in self._speaker_looks().values())]
+        self._fighter = self.player.look, self.player.weapon_id
+        fights = [functools.partial(paint_ahead, *self._fighter, enemy.sprites,
+                                    self._battle_place(enemy))
                   for enemy in map(self._enemy, sorted(self._script.fights))]
         ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
         self.game.preloader.want(
-            ((name, self.game.session.check) for name in dict.fromkeys(ways)), fights)
+            ((name, self.game.session.check) for name in dict.fromkeys(ways)), people + fights)
 
     def resume(self) -> None:
         """Back from an overlay (combat changes the music): the scene's track again."""
         self.game.audio.play_music(self._music)
 
     def _stand_at(self, position: list | None) -> None:
-        """Back to where a manual save was made, unless the map has changed there since."""
+        """Back to where a manual save was made, unless nobody can stand there any more."""
         if not position:
             return
-        player = self.player
+        player, tile_map = self.player, self.tile_map
         spawn = player.x, player.y, player.facing
         player.x, player.y, player.facing = position
-        if player.rect.collidelist(self.tile_map.collisions) != -1:
+        inside = pygame.Rect(0, 0, tile_map.pixel_width, tile_map.pixel_height)
+        if not inside.contains(player.rect) or player.rect.collidelist(tile_map.collisions) != -1:
             player.x, player.y, player.facing = spawn
 
     @property
@@ -214,27 +227,27 @@ class Exploration(State):
         """Show a short message at the top; a second one waits for its turn, with its sound."""
         self._toasts.show(Toast(text, sound, heading, note))
 
-    def show_find(self, item_id: str, start: tuple[int, int] | None = None) -> None:
-        """Let the player hold up what was found at ``start`` (or was handed to them)."""
-        self._finds.append(Find(item_id, start or self.player.sprite_rect.center, self.player))
+    def give_item(self, item_id: str, count: int = 1, text: str = "Received {name}",
+                  sound: str = "pickup", found_at: tuple[int, int] | None = None) -> None:
+        """The player gets something, holds it up and is told so.
 
-    def give_item(self, item_id: str | None) -> dict | None:
-        """Put an item in the player's inventory (gear goes into an empty slot at once).
-
-        Returns the item's data, or None for an unknown id.
+        ``found_at`` is where it lay on the map; without it, it was handed to him.
         """
-        item_data = content.items().get(item_id)
-        if item_data:
-            self.player.inventory.add_item(item_id)
-            if self.player.inventory.equipped(item_data["type"]) is None:
-                self.player.inventory.equip(item_id)
-                self._look_ahead()              # fighters are painted with their weapon
-        return item_data
+        self.player.inventory.collect(item_id, count)
+        self._show_item(item_id, text, sound, found_at)
+
+    def _show_item(self, item_id: str, text: str = "Received {name}", sound: str = "pickup",
+                   found_at: tuple[int, int] | None = None) -> None:
+        self._finds.append(Find(item_id, found_at or self.player.sprite_rect.center, self.player))
+        self.show_toast(text.format(name=content.items()[item_id]["name"]), sound)
 
     def give_xp(self, amount: int) -> None:
         """XP earned outside of a fight; says so if it brings a new level."""
-        for level_up in progression.gain_xp(self.player, amount):
-            grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
+        self._show_growth(progression.gain_xp(self.player, amount))
+
+    def _show_growth(self, level_ups: list[LevelUp]) -> None:
+        for level_up in level_ups:
+            grown = "   ".join(f"{STAT_NAMES[stat]} +{new - old}"
                                for stat, (old, new) in level_up.stats.items())
             self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
                             heading=level_up.grown or "You are getting stronger")
@@ -260,8 +273,12 @@ class Exploration(State):
         return looks
 
     def start_combat(self, enemy_id: str, can_flee: bool = True, hint: str | None = None,
-                     on_victory: Callable[[], None] | None = None) -> None:
-        """Fight an enemy from enemies.json; ``on_victory`` is called after a win."""
+                     on_victory: Callable[[], None] | None = None,
+                     on_flee: Callable[[], None] | None = None) -> None:
+        """Fight an enemy from enemies.json; afterwards one of the callbacks is called.
+
+        A defeat leaves for the Game Over screen, so the map never hears of it.
+        """
         enemy = self._enemy(enemy_id)
         self._push("combat", {
             "player": self.player,
@@ -270,13 +287,14 @@ class Exploration(State):
             "can_flee": can_flee,
             "hint": hint,
             "on_victory": on_victory,
+            "on_flee": on_flee,
         })
 
     @staticmethod
     def _enemy(enemy_id: str) -> Enemy:
         return Enemy(content.enemies()[enemy_id])
 
-    def _battle_place(self, enemy: Enemy) -> str | None:
+    def _battle_place(self, enemy: Enemy) -> str:
         return enemy.place or self.tile_map.battle_place
 
     def fade_out(self, callback: Callable[[], None]) -> None:
@@ -299,10 +317,11 @@ class Exploration(State):
             return  # No input during fades
 
         for key in controls.pressed_keys(events):
+            if not self._on_top:
+                return      # an earlier key of this frame has opened something
             if key in controls.CANCEL:
                 self._push("pause_menu", {"scene": self})
-                return
-            if key in controls.INTERACT and not self.script_running:
+            elif key in controls.INTERACT and not self.script_running:
                 target = self._find_target()
                 if target is not None:
                     target.interact(self)
@@ -340,18 +359,13 @@ class Exploration(State):
             return
         self.game.session.play_time += dt
 
-        if not self.script_running:
-            # NPCs block, except one already overlapping the player (no getting stuck)
-            feet = self.player.rect
-            blockers = [npc.rect for npc in self._npcs
-                        if npc.visible and not npc.rect.colliderect(feet)]
-            self.player.handle_input(pygame.key.get_pressed(), dt,
-                                     self.tile_map.collisions + blockers)
-            self._target = self._find_target()
-            self._check_warps()
-        else:
+        if self.script_running:
             self.player.follow_path(dt)
             self._target = None
+        elif self._on_top:
+            self._walk(dt)
+            self._target = self._find_target()
+            self._check_warps()
         self._prompt_timer += dt
         self._update_hud(dt)
 
@@ -373,6 +387,16 @@ class Exploration(State):
         if not self._fade.active:       # not while leaving through a door
             self._script.update(dt)
         self._update_quests()
+        if self._fighter != (self.player.look, self.player.weapon_id):
+            self._look_ahead()          # grown up or armed anew, he has to be painted again
+
+    def _walk(self, dt: float) -> None:
+        """Let the player walk as the held keys say."""
+        # NPCs block, except one already overlapping the player (no getting stuck)
+        feet = self.player.rect
+        blockers = [npc.rect for npc in self._npcs
+                    if npc.visible and not npc.rect.colliderect(feet)]
+        self.player.handle_input(pygame.key.get_pressed(), dt, self.tile_map.collisions + blockers)
 
     def _update_hud(self, dt: float) -> None:
         """Leave the picture to itself while the player is on the move."""
@@ -391,15 +415,10 @@ class Exploration(State):
             if event.kind == ADVANCED:
                 note = self._quests.goal(quest)
             self.show_toast(quest["title"], sound, heading, note)
-            self._give_reward(reward)
-
-    def _give_reward(self, reward: dict) -> None:
-        self.player.drachma += reward.get("drachma", 0)
-        self.give_xp(reward.get("xp", 0))
-        for item_id in reward.get("items", []):
-            item_data = self.give_item(item_id)
-            self.show_find(item_id)
-            self.show_toast(f"Received {item_data['name']}", "pickup")
+            gained = rewards.receive(self.player, reward)
+            self._show_growth(gained.level_ups)
+            for item_id in gained.items:
+                self._show_item(item_id)
 
     def _update_footsteps(self) -> None:
         """Each time a foot lands, kick up dust on bare ground."""
@@ -436,10 +455,9 @@ class Exploration(State):
         self._script.render(surface, cam_x, cam_y)
         if self._finds:
             self._finds[0].render(surface, cam_x, cam_y)
-        on_top = self.game.state_machine.current is self
-        if self._target is not None and on_top:
-            self._render_prompt(surface, cam_x, cam_y)
-        if on_top:
+        if self._on_top:
+            if self._target is not None:
+                self._render_prompt(surface, cam_x, cam_y)
             self._render_hud(surface, show_controls=not self.script_running)
 
         self._toasts.render(surface)

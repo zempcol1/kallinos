@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -12,6 +13,7 @@ import settings as s
 from game.session import GameSession
 from game.state_machine import State
 from systems import controls, save
+from systems.preload import paint_walk
 from systems.sprites import laurel, title
 from systems.sprites.frieze import frieze
 from systems.sprites.lettering import gilded, letter_faces
@@ -113,8 +115,11 @@ class MainMenu(State):
         sessions = [GameSession(s.START_MAP)]
         if self._saved:
             sessions.insert(0, GameSession.from_dict(self._saved.session))
+        walks = [functools.partial(paint_walk, session.player.look, session.player.stature)
+                 for session in sessions]
         self.game.preloader.want(((session.current_map, session.check) for session in sessions),
-                                 errands=(frieze,))
+                                 errands=(functools.partial(letter_faces, self.LOGO), frieze,
+                                          *walks))
 
     # ── Input ────────────────────────────────────────────────────────────────
 
@@ -270,13 +275,13 @@ class MainMenu(State):
             surface.blit(band, rect)
 
         # Greek name above, subtitle with ornaments below
-        greek = font(22).render(self.GREEK_NAME, True, s.COLOR_ACCENT_GOLD)
+        greek = font(22).render(self.GREEK_NAME, s.COLOR_ACCENT_GOLD)
         greek.set_alpha(int(200 * progress))
         surface.blit(greek, greek.get_rect(center=(cx, rect.top - 12)))
         sub_font = font(26)
-        sub = sub_font.render(self.SUBTITLE, True, s.COLOR_SAND)
+        sub = sub_font.render(self.SUBTITLE, s.COLOR_SAND)
         sub_rect = sub.get_rect(center=(cx, rect.bottom + 22))
-        sub_shadow = sub_font.render(self.SUBTITLE, True, s.COLOR_BLACK)
+        sub_shadow = sub_font.render(self.SUBTITLE, s.COLOR_BLACK)
         for img, offset in ((sub_shadow, 2), (sub, 0)):
             img.set_alpha(int(255 * progress))
             surface.blit(img, sub_rect.move(offset, offset))
@@ -311,7 +316,7 @@ class MainMenu(State):
                 surface.blit(right, right.get_rect(midleft=(rect.right + 12 + sway, y)))
 
         if since_notice < self.NOTICE_MS:
-            notice = font(24).render(self.DISABLED_NOTICE, True, s.COLOR_TEXT_LIGHT)
+            notice = font(24).render(self.DISABLED_NOTICE, s.COLOR_TEXT_LIGHT)
             notice.set_alpha(int(255 * min(1.0, (self.NOTICE_MS - since_notice) / 400)))
             y = self.MENU_Y + len(self.MENU_OPTIONS) * self.MENU_SPACING
             surface.blit(notice, notice.get_rect(center=(cx, y)))

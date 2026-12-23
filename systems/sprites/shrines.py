@@ -6,12 +6,14 @@ Everything here is on the single pixel grid (see ``paint``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
 from systems.sprites import greenery, pottery, roofing
+from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
-    Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng, speckle, tones,
+    Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -60,21 +62,8 @@ _HERMES = (
 )
 
 
-def _carving(pic: Picture, rows: tuple[str, ...], left: int, top: int, skin: Ramp,
-             hair: Ramp) -> None:
-    """Stamp a relief drawn in tones, digits in one material and letters in the other."""
-    for row, marks in enumerate(rows):
-        for column, mark in enumerate(marks):
-            if mark.isdigit():
-                greenery.dot(pic, left + column, top + row,
-                             greenery.ramp_color(skin, int(mark) / 8))
-            elif mark != ".":
-                greenery.dot(pic, left + column, top + row,
-                             greenery.ramp_color(hair, (ord(mark) - ord("a")) / 8))
-
-
 @cached
-def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def herm(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A marble pillar with the head of Hermes, guardian of roads, wreathed by the neighbours."""
     pic = Picture(w * T, h * T)
     seed = ("herm", variant)
@@ -108,7 +97,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
                                0.04))
     pic.paint(shaft, tones(value, OLD_MARBLE, grain, 0.04))
     stain = np.clip((noise(shape, (22, 3), "stain", *seed) - 0.62) * 4, 0, 0.4)
-    pic.color = np.where(shaft[..., None], mix(pic.color, (128, 120, 88), stain), pic.color)
+    pic.shade(shaft, stain, (128, 120, 88))
     crack = [(20, 34), (18, 38), (19.5, 42), (17, 47)]
     pic.shade((distance(shape, crack) < 0.6) & shaft, 0.35)
     for line in (39, 42, 45):                       # a worn dedication, no longer readable
@@ -118,12 +107,14 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
     pic.paint(shaft & (y < shaft_top + 3), tones(0.86 - 0.02 * x, OLD_MARBLE, grain, 0.04))
     pic.shade(box(shape, 11, shaft_top, 12, 5) & shaft, 0.42)
-    _carving(pic, _HERMES, 8, 0, OLD_MARBLE, PAINTED_HAIR)
+    skin = {digit: ramp_color(OLD_MARBLE, tone / 8) for tone, digit in enumerate("012345678")}
+    hair = {letter: ramp_color(PAINTED_HAIR, tone / 8) for tone, letter in enumerate("abcdefghi")}
+    drawing(pic, _HERMES, 8, 0, skin | hair)
     head = box(shape, 8, 0, 16, 24) & pic.mask & ~shaft     # mottled like the shaft
     pic.color = np.where(head[..., None], pic.color * (0.92 + 0.4 * (vein - 0.5))[..., None],
                          pic.color)
     lichen = (fractal(shape, 5, "lichen", *seed) > 0.72) & pic.mask & (y > 22)
-    pic.color = np.where(lichen[..., None], mix(pic.color, (170, 164, 104), 0.5), pic.color)
+    pic.paint(lichen, (170, 164, 104), 0.5)
 
     # A fresh garland of myrtle over the stumps, with poppies and daisies in it
     spots = []
@@ -143,8 +134,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
         gx, gy = 7 + 17.5 * along, 26.5 + 9 * np.sin(np.pi * along)
         greenery.leaves(pic, [(gx, gy, 0.6)], (greenery.ROUND_LEAF,), colors, along, *seed,
                         shade=0.3)
-        greenery.dot(pic, round(gx), round(gy),
-                     (214, 168, 78) if colors is DAISY else (54, 26, 34))
+        dot(pic, round(gx), round(gy), (214, 168, 78) if colors is DAISY else (54, 26, 34))
     # What a traveller left: a little cup, two figs
     pottery.vessel(pic, 24.5, foot - 3.5, ((0, 1.4), (1, 1.4), (3.5, 2.8), (5, 3.0)),
                    pottery.TERRACOTTA, *seed)
@@ -156,7 +146,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
 
 
 @cached
-def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
+def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> pygame.Surface:
     """A house for a god, no bigger than a beehive, on a fieldstone pillar."""
     pic = Picture(w * T, h * T)
     seed = ("shrine", variant)
@@ -198,7 +188,7 @@ def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.paint(gable, tones(0.58, WOAD, grain, 0.05, shape=shape))
     rosette = dome(shape, 16, ledge - 21, 2.8, 2.8, 2)
     pic.paint(rosette > 0, tones(light(rosette), DAISY))
-    greenery.dot(pic, 16, int(ledge - 22), (214, 168, 78))
+    dot(pic, 16, int(ledge - 22), (214, 168, 78))
     roof = np.abs(y - (ledge - 29.5 + 0.77 * np.abs(x - 16))) < 2.3
     roof &= (np.abs(x - 16) < 15)
     lit = np.where(x < 16, 0.70, 0.40)
@@ -208,8 +198,8 @@ def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.shade(box(shape, 6, ledge - 17, 20, 2) & cella, 0.4)
     for dx, high in ((-3, 2), (-2, 4), (-1, 5), (0, 6), (1, 5), (2, 4), (3, 2)):     # a palmette
         for step in range(high):
-            greenery.dot(pic, 16 + dx, int(ledge - 31 - step),
-                         greenery.ramp_color(pottery.BUFF, 0.75 - 0.08 * dx - 0.3 * (step == 0)))
+            dot(pic, 16 + dx, int(ledge - 31 - step),
+                ramp_color(pottery.BUFF, 0.75 - 0.08 * dx - 0.3 * (step == 0)))
     # Wool ribbons for a wish, an oil lamp, a bunch of grapes
     for rx, long, colors in ((5, 14, POPPY), (27, 11, WOAD), (28, 16, DAISY)):
         sway = [(rx, ledge - 16), (rx + 1.2, ledge - 16 + long * 0.5),
@@ -219,7 +209,7 @@ def votive_shrine(w: int = 1, h: int = 2, variant: int = 0) -> object:
     lamp = dome(shape, 24, ledge + 0.6, 3.4, 2, 2)
     pic.paint(lamp > 0, tones(light(lamp) - 0.05, pottery.TERRACOTTA))
     for dy, color in ((0, (255, 226, 150)), (1, (255, 190, 96)), (2, (224, 120, 58))):
-        greenery.dot(pic, 21, int(ledge - 4 + dy), color)
+        dot(pic, 21, int(ledge - 4 + dy), color)
     for _ in range(3):
         greenery.grass_tuft(pic, 8 + 16 * dice.random(), foot - 6 - 14 * dice.random(), 3, *seed,
                             blades=3)
@@ -255,7 +245,7 @@ ALTAR_SMOKE = (16, 8)               # where the smoke of the altar rises, in the
 
 
 @cached
-def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
+def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> pygame.Surface:
     """The small limewashed block in the yard where the family gives the gods their share."""
     pic = Picture(w * T, h * T)
     seed = ("altar", variant)
@@ -300,17 +290,16 @@ def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
                   (54, 40, 40))
     glowing = ((-2, -23), (1, -24), (2, -22), (-1, -22), (4, -23), (0, -23))
     for index, (dx, dy) in enumerate(glowing):
-        greenery.dot(pic, cx + dx, foot + dy, EMBERS[index % 3])
+        dot(pic, cx + dx, foot + dy, EMBERS[index % 3])
     halo = dome(shape, cx, foot - 23, 7.5, 4.2)
-    pic.color = np.where((halo > 0)[..., None], pic.color + halo[..., None] * np.array((34, 14, 2)),
-                         pic.color)
+    pic.color = pic.color + halo[..., None] * np.array((34, 14, 2))
 
     # Barley and a cup of wine for the first libation
     for stalk in range(5):
         bx = cx + 5 + stalk * 0.9
         for step in range(5):
-            greenery.dot(pic, round(bx + step * 0.7), foot - 17 - step + stalk // 2,
-                         greenery.ramp_color(BARLEY, 0.35 + 0.12 * step + 0.05 * stalk))
+            dot(pic, round(bx + step * 0.7), foot - 17 - step + stalk // 2,
+                ramp_color(BARLEY, 0.35 + 0.12 * step + 0.05 * stalk))
     pottery.vessel(pic, cx - 9, foot - 16.4, ((0, 1.3), (1, 1.2), (2.6, 2.6), (4.4, 3.0)),
                    pottery.TERRACOTTA, *seed, fill=(88, 34, 48))
     pic.outline(0.5, 0.18)

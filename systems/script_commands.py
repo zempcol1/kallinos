@@ -96,6 +96,10 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
 
 
+def _is_whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _is_tile(value: object) -> bool:
     return isinstance(value, list) and len(value) == 2 and all(map(_is_number, value))
 
@@ -159,9 +163,10 @@ TEXT = _expect("text", lambda v: isinstance(v, str))
 VALUE = _expect("true/false, a number or text", lambda v: isinstance(v, (bool, int, str)))
 SWITCH = _expect("true or false", lambda v: isinstance(v, bool))
 NUMBER = _expect("a number", _is_number)
-AMOUNT = _expect("a whole number", lambda v: isinstance(v, int) and not isinstance(v, bool))
-HEALING = _expect('a whole number or "full"',
-                  lambda v: v == "full" or isinstance(v, int) and not isinstance(v, bool))
+DURATION = _expect("ms above 0", lambda v: _is_number(v) and v > 0)
+AMOUNT = _expect("a whole number", _is_whole)
+COUNT = _expect("a whole number above 0", lambda v: _is_whole(v) and v > 0)
+HEALING = _expect('a whole number or "full"', lambda v: v == "full" or _is_whole(v))
 COLOR = _expect("[r, g, b]", lambda v: isinstance(v, list) and len(v) == 3)
 TILE = _expect("a tile [x, y]", _is_tile)
 PATH = _expect("a list of tiles [x, y]", _is_list_of(_is_tile))
@@ -300,17 +305,16 @@ def _add_to_flag(run: ScriptRunner, flag: str, amount: int = 1) -> None:
     run.session.set_flag(flag, run.session.get_flag(flag, 0) + amount)
 
 
-@command("give_item", item=ITEM, count=AMOUNT, quiet=SWITCH)
+@command("give_item", item=ITEM, count=COUNT, quiet=SWITCH)
 def _give_item(run: ScriptRunner, item: str, count: int = 1, quiet: bool = False) -> None:
-    for _ in range(count):
-        data = run.scene.give_item(item)
-    if not quiet:
+    if quiet:
+        run.player.inventory.collect(item, count)
+    else:
         amount = f" x{count}" if count > 1 else ""
-        run.scene.show_find(item)
-        run.scene.show_toast(f"Received {data['name']}{amount}", "pickup")
+        run.scene.give_item(item, count, f"Received {{name}}{amount}")
 
 
-@command("take_item", item=ITEM, count=AMOUNT)
+@command("take_item", item=ITEM, count=COUNT)
 def _take_item(run: ScriptRunner, item: str, count: int = 1) -> None:
     for _ in range(count):
         run.player.inventory.remove_item(item)
@@ -435,7 +439,7 @@ def _fade_in(run: ScriptRunner) -> object:
     return HOLD
 
 
-@command("flash", ms=NUMBER, color=COLOR)
+@command("flash", ms=DURATION, color=COLOR)
 def _flash(run: ScriptRunner, ms: float = 250, color: list[int] | None = None) -> Wait:
     """The screen lights up in one color and clears again."""
     left = 1.0
@@ -451,7 +455,7 @@ def _flash(run: ScriptRunner, ms: float = 250, color: list[int] | None = None) -
 SHAKE_STEP_MS = 50
 
 
-@command("shake", ms=NUMBER, strength=NUMBER)
+@command("shake", ms=DURATION, strength=NUMBER)
 def _shake(run: ScriptRunner, ms: float = 300, strength: float = 4) -> Wait:
     """Shake the camera by ``strength`` pixels, calming down toward the end."""
     def step(passed: float) -> None:
@@ -485,7 +489,7 @@ SHIMMER_START = 0.55            # motes rise from this height of the sprite
 SHIMMER_SWAY = 4
 
 
-@command("shimmer", thing=PROP, ms=NUMBER)
+@command("shimmer", thing=PROP, ms=DURATION)
 def _shimmer(run: ScriptRunner, thing: str, ms: float) -> Wait:
     """Athena's sign: a map object pulses gold and motes drift up out of it."""
     prop = run.scene.tile_map.get_prop(thing)
@@ -526,21 +530,16 @@ def _stop_music(run: ScriptRunner) -> None:
 
 @command("start_combat", enemy=ENEMY, can_flee=SWITCH, hint=TEXT, on_win=BRANCH, on_flee=BRANCH)
 def _start_combat(run: ScriptRunner, enemy: str, can_flee: bool = True, hint: str | None = None,
-                  on_win: Target | None = None, on_flee: Target | None = None) -> Wait:
-    """Fight. A win goes on (or to ``on_win``); fleeing breaks the script off unless ``on_flee``.
-
-    Defeat leaves for the Game Over screen, so the script never hears of it.
-    """
-    run.scene.start_combat(enemy, can_flee, hint, on_victory=lambda: run.resume(on_win))
-
-    def fled(dt: float) -> bool:
-        # The map only gets frames again once combat has closed; a win has resumed by then
+                  on_win: Target | None = None, on_flee: Target | None = None) -> object:
+    """Fight. A win goes on (or to ``on_win``); fleeing breaks the script off unless ``on_flee``."""
+    def fled() -> None:
         if on_flee is None:
-            run.break_off()
-        run.jump(on_flee)
-        return True
+            run.host.break_off()
+        run.resume(on_flee)
 
-    return Wait(fled)
+    run.scene.start_combat(enemy, can_flee, hint, on_victory=lambda: run.resume(on_win),
+                           on_flee=fled)
+    return HOLD
 
 
 @command("warp", to_map=MAP, spawn=SPAWN)

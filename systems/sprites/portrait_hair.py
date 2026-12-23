@@ -202,10 +202,7 @@ def _bun(vase: Vase, colors: Paints, look: Look) -> None:
                               (36 - k * 0.2, 16 + k * 1.1), (29.4 - k * 0.1, 21 + k * 0.6)]),
                        colors.shine if i % 2 else colors.lock, head)
     if look.headband:
-        ribbon = curve(((57.6, 10.4), (51.4, 19), (43.4, 28.4), (35, 37), (25.6, 45)))
-        vase.line(ribbon, 5, INK)
-        vase.line(ribbon, 3.2, colors.band)
-        vase.hair_line(beside(ribbon, 1), colors.band_light)
+        _ribbon(vase, colors, ((57.6, 10.4), (51.4, 19), (43.4, 28.4), (35, 37), (25.6, 45)), 1)
         tie = curve(((29.4, 9.4), (25.4, 16), (25, 23.4), (28.4, 31)))
         vase.line(tie, 4.4, INK)
         vase.line(tie, 2.6, colors.band)
@@ -221,11 +218,12 @@ def _combed_back(vase: Vase, colors: Paints, outline: Points, end: Point, lines:
         vase.hair_line(wavy(way, 0.7, 1.6, i * 0.6), colors.shine if i % 2 else colors.lock, head)
 
 
-def _ribbon(vase: Vase, colors: Paints, way: Points) -> None:
+def _ribbon(vase: Vase, colors: Paints, way: Points, shine: float = -0.8) -> None:
+    """A band laid over the hair; ``shine`` is how far beside its middle it catches light."""
     line = curve(way)
     vase.line(line, 5, INK)
     vase.line(line, 3.2, colors.band)
-    vase.hair_line(beside(line, -0.8), colors.band_light)
+    vase.hair_line(beside(line, shine), colors.band_light)
 
 
 _SLEEK = ((67.4, 26.4), (65.4, 18.4), (58.4, 12.6), (48.4, 10.4), (37.4, 11.8), (28.4, 18),

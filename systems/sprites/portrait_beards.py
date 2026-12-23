@@ -80,7 +80,7 @@ BEARDS: dict[str, tuple[Callable[[Vase, Paints, float], None], _Moustache]] = {
 
 def paint_beard(vase: Vase, colors: Paints, face: Face, cut: str, mouth: int) -> None:
     """A beard in one of the ``BEARDS``; between it and the moustache lies the lower lip."""
-    lay, (way, widths) = BEARDS.get(cut, BEARDS["full"])
+    lay, (way, widths) = BEARDS[cut]
     lay(vase, colors, chin_drop(mouth))
     x, y = face.upper_lip[-1]
     gap = max(1, mouth * 1.4)

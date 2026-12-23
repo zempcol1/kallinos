@@ -13,47 +13,24 @@ Built with Python and pygame-ce; all art, music and sound are generated in code.
 
 ## Quick start
 
-Requires Python 3.12+.
+Requires Python 3.12 or newer.
 
 ```bash
 pip install pygame-ce numpy
 python main.py
 ```
 
-## Windows executable
-
-To get a single `Kallinos.exe` that runs on any Windows PC without Python:
-
-```bash
-pip install pygame-ce numpy pyinstaller
-python build_exe.py
-```
-
-The game is written to `dist/Kallinos.exe`; copy it anywhere and double-click.
-Rebuild after changing the game.
-
-## Tests
-
-```bash
-pip install pytest
-pytest
-```
-
-The suite plays the tutorial without a window, checks the combat rules and
-makes sure every data file and sprite loads.
-
 ## Controls
 
-| Key               | Action                                 |
-|-------------------|----------------------------------------|
-| WASD / Arrows     | Move (also diagonally), navigate menus |
-| E / Enter         | Interact                               |
-| Enter / Space / E | Confirm, advance dialogue              |
-| ESC               | Pause menu (items, save...), step back |
-| Mouse             | Every menu: click; right click = back  |
-| M                 | Sound on / off                         |
-| F11               | Full screen on / off                   |
-| F1                | Start anywhere (debug, not in the exe) |
+| Key               | Action                                            |
+|-------------------|---------------------------------------------------|
+| WASD / Arrows     | Walk (also diagonally), choose in menus           |
+| E / Enter         | Talk, pick up, look at things                     |
+| E / Enter / Space | Confirm, go on in a dialogue                      |
+| Esc               | Pause menu (items, save, settings), step back     |
+| Mouse             | Click in menus, fights and dialogue; right = back |
+| M                 | Sound on / off                                    |
+| F11               | Full screen on / off                              |
 
 ## What's playable
 
@@ -73,3 +50,31 @@ makes sure every data file and sprite loads.
 
 Next up: the harbor, the olive grove, a market with a shop, side quests, and
 the rest of Act I.
+
+## For the curious
+
+- The game has no picture or sound files: every sprite, tune and letter is drawn or
+  played by the code in `systems/sprites/`, `systems/sound/` and `ui/pixel_font.py`.
+- The story is data: maps, dialogue, quests, enemies and items are JSON files in
+  `assets/data/`.
+- **F1** starts anywhere in the story, with a hero of any level, and
+  `python main.py village` goes straight to a map. Neither touches your auto-save.
+- The tests play the story without a window, check the combat rules and make sure
+  that every map, sprite and sound works. They take about a minute:
+
+  ```bash
+  pip install pytest
+  pytest
+  ```
+
+## Windows executable
+
+To get a single `Kallinos.exe` that runs on any Windows PC without Python:
+
+```bash
+pip install pygame-ce numpy pyinstaller
+python build_exe.py
+```
+
+The game is written to `dist/Kallinos.exe`; copy it anywhere and double-click.
+Rebuild after changing the game. (F1 is switched off in it.)

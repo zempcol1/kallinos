@@ -7,12 +7,14 @@ the farmhouse (see ``walls`` and ``roofing``).
 from __future__ import annotations
 
 import numpy as np
+import pygame
 
 import settings as s
-from systems.sprites import greenery, joinery, pottery, roofing, walls
+from systems.sprites import joinery, pottery, roofing, walls
+from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
+    Array, Picture, box, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -35,7 +37,7 @@ TERRACE = 70                        # px of roof we see behind it
 
 
 @cached
-def weavers_house(w: int = 6, h: int = 6, variant: int = 0, door: int = 2) -> object:
+def weavers_house(w: int = 6, h: int = 6, variant: int = 0, door: int = 2) -> pygame.Surface:
     """The weaver's: a flat roof to dry wool and figs on, her loom beside the door (6x6 tiles).
 
     ``door`` is the tile column of the door (2 or 3).
@@ -155,7 +157,7 @@ def _wool_line(pic: Picture, left: int, right: int, top: int, foot: int, *seed: 
         joinery.pole(pic, [(px, foot, 1.8), (px + 0.6, top - 5, 1.4)], "line", px, *seed)
     for px in range(left, right):
         along = (px - left) / (right - left)
-        greenery.dot(pic, px, round(top + 5 * np.sin(np.pi * along)), (112, 86, 62))
+        dot(pic, px, round(top + 5 * np.sin(np.pi * along)), (112, 86, 62))
     place, index = left + 7.5, 0
     while place < right - 5:
         along = (place - left) / (right - left)
@@ -300,7 +302,7 @@ def _dye_vats(pic: Picture, x: int, base: int, *seed: object) -> None:
         pic.paint(glint, dye.light, 0.6)
         runs = (np.abs(px - cx) < 9) & (y > top + 3) & pic.mask \
             & (y < top + 3 + 34 * (noise(shape, (99, 1.7), "runs", cx) - 0.55))
-        pic.color = np.where(runs[..., None], mix(pic.color, dye.dark, 0.6), pic.color)
+        pic.paint(runs, dye.dark, 0.6)
     joinery.pole(pic, [(x + 25, base - 16, 1.0), (x + 38, base - 37, 1.0)], "stir", *seed,
                  colors=joinery.OLD_TIMBER)
 

@@ -11,18 +11,17 @@ from systems.sprites.creatures import enemy
 from systems.sprites.icons import app_icon, arrowhead, continue_arrow, interact_bubble
 from systems.sprites.items import item
 from systems.sprites.looks import PLAYER_LOOK, Look
-from systems.sprites.objects import GROUND, OBJECT_TYPES, SORTED, ObjectType
+from systems.sprites.objects import OBJECT_TYPES, SORTED, ObjectType
 from systems.sprites.ornaments import coin, fret_corner, laurel, meander, medallion, wreath
 from systems.sprites.pixel_art import light_pool, silhouette
 from systems.sprites.portrait_profiles import MOODS
 from systems.sprites.portraits import PORTRAIT_SIZE, portrait
-from systems.sprites.tiles import GROUND_TYPES, GroundType
+from systems.sprites.tiles import GROUND_TYPES
 
 __all__ = [
-    "DIRECTIONS", "GROUND", "GROUND_TYPES", "MOODS", "OBJECT_TYPES", "PLAYER_LOOK",
-    "PORTRAIT_SIZE", "SHADOW_BELOW", "SORTED", "WALK_FRAMES", "GroundType", "Look", "ObjectType",
-    "app_icon", "arrowhead", "battle_pose", "cast_shadow", "character", "character_shadow",
-    "coin", "combat_backdrop",
+    "DIRECTIONS", "GROUND_TYPES", "MOODS", "OBJECT_TYPES", "PLAYER_LOOK", "PORTRAIT_SIZE",
+    "SHADOW_BELOW", "SORTED", "WALK_FRAMES", "Look", "ObjectType", "app_icon", "arrowhead",
+    "battle_pose", "cast_shadow", "character", "character_shadow", "coin", "combat_backdrop",
     "continue_arrow", "enemy", "fret_corner", "interact_bubble", "item", "laurel", "light_pool",
     "meander", "medallion", "portrait", "silhouette", "wreath",
 ]

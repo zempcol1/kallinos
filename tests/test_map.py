@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pygame
 
 import settings as s
@@ -105,16 +107,42 @@ def test_fig_tree_is_harvested_once():
 
 
 def test_a_map_is_painted_once_per_look(monkeypatch):
+    rock = {"type": "boulder", "x": 1, "y": 2, "w": 2, "h": 2, "condition": {"flag": "quake"}}
+    data = {**make_map().data, "name": "painted_once", "objects": [rock]}
     painted = []
     paint = TileMap._paint
     monkeypatch.setattr(TileMap, "_paint",
                         lambda self, placed: painted.append(self) or paint(self, placed))
-    rock = {"type": "boulder", "x": 1, "y": 2, "w": 2, "h": 2, "condition": {"flag": "quake"}}
-    data = {**make_map().data, "name": "painted_once", "objects": [rock]}
     calm = [TileMap(data, lambda condition: condition is None) for _ in range(2)]
     assert len(painted) == 1 and calm[0].props == []
     shaken = TileMap(data, lambda condition: True)
     assert len(painted) == 2 and shaken.props[0].foot
+
+
+def test_only_the_map_being_painted_is_waited_for(monkeypatch):
+    """Not another one; and nobody paints the same map side by side with the background."""
+    data, paint = make_map().data, TileMap._paint
+    painted, started, go_on = [], threading.Event(), threading.Event()
+
+    def slow_paint(self, placed):
+        painted.append(self.name)
+        if self.name == "large":
+            started.set()
+            go_on.wait(5)
+        return paint(self, placed)
+
+    monkeypatch.setattr(TileMap, "_paint", slow_paint)
+    monkeypatch.setattr(content, "load_map", lambda name: {**data, "name": name})
+    ahead, entering = (threading.Thread(target=TileMap.load, args=("large",)) for _ in range(2))
+    ahead.start()
+    assert started.wait(5)
+    entering.start()
+    TileMap.load("small")
+    assert ahead.is_alive() and entering.is_alive()
+    go_on.set()
+    ahead.join(5)
+    entering.join(5)
+    assert painted == ["large", "small"]
 
 
 def test_a_map_can_be_a_section_of_another(monkeypatch):
@@ -140,12 +168,14 @@ def test_a_map_can_be_a_section_of_another(monkeypatch):
 
 def test_fires_flicker_with_the_clock(monkeypatch):
     fire = make_map(objects=[{"type": "hearth", "x": 1, "y": 1, "w": 2, "h": 2}]).props[0]
+    painted = fire.kind.draw.cache_info().misses
     frames = set()
     for ticks in range(0, 1000, 100):
         monkeypatch.setattr(pygame.time, "get_ticks", lambda now=ticks: now)
         frames.add(fire.sprite)
         fire.render(pygame.Surface((6 * T, 5 * T)), 0, 0)
     assert len(frames) > 1
+    assert fire.kind.draw.cache_info().misses == painted        # all of them with the map
 
 
 def test_camera_follows_and_clamps():

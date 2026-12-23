@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import json
-
 import pygame
 import pytest
 
 from entities.enemy import Enemy
-from entities.player import Player
 from systems import content
 from systems.battle import ENEMY
 from systems.sprites.creatures import HURT, IDLE
 from ui import battle_hud as hud
+from ui import battle_stage
 from ui.battle_motions import MOTIONS
 from ui.widgets import font, wrap_text
 
@@ -21,8 +19,10 @@ DUMMY = {"id": "dummy", "name": "Dummy", "hp": 200, "attack": 3, "defense": 0, "
 
 
 @pytest.fixture
-def fight(play):
+def fight(play, unpainted, monkeypatch):
     """Start a fight with ``fight(**enemy)``; returns the combat state."""
+    monkeypatch.setattr(battle_stage, "paint_ahead", lambda *fight: None)   # as they are needed
+
     def start(**enemy):
         play.won = []
         play.game.state_machine.change("exploration", {"map": "village"})
@@ -34,12 +34,9 @@ def fight(play):
     return start
 
 
-def finish_round(play, combat, limit: int = 600) -> None:
-    for _ in range(limit):
-        if play.state != "Combat" or combat._phase != combat.PHASE_PLAYBACK:
-            return
-        play.step()
-    raise AssertionError("the round never ended")
+def finish_round(play, combat) -> None:
+    play.wait_until(lambda: play.state != "Combat" or combat._phase != combat.PHASE_PLAYBACK,
+                    "the end of the round")
 
 
 def test_a_skill_needs_menos(play, fight):
@@ -117,12 +114,6 @@ def test_victory_shows_a_card_per_level_then_reports_back(play, fight):
     play.press(pygame.K_RETURN)
     play.press(pygame.K_RETURN)
     assert play.state == "Exploration" and play.won == [True]
-
-
-def test_saved_stats_survive_json():
-    player = Player(0, 0)
-    stats = {name: getattr(player, name) for name in Player.SAVED_STATS}
-    assert json.loads(json.dumps(stats)) == stats
 
 
 def test_two_keys_in_one_frame_close_the_fight_only_once(play, fight):

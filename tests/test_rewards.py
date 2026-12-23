@@ -8,15 +8,15 @@ import pytest
 from entities.find import Find
 from entities.player import Player
 from systems import content, progression
-from systems.battle import Reward
 from systems.progression import LevelUp, XpBar
+from systems.rewards import Reward
 from ui.rewards import LevelCard, Spoils
 from ui.toasts import Toast, Toasts
 
 
 @pytest.fixture
-def canvas(game) -> pygame.Surface:
-    return game.screen
+def canvas() -> pygame.Surface:
+    return pygame.display.get_surface()
 
 
 def play_out(shown, surface: pygame.Surface, limit: int = 10_000) -> int:

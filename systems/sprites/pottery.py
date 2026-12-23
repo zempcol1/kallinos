@@ -29,12 +29,13 @@ Band = tuple[float, float, str, tuple[int, int, int]]   # from, to, pattern, col
 def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp = TERRACOTTA,
            *seed: object, bands: Sequence[Band] = (), handles: Sequence[tuple] = (),
            lean: float = 0.0, mouth: bool = True, fill: tuple[int, int, int] | None = None,
-           worn: float = 0.35, bright: float = 0.0, tilt: float = TILT) -> None:
+           worn: float = 0.35, bright: float = 0.0, tilt: float = TILT,
+           grip: float = 1.5) -> None:
     """Paint one vessel standing at ``(cx, base)``.
 
     ``handles`` are (side, low, high, reach) with side -1 or 1 and heights on the body;
     ``lean`` tips it over by px at its mouth; ``fill`` is what it is full of; ``tilt`` how
-    much its bands bend.
+    much its bands bend; ``grip`` how thick its handles are.
     """
     seed = (*seed, cx, base)
     dice = rng("vessel", *seed)
@@ -58,10 +59,10 @@ def vessel(pic: Picture, cx: float, base: float, profile: Profile, colors: Ramp 
         shift = lean * (low + high) / 2 / top
         foot, neck = radius(np.array(low)), radius(np.array(high))
         body = limb(shape, [
-            (cx + shift + side * (foot - 0.5), base - low, 1.5),
-            (cx + shift + side * (max(foot, neck) + reach), base - low - (high - low) * 0.62, 1.6),
-            (cx + shift + side * (neck + reach * 0.7), base - high - 0.5, 1.5),
-            (cx + shift + side * (neck - 1), base - high + 0.5, 1.4)])
+            (cx + shift + side * (foot - 0.5), base - low, grip),
+            (cx + shift + side * (max(foot, neck) + reach), base - low - (high - low) * 0.62, grip + 0.1),
+            (cx + shift + side * (neck + reach * 0.7), base - high - 0.5, grip),
+            (cx + shift + side * (neck - 1), base - high + 0.5, grip - 0.1)])
         pic.paint(body > 0.45, tones(light(body) - 0.10 + bright - 0.05 * side, colors,
                                      speckle(shape, "handle", *seed), 0.05))
 

@@ -23,6 +23,7 @@ from systems.sprites import (
     temple,
     trees,
     village,
+    workshops,
     yard,
 )
 
@@ -102,6 +103,11 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
                             see_through=True, options=("door",), pixel=1, height=66,
                             smoke=dwellings.SMOKE),
+    "potters_house": ObjectType(workshops.potters_house, SORTED, workshops.potters_footprint,
+                                see_through=True, options=("door",), pixel=1, height=66,
+                                smoke=workshops.KILN_SMOKE),
+    "weavers_house": ObjectType(workshops.weavers_house, SORTED, workshops.weavers_footprint,
+                                see_through=True, options=("door",), pixel=1, height=74),
     "terrace_wall": ObjectType(masonry.terrace_wall, GROUND, masonry.terrace_footprint, pixel=1),
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,

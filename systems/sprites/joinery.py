@@ -144,25 +144,31 @@ def window(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
     pic.shade(_spot(pic, x - 1, y + h + 3, w + 5, 2), 0.36)
 
 
-def _old_paint(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
-    """Madder red that has worn down to the wood where hands, feet and rain reach."""
+def _old_paint(pic: Picture, x: int, y: int, w: int, h: int, paint: Ramp, care: float,
+               *seed: object) -> None:
+    """A coat of paint that has worn down to the wood where hands, feet and rain reach."""
     part, left, top = pic.cut(x, y, w - 1, h - 1)
     grey = part.color.mean(axis=2) / 255
-    coat = tones(grey * 1.12, DOOR_PAINT, steps=12)
+    coat = tones(grey * 1.12, paint, steps=12)
     wear = fractal(part.shape, (9, 2.6), "paint", *seed)
     down = np.linspace(0, 1, part.shape[0])[:, None]
-    part.paint(wear + 0.30 * down < 0.72, coat, 0.72)
+    part.paint(wear + 0.30 * down < 0.72 + care, coat, 0.72 + 0.5 * care)
     pic.put(part, left, top)
 
 
-def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
-    """A heavy double door in a timber frame; ``x, y, w, h`` is the whole frame."""
+def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object,
+         paint: Ramp | None = DOOR_PAINT, care: float = 0.0, frame: Ramp = OLD_TIMBER) -> None:
+    """A heavy double door in a timber frame; ``x, y, w, h`` is the whole frame.
+
+    ``paint`` is its color, bare wood if None; ``care`` (0 to 0.3) how fresh the coat is.
+    """
     post, lintel = 4, 6
     inner_x, inner_y = x + post, y + lintel
     inner_w, inner_h = w - 2 * post, h - lintel
     pic.paint(_spot(pic, x + 1, y + 2, w - 2, 8), OLD_TIMBER.deep)
     planks(pic, inner_x, inner_y, inner_w, inner_h, "door", *seed, width=5)
-    _old_paint(pic, inner_x, inner_y, inner_w, inner_h, *seed)
+    if paint:
+        _old_paint(pic, inner_x, inner_y, inner_w, inner_h, paint, care, *seed)
     middle = inner_x + inner_w // 2
     pic.shade(_spot(pic, middle - 1, inner_y, 1, inner_h), 0.75)
     for rail in (inner_y + 5, inner_y + inner_h // 2 - 1, inner_y + inner_h - 9):
@@ -182,9 +188,9 @@ def door(pic: Picture, x: int, y: int, w: int, h: int, *seed: object) -> None:
     pic.shade(_spot(pic, inner_x, inner_y + 3, inner_w, 3), 0.28)
     pic.shade(_spot(pic, inner_x, inner_y, 2, inner_h), 0.45)
     pic.shade(_spot(pic, inner_x, inner_y + inner_h - 2, inner_w, 2), 0.35)
-    beam(pic, x, y + 2, post, h - 2, "jamb", *seed, colors=OLD_TIMBER, bright=0.04)
-    beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=OLD_TIMBER)
-    beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=OLD_TIMBER, bright=0.10)
+    beam(pic, x, y + 2, post, h - 2, "jamb", *seed, colors=frame, bright=0.04)
+    beam(pic, x + w - post, y + 2, post, h - 2, "jamb", "r", *seed, colors=frame)
+    beam(pic, x - 4, y, w + 8, lintel, "lintel", *seed, colors=frame, bright=0.10)
     pic.shade(_spot(pic, x - 3, y + lintel, w + 9, 2), 0.42)
 
 

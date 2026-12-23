@@ -85,13 +85,19 @@ def lay_courses(left: float, right: float, top: float, foot: float, size: tuple[
     return blocks
 
 
-def fit(shape: Shape, blocks: Sequence[Block], *seed: object, warp: float = 1.0) -> Stones:
-    """Press rounded blocks against each other; their borders bend a little."""
+def fit(shape: Shape, blocks: Sequence[Block], *seed: object, warp: float = 1.0,
+        calm: float = 0) -> Stones:
+    """Press rounded blocks against each other; their borders bend a little (``warp``).
+
+    ``calm`` is how many px from the picture's edge they stop bending, for tiles.
+    """
     height, width = shape
     dice = rng("fit", *seed)
     y, x = grid(shape)
-    x = x + (noise(shape, 7, "wx", *seed) - 0.5) * 4.5 * warp
-    y = y + (noise(shape, (6, 9), "wy", *seed) - 0.5) * 3.2 * warp
+    bend = warp * np.clip(np.minimum(np.minimum(x, width - x), np.minimum(y, height - y))
+                          / (calm or 0.01), 0, 1)
+    x = x + (noise(shape, 7, "wx", *seed) - 0.5) * 4.5 * bend
+    y = y + (noise(shape, (6, 9), "wy", *seed) - 0.5) * 3.2 * bend
     nearest, second = np.full(shape, 9.0), np.full(shape, 9.0)
     steep, steep2 = np.ones(shape), np.ones(shape)
     owner = np.zeros(shape, int)
@@ -381,14 +387,15 @@ def field_wall(links: Links, variant: int = 0) -> object:
     pic.paint(face & body, color)
 
     straight = (north and south and not (east or west)) or (east and west and not (north or south))
+    heavy = 0 if straight else _WALL_WIDE + 1       # one big stone holds every corner and end
     blocks = []
     if beam.any():
-        blocks += _shared_blocks((9.0, 12.0), back - 0.5, back + _WALL_THICK + 0.5, "crown", *seed,
-                                 heavy=0 if straight else _WALL_WIDE + 1)
+        blocks += _crown_row(back + _WALL_THICK / 2, heavy, *seed)
     if arm.any():
-        blocks += _arm_blocks(half, back + _WALL_THICK + 0.5 if beam.any() else None, *seed)
-    color, body = stonework(fit(pic.shape, blocks, "crown", *seed, warp=0.7), "crown", *seed,
-                            bright=0.07)
+        blocks += _arm_blocks(half, back + _WALL_THICK + 0.5 if beam.any() else 0, *seed)
+    # Stones end at the tile's border, so their bent joints have to straighten out there
+    color, body = stonework(fit(pic.shape, blocks, "crown", *seed, warp=0.8, calm=5), "crown",
+                            *seed, bright=0.07)
     pic.paint(crown, joints(pic.shape, "crown"))
     pic.paint(crown & body, color)
     if arm.any():                               # its right side turns away from the sun
@@ -410,42 +417,66 @@ def field_wall(links: Links, variant: int = 0) -> object:
     return pic.surface()
 
 
-def _arm_blocks(half: float, start: float | None, *seed: object) -> list[Block]:
+def _cuts(start: float, end: float, size: float, dice: np.random.Generator) -> list[float]:
+    """Uneven cuts that divide a length into pieces of about ``size``."""
+    count = max(1, round((end - start) / size + (dice.random() - 0.5) * 1.1))
+    parts = 0.62 + 0.76 * dice.random(count)
+    return [start, *(start + np.cumsum(parts) / parts.sum() * (end - start))]
+
+
+def _crown_row(middle: float, heavy: float, *seed: object) -> list[Block]:
+    """The crown of a wall across: one row of stones from border to border of the tile."""
+    dice = rng("crown row", *seed)
+    left, right = (T - heavy) / 2, (T + heavy) / 2
+    spans = [(0, left), (right, T)] if heavy else [(0, T)]
+    blocks = [(T / 2, middle, heavy / 2, _WALL_THICK / 2 + 0.6, 0)] if heavy else []
+    for start, end in spans:
+        edges = _cuts(start, end, 12.5, dice)
+        for a, b in zip(edges, edges[1:]):
+            x, hw = (a + b) / 2, (b - a) / 2
+            if hw < 6.5 and dice.random() < 0.22:           # two small ones behind each other
+                share = _WALL_THICK * (0.4 + 0.2 * dice.random())
+                blocks.append((x, middle - _WALL_THICK / 2 + share / 2, hw, share / 2, 0))
+                blocks.append((x, middle + share / 2, hw, (_WALL_THICK - share) / 2, 0))
+            else:
+                blocks.append((x, middle + dice.random() - 0.5, hw, _WALL_THICK / 2 + 0.6, 0))
+    return blocks
+
+
+def _arm_blocks(half: float, start: float, *seed: object) -> list[Block]:
     """The crown of a wall running away from us: pairs of stones, now and then a through-stone.
 
     ``start`` is the y where a wall across ends, if there is one in this tile.
     """
-    common, dice = rng("across", "arm"), rng("arm", *seed)
-    tall, split = 9.0, 1.5 * (common.random() - 0.5)
-    middle = T / 2
-
-    def pair(cy: float, high: float, cut: float) -> list[Block]:
-        left, right = middle - half - 0.5, middle + half + 0.5
-        return [((left + middle + cut) / 2, cy, (middle + cut - left) / 2, high / 2, 0),
-                ((middle + cut + right) / 2, cy + 0.7, (right - middle - cut) / 2, high / 2, 0)]
-
-    blocks = pair(0, tall, split) + pair(T, tall, split)
-    top, foot = start or tall / 2, T - tall / 2
-    rows = int(dice.integers(1, 3) if start else dice.integers(2, 4))
-    cuts = np.linspace(0, 1, rows + 1)
-    cuts[1:-1] += (dice.random(rows - 1) - 0.5) * 0.12
-    edges = top + cuts * (foot - top)
+    dice = rng("arm", *seed)
+    blocks, x = [], T / 2
     side = 1 if dice.random() < 0.5 else -1
+    edges = _cuts(start, T, 9.2, dice)
     for a, b in zip(edges, edges[1:]):
-        if dice.random() < 0.28:
-            blocks.append((middle, (a + b) / 2, half + 0.5, (b - a) / 2, 0))
-        else:
-            blocks += pair((a + b) / 2, b - a, side * (1.2 + 2.6 * dice.random()))
-            side = -side
+        y, hh = (a + b) / 2, (b - a) / 2
+        roll = dice.random()
+        if roll < 0.24:
+            blocks.append((x, y, half + 0.5, hh, 0))
+            continue
+        cut = side * half * (0.12 + 0.36 * dice.random())
+        side = -side if dice.random() < 0.75 else side
+        for left, right in ((x - half - 0.5, x + cut), (x + cut, x + half + 0.5)):
+            if roll > 0.80 and right - left > half and hh > 4:      # split across as well
+                share = 0.4 + 0.2 * dice.random()
+                blocks.append(((left + right) / 2, a + hh * share, (right - left) / 2, hh * share,
+                               0))
+                blocks.append(((left + right) / 2, b - hh * (1 - share), (right - left) / 2,
+                               hh * (1 - share), 0))
+            else:
+                blocks.append(((left + right) / 2, y, (right - left) / 2, hh, 0))
+    if start:                                   # the bit of wall behind the corner
+        blocks.append((x, 1.0, half + 0.5, 3.4, 0))
     return blocks
 
 
-def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: object,
-                   heavy: float = 0) -> list[Block]:
-    """Courses in which the stones across the tile's borders are the same in every tile.
-
-    ``heavy`` puts one stone this wide in the middle of the tile, for corners and ends.
-    """
+def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: object
+                   ) -> list[Block]:
+    """Courses in which the stones across the tile's borders are the same in every tile."""
     tall, wide = size
     count = max(1, round((foot - top) / tall))
     height = (foot - top) / count
@@ -455,22 +486,12 @@ def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: ob
         cy = foot - height * (course + 0.5)
         half = wide * (0.38 + 0.25 * common.random())
         shift = (common.random() - 0.5) * wide * 0.8
-        start, end = shift + half, T + shift - half
         blocks += [(shift, cy, half, height / 2, course), (T + shift, cy, half, height / 2, course)]
         dice = rng("inner", course, *seed)
-        spans = [(start, end)]
-        if heavy:
-            left, right = (T - heavy) / 2, (T + heavy) / 2
-            blocks.append((T / 2, cy + 0.4, heavy / 2, height / 2 + 0.6, course))
-            spans = [(a, b) for a, b in ((start, left), (right, end)) if b - a > 1.5]
-        for first, last in spans:
-            pieces = max(1, round((last - first) / wide + (dice.random() - 0.5) * 0.8))
-            cuts = np.linspace(0, 1, pieces + 1)
-            cuts[1:-1] += np.sort((dice.random(pieces - 1) - 0.5) * 0.3)
-            edges = first + cuts * (last - first)
-            for a, b in zip(edges, edges[1:]):
-                blocks.append(((a + b) / 2, cy + dice.random() - 0.5, (b - a) / 2,
-                               height / 2 * (0.95 + 0.15 * dice.random()), course))
+        edges = _cuts(shift + half, T + shift - half, wide, dice)
+        for a, b in zip(edges, edges[1:]):
+            blocks.append(((a + b) / 2, cy + dice.random() - 0.5, (b - a) / 2,
+                           height / 2 * (0.95 + 0.15 * dice.random()), course))
     return blocks
 
 

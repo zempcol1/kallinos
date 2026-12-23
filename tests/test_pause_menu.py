@@ -16,7 +16,7 @@ ESC, ENTER = pygame.K_ESCAPE, pygame.K_RETURN
 
 
 @pytest.fixture
-def village(play):
+def village(play, unpainted):
     """In the village with some belongings, in control."""
     play.game.session.current_map = "village"
     play.game.state_machine.restart("exploration", {"map": "village"})
@@ -292,10 +292,10 @@ def test_mouse_quits_to_the_title(village):
 def test_a_saved_spot_that_is_blocked_now_falls_back_to_the_spawn(village):
     village.game.save_game("slot1")
     saved = save.read("slot1")
-    saved.session["position"] = [4 * 48.0, 6 * 48.0, "up"]      # inside a house
+    saved.session["position"] = [7.0 * s.TILE, 32.0 * s.TILE, "up"]     # inside a house
     village.game.load_game(saved)
-    feet = village.player.rect
-    assert feet.collidelist(village.scene.tile_map.collisions) == -1
+    start = village.scene.tile_map.player_start
+    assert (village.player.x, village.player.y) == village.player.tile_position(*start)
 
 
 def test_a_save_on_a_map_that_is_gone_wakes_up_at_home(village):

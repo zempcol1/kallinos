@@ -105,12 +105,12 @@ def test_fig_tree_is_harvested_once():
 
 
 def test_a_map_is_painted_once_per_look(monkeypatch):
+    rock = {"type": "boulder", "x": 1, "y": 2, "w": 2, "h": 2, "condition": {"flag": "quake"}}
+    data = {**make_map().data, "name": "painted_once", "objects": [rock]}
     painted = []
     paint = TileMap._paint
     monkeypatch.setattr(TileMap, "_paint",
                         lambda self, placed: painted.append(self) or paint(self, placed))
-    rock = {"type": "boulder", "x": 1, "y": 2, "w": 2, "h": 2, "condition": {"flag": "quake"}}
-    data = {**make_map().data, "name": "painted_once", "objects": [rock]}
     calm = [TileMap(data, lambda condition: condition is None) for _ in range(2)]
     assert len(painted) == 1 and calm[0].props == []
     shaken = TileMap(data, lambda condition: True)

@@ -94,9 +94,9 @@ def _himation(board: Board, look: Look, build: Build) -> None:
                cloth.base, inside)
     board.line([(74, 82), (72, 92), (66, 101)], cloth.shade, inside)
     board.line([(81, 87), (80, 94), (77, 101)], cloth.line, inside)
-    for dx in (1, 2):
-        board.line([(64 + dx, 79), (59 + dx, 87), (49 + dx, 95.6), (41 + dx, 101)], border.base,
-                   inside)
+    board.fill([(64, 76), (69, 77), (67, 84), (60, 93), (50, 101), (38, 101), (50, 94), (60, 86)],
+               border.base, inside)
+    board.line([(69, 77), (67, 84), (60, 93), (50, 101)], border.shade, inside)
 
 
 OUTFITS: dict[str, Callable[[Board, Look, Build], None]] = {

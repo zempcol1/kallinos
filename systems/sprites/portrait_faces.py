@@ -18,16 +18,18 @@ from systems.sprites.planes import Board, Point, shifted
 from systems.sprites.portrait_dress import CHILD, MAN, WOMAN, Build
 from systems.sprites.portrait_hair import beard
 
-LID, IRIS, GLINT = (50, 28, 30), (66, 38, 34), (255, 240, 214)
+LID, IRIS, GLINT, WHITE = (50, 28, 30), (66, 38, 34), (255, 240, 214), (248, 236, 212)
 BLUSH = (236, 136, 104)
 MOUTH_LINE, MOUTH = (134, 68, 58), (98, 42, 44)
+BEARD_GAP = (136, 116, 112)             # a mouth hidden under a white moustache
 Outline = tuple[Point, ...]
 Grid = list[str]
 
 
 @dataclass(frozen=True)
 class Eyes:
-    """Both eyes open, half closed and closed: l lid, k eye, i its lighter rim, g glint."""
+    """Both eyes open, half closed and closed: l lid, k eye, i its lighter rim, g glint,
+    w a pixel of white."""
 
     near: tuple[Grid, Grid, Grid]
     far: tuple[Grid, Grid, Grid]
@@ -69,28 +71,28 @@ _LASHED_EYES = Eyes(
          ["........", "........", "llllllll", ".kkkkk..", "........"],
          ["........", "........", "l......l", ".llllll.", "........"]))
 _SMALL_EYES = Eyes(
-    near=([".llllll.", "llkkkkll", ".kkgkkk.", "..kkkk.."],
+    near=([".llllll.", "llkkkkll", ".wkgkkk.", "..kkkk.."],
           ["........", "llllllll", ".kkkkkk.", "........"],
           ["........", "........", "l......l", ".llllll."]),
-    far=([".lllll.", "llkkkll", ".kgkkk.", "..kkk.."],
+    far=([".lllll.", "llkkkll", ".kgkkw.", "..kkk.."],
          [".......", "lllllll", ".kkkkk.", "......."],
          [".......", ".......", "l.....l", ".lllll."]))
-_CALM = (["m.......m", ".mmmmmmm."],
-         ["m.......m", ".mmmmmmm.", "...ddd..."],
-         ["..mmmmm..", ".mdddddm.", "..ddddd..", "...ddd..."])
-_SMALL_NOSE = ["...s", "...s", ".sss"]
+_HALF_SMILE = (["........m", "m......m.", ".mmmmmm.."],
+               ["........m", "m......m.", ".mmmmmm..", "...ddd..."],
+               [".......mm", ".mmmmmmd.", "..dddddd.", "...dddd.."])
 
-_BOY = ((29, 36), (28.4, 46), (29.4, 54), (33, 61.6), (40, 67.6), (48.6, 69.8), (56.6, 67.8),
-        (63.4, 61.6), (67.4, 54), (68.4, 46), (67.6, 36), (58, 24), (40, 24))
+_BOY = ((29, 36), (28.4, 46), (29.6, 55), (33, 62.6), (40, 69.4), (48.6, 72), (56.6, 69.6),
+        (63.4, 62.6), (67.2, 55), (68.4, 46), (67.6, 36), (58, 24), (40, 24))
 _BOY_LIGHT = ((24, 30), (50, 30), (48, 40), (40, 47), (38, 56), (33, 60), (26, 50))
-_BOY_LIT = ((60, 30), (66, 40), (65, 51), (60.6, 59), (53, 66), (44, 69.6), (20, 70), (20, 20))
+_BOY_LIT = ((60, 30), (66, 40), (65, 51), (60.6, 60), (53, 68), (44, 71.6), (20, 72), (20, 20))
 
 FACES: dict[str, Face] = {
-    # Kallinos: a round open face, one brow a little up
+    # Kallinos: an open face, no longer a child's, and half a smile
     "cheeky": Face(
         head=_BOY, light=_BOY_LIGHT, lit=_BOY_LIT, eyes=_BIG_EYES, eyes_at=((37, 46), (54, 46)),
-        brows=(((36.6, 43.6), (40, 41.4), (45, 41.8)), ((54, 42.4), (58.6, 42), (62, 43.8))),
-        nose=_SMALL_NOSE, nose_at=(48, 55), mouths=_CALM, mouth_at=(45, 62),
+        brows=(((36.6, 43.6), (40, 41.4), (45, 41.8)), ((54.4, 42.4), (62.4, 43.2))),
+        nose=["....s", "....s", "....s", "....s", "....s", ".ssss"], nose_at=(47, 52),
+        mouths=_HALF_SMILE, mouth_at=(45, 61),
         cheeks=((35.4, 57), (61.6, 57))),
     # Doros: a longer face, brows that worry
     "worried": Face(
@@ -136,8 +138,8 @@ FACES: dict[str, Face] = {
                 (60, 41))),
         nose=[".....s.", ".....s.", ".....ss", ".....ss", "s....ss", "s....ss", ".soosso"],
         nose_at=(48, 50),
-        mouths=(["mmmmmm"], ["mmmmmm", ".dddd."], ["mmmmmm", "dddddd", ".dddd."]),
-        mouth_at=(50, 67), cheeks=((37, 57), (65, 57)), blush=0.16, ears=None, build=MAN,
+        mouths=(["bbbbbb"], ["bbbbbb", ".dddd."], [".bbbb.", "dddddd", ".dddd."]),
+        mouth_at=(50, 66), cheeks=((37, 57), (65, 57)), blush=0.16, ears=None, build=MAN,
         lines=(((41, 32.6), (48, 31.4), (54, 32)), ((57, 32), (63, 32.8)),
                ((39, 51), (43, 52), (47, 51)), ((58, 51), (61, 52), (65, 51)))),
 }
@@ -172,7 +174,7 @@ def paint_face(board: Board, look: Look, face: Face, mouth: int, lids: int) -> N
         beard(board, look)
     inks: dict[str, Color] = {
         "l": LID, "k": IRIS, "i": lerp(IRIS, skin.base, 0.3), "g": GLINT, "s": skin.shade,
-        "o": skin.line, "m": MOUTH_LINE, "d": MOUTH}
+        "o": skin.line, "m": MOUTH_LINE, "d": MOUTH, "w": WHITE, "b": BEARD_GAP}
     for rows, spot in zip((face.eyes.near[lids], face.eyes.far[lids]), face.eyes_at):
         board.grid(rows, inks, spot)
     _brows(board, look, face)

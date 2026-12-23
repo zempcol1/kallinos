@@ -62,7 +62,7 @@ COLOR_TEXT_LIGHT = (250, 240, 218)     # values and running text
 COLOR_TEXT_DIM = (184, 162, 142)       # hints
 COLOR_TEXT_DISABLED = (146, 126, 114)  # menu options that can't be chosen
 COLOR_RULE = (104, 60, 42)             # quiet dividing lines
-COLOR_PORTRAIT_BG = (74, 86, 90)       # behind portraits in dialogue and combat
+COLOR_PORTRAIT_BG = (54, 38, 33)       # behind portraits: thin glaze, lets dark hair stand out
 
 COLOR_HP_RED = (206, 66, 50)
 COLOR_MP_BLUE = (74, 134, 186)

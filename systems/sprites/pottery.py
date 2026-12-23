@@ -133,6 +133,8 @@ PITHOS = ((0, 0.40), (0.10, 0.56), (0.35, 0.92), (0.62, 1.0), (0.80, 0.84), (0.9
 AMPHORA = ((0, 0.22), (0.05, 0.34), (0.25, 0.80), (0.48, 1.0), (0.64, 0.84), (0.74, 0.44),
            (0.92, 0.38), (0.97, 0.52), (1.0, 0.54))
 JUG = ((0, 0.55), (0.12, 0.80), (0.38, 1.0), (0.60, 0.84), (0.76, 0.46), (0.92, 0.44), (1.0, 0.62))
+HYDRIA = ((0, 0.40), (0.06, 0.46), (0.30, 0.86), (0.52, 1.0), (0.66, 0.90), (0.76, 0.46),
+          (0.90, 0.40), (0.96, 0.62), (1.0, 0.66))
 BOWL = ((0, 0.40), (0.3, 0.66), (0.75, 0.94), (1.0, 1.0))
 
 
@@ -167,3 +169,15 @@ def jug(pic: Picture, cx: float, base: float, tall: float, *seed: object,
            bands=((tall * 0.44, tall * 0.50, "line", SLIP),
                   (tall * 0.54, tall * 0.58, "line", SLIP)),
            handles=((side, tall * 0.50, tall * 0.92, 2.4),), **more)
+
+
+def hydria(pic: Picture, cx: float, base: float, tall: float, *seed: object,
+           colors: Ramp = TERRACOTTA, **more) -> None:
+    """The water jar carried on the head: two short handles to lift it, one behind to pour."""
+    wide = tall * 0.39
+    vessel(pic, cx, base, scaled(HYDRIA, tall, wide), colors, "hydria", *seed,
+           bands=((tall * 0.20, tall * 0.25, "line", SLIP), (tall * 0.42, tall * 0.46, "line", SLIP),
+                  (tall * 0.49, tall * 0.61, "tongues", SLIP),
+                  (tall * 0.84, tall * 1.0, "line", SLIP)),
+           handles=((-1, tall * 0.44, tall * 0.60, 1.8), (1, tall * 0.44, tall * 0.60, 1.8)),
+           **more)

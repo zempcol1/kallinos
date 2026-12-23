@@ -18,9 +18,6 @@ pip install pygame-ce numpy
 python main.py
 ```
 
-The art is being redrawn at one resolution; `python main.py corner` opens the first corner
-of the village in the new look.
-
 ## Windows executable
 
 To get a single `Kallinos.exe` that runs on any Windows PC without Python:

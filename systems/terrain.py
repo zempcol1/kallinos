@@ -279,6 +279,8 @@ class Terrain:
             rich = lush[y, x]
             chances = (("tuft", 0.02 + 0.8 * max(0.0, rich - 0.52)),
                        ("dry_tuft", 0.004 + 0.7 * max(0.0, 0.4 - rich)),
+                       ("tall_grass", 0.5 * max(0.0, 0.36 - rich)),
+                       ("thyme", 0.4 * max(0.0, 0.42 - bloom[y, x])),
                        ("flower", 1.1 * max(0.0, bloom[y, x] - 0.62)),
                        ("weed", 0.002 + 0.12 * max(0.0, rich - 0.56)),
                        ("pebble", 0.12 * stony), ("stone", 0.08 * stony))

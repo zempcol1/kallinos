@@ -109,7 +109,8 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1),
     # Village
     "well": ObjectType(yard.well, SORTED, yard.well_footprint, pixel=1, height=24),
-    "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1, height=16),
+    "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1,
+                               foot=None, height=16),
     "firewood": ObjectType(yard.firewood, SORTED, yard.stack_footprint, pixel=1, height=20),
     "amphorae": ObjectType(yard.amphorae, SORTED, yard.jars_footprint, pixel=1),
     "sign": ObjectType(village.sign, SORTED, furniture.post_footprint, furniture.post_shadow),

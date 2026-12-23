@@ -352,11 +352,10 @@ def rug(w: int = 3, h: int = 2, variant: int = 0) -> object:
                                                                ends[1][3]),
                 (middle + 7, middle + 9, "line", ends[0][3])]
     cloth(pic, where, across, along, value, field, stripes, *seed, worn=0.8)
-    dusty = mix(pic.color, WALNUT.light, 0.14)
-    pic.color = np.where(where[..., None], dusty, pic.color)
+    pic.paint(where, WALNUT.light, 0.14)                    # dusty
     trodden = dome(shape, shape[1] * 0.48, shape[0] * 0.55, long * 0.36, wide * 0.42)
     thin = where & (trodden + 0.9 * (fractal(shape, 6, "thin", *seed) - 0.5) > 0.62)
-    pic.color = np.where(thin[..., None], mix(pic.color, FLEECE.dark, 0.34), pic.color)
+    pic.paint(thin, FLEECE.dark, 0.34)
     pic.outline(0.34, 0.10)
     return pic.surface()
 

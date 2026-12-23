@@ -12,7 +12,7 @@ from systems.sprites import greenery, pottery, roofing
 from systems.sprites.marks import dot, drawing, ramp_color
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
-    Picture, box, distance, dome, fractal, grid, light, mix, noise, polygon, rng, speckle, tones,
+    Picture, box, distance, dome, fractal, grid, light, noise, polygon, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -96,7 +96,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
                                0.04))
     pic.paint(shaft, tones(value, OLD_MARBLE, grain, 0.04))
     stain = np.clip((noise(shape, (22, 3), "stain", *seed) - 0.62) * 4, 0, 0.4)
-    pic.color = np.where(shaft[..., None], mix(pic.color, (128, 120, 88), stain), pic.color)
+    pic.shade(shaft, stain, (128, 120, 88))
     crack = [(20, 34), (18, 38), (19.5, 42), (17, 47)]
     pic.shade((distance(shape, crack) < 0.6) & shaft, 0.35)
     for line in (39, 42, 45):                       # a worn dedication, no longer readable
@@ -113,7 +113,7 @@ def herm(w: int = 1, h: int = 2, variant: int = 0) -> object:
     pic.color = np.where(head[..., None], pic.color * (0.92 + 0.4 * (vein - 0.5))[..., None],
                          pic.color)
     lichen = (fractal(shape, 5, "lichen", *seed) > 0.72) & pic.mask & (y > 22)
-    pic.color = np.where(lichen[..., None], mix(pic.color, (170, 164, 104), 0.5), pic.color)
+    pic.paint(lichen, (170, 164, 104), 0.5)
 
     # A fresh garland of myrtle over the stumps, with poppies and daisies in it
     spots = []
@@ -291,8 +291,7 @@ def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
     for index, (dx, dy) in enumerate(glowing):
         dot(pic, cx + dx, foot + dy, EMBERS[index % 3])
     halo = dome(shape, cx, foot - 23, 7.5, 4.2)
-    pic.color = np.where((halo > 0)[..., None], pic.color + halo[..., None] * np.array((34, 14, 2)),
-                         pic.color)
+    pic.color = pic.color + halo[..., None] * np.array((34, 14, 2))
 
     # Barley and a cup of wine for the first libation
     for stalk in range(5):

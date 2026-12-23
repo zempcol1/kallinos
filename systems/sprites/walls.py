@@ -87,7 +87,7 @@ def wall(pic: Picture, left: int, right: int, top: Array, base: int, *seed: obje
     shaded = bare & (shifted(shell, 0, 1) | shifted(shell, 1, 0) | shifted(shell, 1, 1))
     pic.shade(where & shaded, 0.40)
     rim = shell & (shifted(bare, 0, -1) | shifted(bare, -1, 0))
-    pic.color = np.where((where & rim)[..., None], mix(pic.color, wash.glow, 0.45), pic.color)
+    pic.paint(where & rim, wash.glow, 0.45)
 
     # Cracks run out of the worn places
     dice = rng("cracks", *seed)
@@ -170,8 +170,7 @@ def splashed(pic: Picture, left: int, right: int, base: int, *seed: object) -> N
     up = base - y
     reach = 9 + 15 * fractal(shape, (99, 9), "splash", *seed)
     mud = np.clip(1 - up / reach, 0, 1) * (0.55 + 0.45 * noise(shape, 3, "drops", *seed))
-    pic.color = np.where(((x > left - 4) & (x < right + 4) & pic.mask)[..., None],
-                         mix(pic.color, (116, 84, 62), 0.62 * mud), pic.color)
+    pic.shade((x > left - 4) & (x < right + 4) & pic.mask, 0.62 * mud, (116, 84, 62))
     for _ in range(7):
         cx, rx = left + dice.random() * (right - left), 2.5 + 2.8 * dice.random()
         cy = base + 2.4 + dice.random()

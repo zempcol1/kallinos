@@ -51,7 +51,7 @@ def _plinth(pic: Picture, cx: float, foot: float, steps: tuple[tuple[float, floa
         value = light(1.6 * rough) - 0.22 - 0.05 * np.clip((x - cx) / half, -1, 1)
         pic.paint(face, tones(value, colors, grain, 0.045))
         lip = inside & (np.abs(y - foot + front) < 0.6) & (noise(shape, 4, "lip", index) > 0.2)
-        pic.color = np.where(lip[..., None], mix(pic.color, colors.glow, 0.45), pic.color)
+        pic.paint(lip, colors.glow, 0.45)
         foot = foot - front - deep * 0.55
         pic.shade(inside & (y > foot - 0.5) & (y < foot + 1.6) & (np.abs(x - cx) < half - 1), 0.12)
     return foot
@@ -246,8 +246,7 @@ def bronze_tripod(w: int = 1, h: int = 2, variant: int = 0) -> object:
     green = fractal(shape, 5, "verdigris", *seed) + 0.10 * (y > bowl_y + 6)
     metal = pic.mask & (pic.color != stone).any(axis=2)
     grey = pic.color.mean(axis=2) / 255
-    pic.color = np.where((metal & (green > 0.62))[..., None],
-                         mix(pic.color, tones(grey * 1.25, VERDIGRIS), 0.72), pic.color)
+    pic.paint(metal & (green > 0.62), tones(grey * 1.25, VERDIGRIS), 0.72)
     if variant % 2:
         swag(pic, hanging(cx - 10.5, cx + 10.5, bowl_y + 3, 6, 8), *seed, thick=1.7, blooms=2,
              shadow=(1, 2))

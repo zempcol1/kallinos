@@ -13,7 +13,7 @@ from systems.sprites import joinery, pottery, roofing, walls
 from systems.sprites.marks import dot
 from systems.sprites.masonry import FIELDSTONES
 from systems.sprites.paint import (
-    Array, Picture, box, distance, dome, fractal, grid, light, mix, noise, rng, speckle, tones,
+    Array, Picture, box, distance, dome, fractal, grid, light, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -301,7 +301,7 @@ def _dye_vats(pic: Picture, x: int, base: int, *seed: object) -> None:
         pic.paint(glint, dye.light, 0.6)
         runs = (np.abs(px - cx) < 9) & (y > top + 3) & pic.mask \
             & (y < top + 3 + 34 * (noise(shape, (99, 1.7), "runs", cx) - 0.55))
-        pic.color = np.where(runs[..., None], mix(pic.color, dye.dark, 0.6), pic.color)
+        pic.paint(runs, dye.dark, 0.6)
     joinery.pole(pic, [(x + 25, base - 16, 1.0), (x + 38, base - 37, 1.0)], "stir", *seed,
                  colors=joinery.OLD_TIMBER)
 

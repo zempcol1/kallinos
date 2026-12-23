@@ -330,7 +330,7 @@ def steps_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
 
 # ── Garden wall ──────────────────────────────────────────────────────────────
 
-Links = tuple[bool, bool, bool, bool]
+Links = tuple[bool, bool, bool, bool]   # (north, east, south, west): where the wall goes on
 
 _WALL_HIGH = 14                     # px the garden wall stands up
 _WALL_THICK = 10                    # how thick it is seen from the front, on the ground,
@@ -398,10 +398,10 @@ def field_wall(links: Links, variant: int = 0) -> object:
         turned = arm & ~beam & (x > T / 2 + half - 2.4 + drift[:, 2][:, None])
         pic.shade(turned, 0.30)
         lit = arm & ~beam & (x < T / 2 - half + 1.6 + drift[:, 1][:, None])
-        pic.color = np.where(lit[..., None], mix(pic.color, FIELDSTONES[0].glow, 0.22), pic.color)
+        pic.paint(lit, FIELDSTONES[0].glow, 0.22)
     pic.shade(shifted(crown, 0, 1) & face, 0.36)
     pic.shade(face & (y > _WALL_FOOT - 4), 0.2)
-    _rim(pic, links)
+    outline_tile(pic, links, 0.42, 0.14)
     dice = rng("weeds", *links, variant)
     for _ in range(int(dice.integers(0, 3))):
         gx = 6 + dice.random() * 20
@@ -489,8 +489,8 @@ def _shared_blocks(size: tuple[float, float], top: float, foot: float, *seed: ob
     return blocks
 
 
-def _rim(pic: Picture, links: Links) -> None:
-    """``Picture.outline`` for a tile: no rim where the wall goes on."""
+def outline_tile(pic: Picture, links: Links, strength: float, lit: float) -> None:
+    """``Picture.outline`` for a tile: no rim where its neighbours go on."""
     north, east, south, west = links
     big = Picture(T + 2, T + 2)
     big.color[1:-1, 1:-1], big.alpha[1:-1, 1:-1] = pic.color, pic.alpha
@@ -500,7 +500,7 @@ def _rim(pic: Picture, links: Links) -> None:
     for on, there, here in ((west, 0, 1), (east, -1, -2)):
         if on:
             big.alpha[:, there] = big.alpha[:, here]
-    big.outline(0.42, 0.14)
+    big.outline(strength, lit)
     pic.color = big.color[1:-1, 1:-1]
 
 

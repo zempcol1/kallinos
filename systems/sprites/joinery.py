@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 import settings as s
+from systems.sprites.masonry import Links, outline_tile
 from systems.sprites.paint import (
     Array, Picture, fractal, grid, limb, light, noise, rng, speckle, tones,
 )
@@ -226,8 +227,6 @@ def log_ends(pic: Picture, spots: list[tuple[float, float, float]], *seed: objec
 
 # ── Wattle: fences and gates ─────────────────────────────────────────────────
 
-Links = tuple[bool, bool, bool, bool]   # (north, east, south, west): where the fence goes on
-
 FENCE_HIGH = 18                         # px from its foot to the top withy
 FENCE_FOOT = 27                         # where it stands in its tile
 WITHY = 2.6                             # px from one woven row to the next
@@ -314,23 +313,8 @@ def fence(links: Links, variant: int = 0) -> object:
              *seed)
         cap = ((x - middle - lean) / 2.6) ** 2 + ((y - top + 4) / 1.6) ** 2 < 1
         pic.paint(cap, tones(0.76 - 0.06 * (x - middle), LOG_PALE, shape=shape))
-    _open_rim(pic, links)
+    outline_tile(pic, links, 0.46, 0.16)
     return pic.surface()
-
-
-def _open_rim(pic: Picture, links: Links) -> None:
-    """``Picture.outline`` for a tile: no rim where its neighbours go on."""
-    north, east, south, west = links
-    big = Picture(T + 2, T + 2)
-    big.color[1:-1, 1:-1], big.alpha[1:-1, 1:-1] = pic.color, pic.alpha
-    for on, there, here in ((north, 0, 1), (south, -1, -2)):
-        if on:
-            big.alpha[there] = big.alpha[here]
-    for on, there, here in ((west, 0, 1), (east, -1, -2)):
-        if on:
-            big.alpha[:, there] = big.alpha[:, here]
-    big.outline(0.46, 0.16)
-    pic.color = big.color[1:-1, 1:-1]
 
 
 def fence_footprint(links: Links) -> list[tuple[int, int, int, int]]:

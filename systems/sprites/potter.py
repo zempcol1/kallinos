@@ -223,7 +223,7 @@ def _kiln(pic: Picture, cx: int, base: int, radius: float, *seed: object) -> Non
     lumps = light(3.4 * fractal(shape, (7, 10), "lumps", *seed)) - 0.70
     pic.color = np.where(drum[..., None], pic.color * (1 + 0.75 * lumps[..., None]), pic.color)
     patches = drum & (fractal(shape, 9, "patches", *seed) > 0.62)
-    pic.color = np.where(patches[..., None], mix(pic.color, CLAY_WASH.light, 0.30), pic.color)
+    pic.paint(patches, CLAY_WASH.light, 0.30)
     for crack in ([(-20, 40), (-15, 33), (-17, 26)], [(-7, 57), (-9, 46), (-5, 39), (-7, 34)]):
         crack = [(cx + dx, base - up) for dx, up in crack]
         pic.shade(drum & (distance(shape, crack) < 0.7), 0.42)
@@ -252,12 +252,12 @@ def _kiln(pic: Picture, cx: int, base: int, radius: float, *seed: object) -> Non
     pic.shade(drum & (np.abs(y - base + low - sag + 8) < 1), 0.3)
     # Soot: out of the top, and over the mouth of the fire
     top = np.clip(1 - np.hypot((x - cx - 2) / 17, (y - base + low + 41) / 19), 0, 1)
-    pic.color = np.where(drum[..., None], mix(pic.color, (44, 34, 40), np.clip(
-        1.5 * top * (0.5 + 0.8 * noise(shape, (12, 3), "top", *seed)), 0, 0.8)), pic.color)
+    pic.shade(drum, np.clip(1.5 * top * (0.5 + 0.8 * noise(shape, (12, 3), "top", *seed)), 0, 0.8),
+              (44, 34, 40))
     fire_x, fire_y = cx - 9, base + 6
     licked = np.clip(1 - np.hypot((x - fire_x) / 13, (y - fire_y + 20) / 17), 0, 1)
-    pic.color = np.where(drum[..., None], mix(pic.color, (40, 30, 36), np.clip(
-        1.3 * licked * (0.5 + 0.7 * noise(shape, (10, 3), "lick", *seed)), 0, 0.75)), pic.color)
+    pic.shade(drum, np.clip(1.3 * licked * (0.5 + 0.7 * noise(shape, (10, 3), "lick", *seed)),
+                            0, 0.75), (40, 30, 36))
     _fire_mouth(pic, fire_x, fire_y, *seed)
 
 
@@ -274,7 +274,7 @@ def _fire_mouth(pic: Picture, cx: float, base: float, *seed: object) -> None:
         heat = int(np.clip((base - ey) / 2.4 + 1.2 * (dice.random() - 0.3), 0, 3))
         dot(pic, int(ex), int(ey), EMBER[heat])
     glow = np.clip(1 - np.hypot((x - cx) / 9, (y - base + 1) / 13), 0, 1)
-    pic.color = np.where(hole[..., None], mix(pic.color, (206, 96, 48), 0.55 * glow), pic.color)
+    pic.shade(hole, 0.55 * glow, (206, 96, 48))
     for dx, rx, ry in ((-9.5, 4.6, 8), (9.5, 4.4, 7.4)):
         rock = np.minimum(dome(shape, cx + dx, base - 6, rx, ry, 4.4), 3.2) \
             + 0.8 * noise(shape, 3, "cheek", dx) * (dome(shape, cx + dx, base - 6, rx, ry) > 0)

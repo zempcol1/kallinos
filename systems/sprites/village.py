@@ -17,7 +17,7 @@ from systems.sprites.foliage import Leaves
 from systems.sprites.marks import dot, drawing, front_of
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.paint import (
-    Picture, box, distance, dome, ellipse, fractal, grid, light, limb, mix, noise, picture_of, rng,
+    Picture, box, distance, dome, ellipse, fractal, grid, light, limb, noise, picture_of, rng,
     speckle, tones,
 )
 from systems.sprites.palette import Ramp
@@ -466,7 +466,7 @@ def notice_board(w: int = 2, h: int = 2, variant: int = 0) -> pygame.Surface:
         pic.shade((y > ry + 1) & (y < ry + 3.4) & pic.mask & (row > 0), 0.3)
     joinery.pole(pic, [(3.6, 2.6, 1.5), (width - 3.6, 2.2, 1.5)], "ridge", *seed)
     moss = (fractal(shape, 5, "moss", *seed) > 0.64) & (y < 15) & pic.mask
-    pic.color = np.where(moss[..., None], mix(pic.color, (124, 126, 72), 0.45), pic.color)
+    pic.paint(moss, (124, 126, 72), 0.45)
     pic.outline(0.5, 0.16)
     return pic.surface()
 
@@ -692,7 +692,7 @@ def trough(w: int = 2, h: int = 1, variant: int = 0) -> pygame.Surface:
     wet = face & (noise(shape, (30, 3), "spilled", *seed) > 0.66) & (y < foot - 1)
     pic.shade(wet, 0.28, (44, 44, 56))
     moss = (fractal(shape, 5, "moss", *seed) + 0.02 * (y - front) > 0.70) & (face | outer) & ~inner
-    pic.color = np.where(moss[..., None], mix(pic.color, (110, 116, 66), 0.5), pic.color)
+    pic.paint(moss, (110, 116, 66), 0.5)
     if wood:
         for cx, tone in ((left + 1.6, 0.2), (right - 1.6, 0.0)):
             end = ellipse(pic.shape, cx, front + 3, 2.2, 7) & pic.mask

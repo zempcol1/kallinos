@@ -343,7 +343,7 @@ def _crepidoma(pic: Picture, cx: float, base: int, *seed: object) -> None:
         dressed(pic, left, right, nose, nose + RISE, 41, "tread", level, *seed, bright=-0.24)
         lip = box(shape, left + 1, nose - 1, 2 * half - 2, 1.4) \
             & (noise(shape, (9, 5), "lip", level, *seed) > 0.18)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.5), pic.color)
+        pic.paint(lip, LIMESTONE.glow, 0.5)
         for _ in range(4):                              # edges knocked off long ago
             px, wide = left + dice.random() * 2 * half, 2 + 3.5 * dice.random()
             hole = dome(shape, px, nose, wide, 2.6, 1) \
@@ -359,7 +359,7 @@ def _crepidoma(pic: Picture, cx: float, base: int, *seed: object) -> None:
         dressed(pic, cx - half, cx + half, foot - 5, foot, 30, "stair", level, *seed, bright=-0.14,
                 rough=1.0)
         lip = box(shape, cx - half + 1, foot - 6, 2 * half - 2, 1.3)
-        pic.color = np.where(lip[..., None], mix(pic.color, LIMESTONE.glow, 0.4), pic.color)
+        pic.paint(lip, LIMESTONE.glow, 0.4)
         pic.shade(box(shape, cx - half, foot - 8.6, 2 * half, 1.4), 0.24)
         for side in (-1, 1):
             edge = cx + side * half

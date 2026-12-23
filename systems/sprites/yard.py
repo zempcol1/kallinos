@@ -12,7 +12,7 @@ from systems.sprites import joinery, pottery
 from systems.sprites.masonry import FIELDSTONES, fit, joints, lay_courses, stonework
 from systems.sprites.marks import front_of, shifted
 from systems.sprites.paint import (
-    Picture, box, distance, dome, ellipse, fractal, grid, light, mix, noise, rng, speckle, tones,
+    Picture, box, distance, dome, ellipse, fractal, grid, light, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.pixel_art import cached
@@ -65,7 +65,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
     reach = np.hypot(x - cx, (y - cy) * 2.1)
     pic.shade((step_top | step_face) & (into > 0.5 - 0.7 / (reach * 0.698 + 1)), 0.42)
     lip = step_top & ~shifted(step_top, 0, -1)
-    pic.color = np.where(lip[..., None], mix(pic.color, FIELDSTONES[2].glow, 0.4), pic.color)
+    pic.paint(lip, FIELDSTONES[2].glow, 0.4)
     splash = 1.25 - np.hypot((x - cx - 5) / 25, (y - cy - 3) / 13) \
         + 1.1 * (noise(shape, 5, "wet", *seed) - 0.5)
     pic.shade((step_top | step_face) & (splash > 0.15), 0.30, WET)
@@ -82,7 +82,7 @@ def well(w: int = 2, h: int = 2, variant: int = 0) -> object:
                    tilt=0.42, bright=-0.09)
     drum = (np.abs(x - cx) < 19) & (y > mouth_y + 8) & (y < cy + 10) & pic.mask
     damp = drum & (fractal(shape, 5, "moss", *seed) + 0.03 * (y - cy) > 0.66)
-    pic.color = np.where(damp[..., None], mix(pic.color, (112, 112, 74), 0.4), pic.color)
+    pic.paint(damp, (112, 112, 74), 0.4)
     runs = drum & (noise(shape, (30, 2.6), "runs", *seed) > 0.66) & (y < cy + 4)
     pic.shade(runs, 0.16, WET)
     crack = [(cx + 9, mouth_y + 7), (cx + 11, mouth_y + 14), (cx + 8.5, mouth_y + 19),
@@ -173,7 +173,7 @@ def stone_bench(w: int = 2, h: int = 1, variant: int = 0) -> object:
              (width * 0.67, front + 5)]
     pic.shade((distance(shape, crack) < 0.7) & (top | face), 0.4)
     moss = (fractal(shape, 5, "moss", *seed) + 0.25 * (x > width * 0.7) > 0.80) & (top | face)
-    pic.color = np.where(moss[..., None], mix(pic.color, (124, 126, 72), 0.55), pic.color)
+    pic.paint(moss, (124, 126, 72), 0.55)
     if variant % 2:
         _folded_cloak(pic, left + 13, front - 1, *seed)
         pottery.vessel(pic, right - 14, front - 1, ((0, 1.6), (1.5, 1.4), (4, 3.2), (6, 3.6)),

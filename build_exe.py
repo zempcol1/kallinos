@@ -1,6 +1,6 @@
 """Build a stand-alone Windows executable: dist/Kallinos.exe.
 
-    pip install pyinstaller
+    pip install pygame-ce numpy pyinstaller
     python build_exe.py
 
 The exe bundles Python, pygame and the assets folder, so it runs on any

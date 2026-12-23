@@ -14,7 +14,7 @@ Built with Python and pygame-ce; all art, music and sound are generated in code.
 Requires Python 3.12+.
 
 ```bash
-pip install pygame-ce
+pip install pygame-ce numpy
 python main.py
 ```
 
@@ -23,7 +23,7 @@ python main.py
 To get a single `Kallinos.exe` that runs on any Windows PC without Python:
 
 ```bash
-pip install pygame-ce pyinstaller
+pip install pygame-ce numpy pyinstaller
 python build_exe.py
 ```
 

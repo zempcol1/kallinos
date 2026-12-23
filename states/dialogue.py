@@ -53,15 +53,15 @@ class Dialogue(State):
     the next one advances. Lines too long for the box go on in the next one.
     """
 
-    BOX_HEIGHT = 128
-    MARGIN = 16
+    BOX_SIZE = (768, 128)
+    MARGIN = 16             # between the box and the screen's bottom edge
     PORTRAIT_FRAME = 100
     PORTRAIT_X = 14         # portrait frame offset from the box's left edge
     PORTRAIT_GAP = 18       # between the portrait and the text
     TEXT_MARGIN = 24
-    TEXT_SIZE = 30
-    MAX_LINES = 3
-    TEXT_TOP = 24           # first row, below the box's top edge
+    TEXT_SIZE = 24
+    MAX_LINES = 4
+    TEXT_TOP = 26           # first row, below the box's top edge
     MOUTH_MS = 75           # one step of the mouth while text types
     TALKING = (0, 1, 2, 1, 0, 1, 1, 2, 2, 1)        # the mouth's steps, see portrait()
     BLINK_EVERY_MS = 3200
@@ -74,7 +74,7 @@ class Dialogue(State):
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
     ADVANCE_VOLUME = 0.6
-    OPTION_HEIGHT = 36
+    OPTION_HEIGHT = 30
     OPTIONS_PADDING = (20, 14)      # around the list of answers
     OPTIONS_GAP = 10                # between the answers and the text box
     CURSOR_WIDTH = 54               # room for the laurel left of the answers
@@ -107,8 +107,9 @@ class Dialogue(State):
 
     @property
     def _box(self) -> pygame.Rect:
-        return pygame.Rect(self.MARGIN, s.SCREEN_HEIGHT - self.BOX_HEIGHT - self.MARGIN,
-                           s.SCREEN_WIDTH - self.MARGIN * 2, self.BOX_HEIGHT)
+        box = pygame.Rect((0, 0), self.BOX_SIZE)
+        box.midbottom = s.SCREEN_WIDTH // 2, s.SCREEN_HEIGHT - self.MARGIN
+        return box
 
     def _text_x(self, speaker: str) -> int:
         """Where the text starts: right of the portrait, if the speaker has one."""
@@ -270,8 +271,8 @@ class Dialogue(State):
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:
-        name_surf = font(30).render(name, True, s.COLOR_TITLE_GOLD)
-        tab = name_surf.get_rect().inflate(28, 12)
+        name_surf = font(self.TEXT_SIZE).render(name, True, s.COLOR_TITLE_GOLD)
+        tab = name_surf.get_rect().inflate(24, 10)
         tab.midleft = midleft
         draw_panel(surface, tab, fill=self.NAME_TAB_FILL)
         surface.blit(name_surf, name_surf.get_rect(center=tab.center))

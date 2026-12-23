@@ -434,7 +434,7 @@ class Exploration(State):
         """A bobbing speech bubble over whatever the interact key would use."""
         x, y = self._target.prompt_anchor
         bubble = interact_bubble()
-        bob = round(math.sin(self._prompt_timer / self.PROMPT_BOB_MS)) * s.SCALE
+        bob = round(math.sin(self._prompt_timer / self.PROMPT_BOB_MS) * 2)
         surface.blit(bubble, bubble.get_rect(midbottom=(x - cam_x, y - cam_y + bob)))
 
     def _render_hud(self, surface: pygame.Surface, show_controls: bool) -> None:

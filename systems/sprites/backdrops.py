@@ -157,6 +157,8 @@ _SHORE = 226                            # what lies below is hidden by the wall
 _WALL = (222, 262)                      # top and foot of the garden wall
 _GAP = (352, 414)                       # the way out, down to the sea
 _FIELD = 254                            # the far edge of the meadow
+_WAY = ((398, 266), (386, 246), (368, 232), (362, 220), (376, 210), (388, 202), (376, 193),
+        (352, 187), (345, 180), (362, 174), (392, 168), (412, 162))     # up to the temple
 _TREE = (834, 322)                      # where the great olive stands
 
 
@@ -169,6 +171,7 @@ def _garden(spots: Sequence[Point]) -> Picture:
     _bay(pic)
     _headland(pic)
     _grove(pic)
+    _way_up(pic)
     _meadow(pic, spots)
     _garden_wall(pic)
     _olive(pic)
@@ -232,6 +235,32 @@ def _headland(pic: Picture) -> None:
     pic.stamp(small, 392, round(top[424]) - small.shape[0] + 3)
     for cx, tall in ((372, 34), (381, 25), (466, 29), (482, 22), (491, 27)):
         _far_cypress(pic, cx, round(top[cx]) + 2, tall)
+
+
+def _way_up(pic: Picture) -> None:
+    """The meadow at the foot of the cape, and the path that climbs it to the temple."""
+    part, left, top = pic.cut(296, 156, 280, _WALL[1] - 156)
+    shape = part.shape
+    y, x = grid(shape)
+    y, x = y + top, x + left
+    brow = np.interp(x[0], (296, 326, 372, 420, 500, 540, 566),
+                     (232, 214, 197, 203, 212, 222, 270))
+    brow = brow + 16 * (fractal((1, shape[1]), (1, 22), "brow", octaves=4)[0] - 0.5)
+    below = y - brow[None, :]
+    grain = speckle(shape, "slope", stretch=(3, 1))
+    lie = fractal(shape, (7, 26), "slope", octaves=3) - 0.5
+    grass = tones(0.60 + 0.5 * lie - 0.003 * below, GRASS, grain, 0.2, steps=9)
+    ragged = below + 5 * grain > 2
+    part.paint(ragged & part.mask, mix(grass, AIR, 0.17))
+    scrub = ragged & (below < 34) & (fractal(shape, (5, 9), "scrub", octaves=2) > 0.64)
+    part.paint(scrub, mix(tones(0.46 + 0.4 * lie, SCRUB, grain, 0.24, steps=9), AIR, 0.18))
+
+    course = [(px - left, py - top) for px, py in _WAY]
+    wide = np.interp(y, (166, 200, 226, _WALL[1]), (0.7, 1.5, 4.5, 15))
+    trodden = distance(shape, course) < wide * (0.75 + 0.5 * noise(shape, (3, 5), "trodden"))
+    earth = tones(0.66 + 0.3 * lie, EARTH, speckle(shape, "way", stretch=(1, 3)), 0.08)
+    part.paint(trodden & part.mask, mix(earth, AIR, 0.17))
+    pic.put(part, left, top)
 
 
 def _far_cypress(pic: Picture, x: float, foot: float, tall: float) -> None:
@@ -349,17 +378,8 @@ def _meadow(pic: Picture, spots: Sequence[Point]) -> None:
 
 
 def _garden_wall(pic: Picture) -> None:
-    """The dry-stone wall at the end of the garden, open where the path goes down to the sea."""
+    """The dry-stone wall at the end of the garden, open where the path goes to the temple."""
     top, foot = _WALL
-    beyond, left, up = pic.cut(_GAP[0] - 8, foot - 24, _GAP[1] - _GAP[0] + 16, 25)
-    y, x = grid(beyond.shape)
-    bank = y > 3 + 4 * noise(beyond.shape, (99, 14), "bank")
-    beyond.paint(bank, mix(tones(0.55, GRASS, speckle(beyond.shape, "bank", stretch=(3, 1)), 0.2,
-                                 shape=beyond.shape), AIR, 0.16))
-    way = np.abs(x - 42 + 0.5 * (y - 24)) < 3 + 0.42 * y + 2 * noise(beyond.shape, 4, "way")
-    beyond.paint(bank & way, mix(tones(0.62, EARTH, speckle(beyond.shape, "way", stretch=(1, 3)),
-                                       0.08, shape=beyond.shape), AIR, 0.14))
-    pic.put(beyond, left, up)
     for number, (left, right) in enumerate(((-6, _GAP[0]), (_GAP[1], SIZE[0] + 6))):
         width, height = right - left + 24, foot - top + 26
         wall = Picture(width, height)

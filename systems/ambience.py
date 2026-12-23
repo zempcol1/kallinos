@@ -7,7 +7,8 @@ Configured by the map JSON's optional ``"ambience"`` block::
 
 ``tint`` multiplies the world's colors (time of day), ``glow`` adds warm low
 sunlight from the top-left, falling in soft shafts with pollen floating in
-them, ``vignette`` darkens the corners a little.
+them, ``vignette`` darkens the corners a little. (``daylight``, how the sun falls into a room
+and how dim it is elsewhere, is painted by ``systems/interior.py``.)
 Objects whose type has a ``smoke`` point (altar, roof vent) send up a thread of smoke.
 Particles live in world space; the light is applied in screen space after
 the world is drawn and before the HUD.

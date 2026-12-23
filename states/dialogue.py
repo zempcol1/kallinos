@@ -228,7 +228,7 @@ class Dialogue(State):
             self._draw_options(surface, box)
         elif not self._typing:
             arrow = continue_arrow()
-            bob = round(math.sin(self._timer / self.ARROW_BOB_MS)) * s.SCALE
+            bob = round(math.sin(self._timer / self.ARROW_BOB_MS) * 2)
             surface.blit(arrow, arrow.get_rect(bottomright=(box.right - 18,
                                                             box.bottom - 12 + bob)))
 

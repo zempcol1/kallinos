@@ -37,17 +37,7 @@ _FRET = [         # a key coiled into a corner (top-left)
     "#.#####",
     "#......",
 ]
-_SPRIG = [        # a laurel sprig, tip to the right
-    "...yl...yl...yl.....",
-    "..ylm..ylm..ylm.....",
-    ".llm..llm..llm......",
-    ".mm...mm...mm.yll...",
-    "ddddddddddddddmmmmml",
-    ".ll...ll...ll.ddd...",
-    ".mml..mml..mml......",
-    "..dml..dml..dml.....",
-    "...dm...dm...dm.....",
-]
+SPRIG = (42, 21)              # px, the laurel sprig that marks a choice
 
 
 @cached
@@ -150,9 +140,15 @@ def medallion(radius: int = 26, factor: int = 3) -> pygame.Surface:
 def laurel(flip: bool = False) -> pygame.Surface:
     """A golden laurel sprig, the menu cursor: its leaves sweep left, towards the option
     before it (with ``flip`` right, towards the option after it)."""
-    grid = from_grid(_SPRIG, {"y": GOLD_LEAF.glow, "l": GOLD_LEAF.light, "m": GOLD_LEAF.mid,
-                              "d": GOLD_LEAF.dark})
-    surf = pygame.Surface((grid.get_width() + 2, grid.get_height() + 2), pygame.SRCALPHA)
-    surf.blit(grid, (1, 1))
+    w, h = SPRIG
+    surf = pygame.Surface(SPRIG, pygame.SRCALPHA)
+    middle = h // 2
+    twig = [(x, middle + round(math.sin(x / w * math.pi) * -1.5)) for x in range(4, w - 1)]
+    pygame.draw.lines(surf, GOLD_LEAF.dark, False, twig, 2)
+    for i in range(4):                              # shorter towards the tip
+        x, y = twig[-4 - 8 * i]
+        for side in (-1, 1):
+            _leaf(surf, (x + side, y + side), math.pi + side * 0.80, 11 - 0.8 * i, GOLD_LEAF)
+    _leaf(surf, twig[5], math.pi, 9, GOLD_LEAF)
     surf = outline(surf, INK)
-    return scale(pygame.transform.flip(surf, True, False) if flip else surf, ORNAMENT_SCALE)
+    return pygame.transform.flip(surf, True, False) if flip else surf

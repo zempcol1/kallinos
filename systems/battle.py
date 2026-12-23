@@ -192,8 +192,9 @@ class Battle:
     def use_item(self, item: dict) -> list[Event]:
         """Consume one of ``item`` from the player's inventory."""
         self.player.inventory.remove_item(item["id"])
-        return self._round(Action.from_data({"motion": self.ITEM_MOTION, **item},
-                                            text=f"You use the {item['name']}.", first=True))
+        text = item.get("use_text", f"You use the {item['name']}.")
+        return self._round(Action.from_data({"motion": self.ITEM_MOTION, **item}, text=text,
+                                            first=True))
 
     def flee(self) -> list[Event]:
         """Try to get away; on a failure the enemy gets its turn."""

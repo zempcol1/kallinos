@@ -232,8 +232,11 @@ class Exploration(State):
         for level_up in progression.gain_xp(self.player, amount):
             grown = "   ".join(f"{STAT_NAMES.get(stat, stat)} +{new - old}"
                                for stat, (old, new) in level_up.stats.items())
-            self.show_toast(f"Level {level_up.level}!", "level_up", heading="You have grown",
-                            note=grown)
+            self.show_toast(f"Level {level_up.level}!", "level_up", note=grown,
+                            heading="You stand a little taller" if level_up.taller
+                            else "You have grown")
+            for skill_id in level_up.skills:
+                self.show_toast(f"New skill: {content.skills()[skill_id]['name']}")
 
     def push_dialogue(self, lines: Lines,
                       on_complete: Callable[[], None] | None = None) -> None:

@@ -119,7 +119,7 @@ def test_children_are_smaller_and_a_hero_grows():
 
     adult = Look(tunic=(200, 120, 80), age=30)
     assert height(replace(adult, age=9)) < height(replace(adult, age=13)) < height(adult)
-    assert height(replace(adult, age=9)) > height(adult) * 0.75         # not a doll
+    assert height(replace(adult, age=9)) > height(adult) * 0.7          # not a doll
     grown = [height(PLAYER_LOOK, tall) for _, tall in content.combat_rules()["levels"]["stature"]]
     assert grown == sorted(set(grown))                                  # every step can be seen
 

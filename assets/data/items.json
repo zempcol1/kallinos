@@ -12,6 +12,7 @@
       "name": "Figs",
       "type": "consumable",
       "description": "A handful of ripe figs from the garden. Sweet and filling.",
+      "use_text": "You eat the figs.",
       "heal": 10
     },
     {

@@ -9,7 +9,7 @@ from systems.sprites.pixel_art import Color
 _WOMENS_HAIR = ("bun", "knot", "braid", "kerchief")
 _BOYS_AGE = {"curly": 12, "tousled": 15}
 _GROWN_UP = 18
-_GROWTH = 0.03          # how much of an adult's height is added in every year before that
+_GROWTH = 0.04          # how much of an adult's height is added in every year before that
 
 
 @dataclass(frozen=True)

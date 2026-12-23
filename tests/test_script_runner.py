@@ -226,7 +226,9 @@ def test_items_xp_and_healing(play, world):
     run(play, {"heal": "full"})
     assert player.hp == player.max_hp
     run(play, {"give_xp": player.xp_to_next})
-    assert player.level == 2 and play.scene._toasts._waiting[-1].text == "Level 2!"
+    news = [toast.text for toast in play.scene._toasts._waiting]
+    assert player.level == 2 and "Level 2!" in news
+    assert len(news) > news.index("Level 2!") + 1           # the skill that comes with it
 
 
 def test_screen_effects_play_out_and_leave_no_trace(play, world):

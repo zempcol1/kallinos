@@ -335,8 +335,8 @@ def character(look: Look, direction: str = "down", frame: int = 0,
         coiffures.hydria(model, z)
     tall = look.stature if stature is None else stature
     model.resize(tall, 1 + _HEAD_GROWTH * (tall - 1), _NECK)
-    room = max(_HEADROOM.get(look.hair_style, 0), _HEADROOM.get(look.carries, 0),
-               math.ceil(SIZE[1] * (tall - 1)))
+    room = max(_HEADROOM.get(look.hair_style, 0), _HEADROOM.get(look.carries, 0)) \
+        + max(0, math.ceil(SIZE[1] * (tall - 1)))
     pic = model.render(direction, (SIZE[0], SIZE[1] + room), _ramps(look))
     contour(pic)
     return pic.surface()

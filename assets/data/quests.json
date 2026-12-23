@@ -7,7 +7,7 @@
       "stages": [
         {"text": "Speak with Elder Theron inside the temple.", "done": {"flag": "theron_told"}}
       ],
-      "reward": {"xp": 5}
+      "reward": {"xp": 20}
     }
   ]
 }

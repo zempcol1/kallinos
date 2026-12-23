@@ -16,7 +16,7 @@ import pytest
 import settings as s
 from entities.player import Player
 from story import load_story
-from systems import audio, content
+from systems import audio, content, progression
 from systems.actions import Action, Move
 from systems.battle import ENEMY, PLAYER, Battle
 from systems.conditions import validate
@@ -119,6 +119,13 @@ def test_combat_tables():
     assert since[0] == 1 and since[-1] <= rules["levels"]["max"]
     assert list(since) == sorted(set(since))
     assert list(tall) == sorted(set(tall)), "he never shrinks, and every step shows"
+
+
+def test_the_first_level_comes_early():
+    """The frog and the Elder's summons are enough to grow for the first time."""
+    first_steps = content.enemies()["vatrachos"]["xp_reward"] \
+        + content.quests()["elders_summons"]["reward"]["xp"]
+    assert first_steps >= progression.xp_to_next(1)
 
 
 def test_quests_can_start_and_end():

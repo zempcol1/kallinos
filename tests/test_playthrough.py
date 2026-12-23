@@ -188,8 +188,10 @@ def test_tutorial_from_title_to_village(play):
     assert play.scene._quests.active and not play.scene.get_npc("elder_theron").visible
     leave_for(play, "temple")
     assert session.current_map == "temple"
+    boy = player.stature
     talk_to(play, "elder_theron")
-    assert not play.scene._quests.active and player.xp == 15
+    assert not play.scene._quests.active and player.level == 2
+    assert player.stature > boy                             # he has grown, before Athena herself
     leave_for(play, "village")
     assert session.current_map == "village" and session.current_spawn == "temple"
     assert play.scene.get_npc("elder_theron") is None
@@ -209,7 +211,7 @@ def test_tutorial_from_title_to_village(play):
     play.wait_for("Exploration")
     assert play.game.session.current_map == "village"
     assert play.player is not player
-    assert play.player.xp == 15 and play.player.inventory.weapon["id"] == "olive_branch"
+    assert play.player.level == 2 and play.player.inventory.weapon["id"] == "olive_branch"
 
 
 def test_defeat_then_retry_restores_the_checkpoint(play):

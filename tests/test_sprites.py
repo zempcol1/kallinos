@@ -19,13 +19,14 @@ from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_dress import OUTFITS
 from systems.sprites.portrait_hair import HAIR
 from systems.sprites.portraits import FACES, LIDS, MOUTHS, PORTRAIT_SCALE
+from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS
 from ui.widgets import font, wrap_text
 
 # One sensible size per object type, as used in the maps
 OBJECT_SIZES = {"house": (7, 4), "temple": (7, 6), "stone_wall": (8, 3), "well": (2, 2),
                 "amphorae": (1, 1), "olive_tree": (3, 3), "cypress": (2, 4),
-                "plane_tree": (6, 6), "aleppo_pine": (4, 5), "fig_tree": (3, 3),
+                "plane_tree": (7, 8), "aleppo_pine": (4, 5), "fig_tree": (3, 3),
                 "bush": (1, 1), "boulder": (2, 2), "sign": (1, 1), "notice_board": (2, 2),
                 "doorway": (1, 2), "rug": (3, 2), "bed": (1, 2), "table": (2, 1),
                 "stool": (1, 1), "hearth": (2, 2), "shelf": (2, 2), "loom": (2, 2),
@@ -131,6 +132,13 @@ def test_ground_types_draw(tile_id):
     for surround in ((False,) * 8, (True,) * 8, (True, False, False, True) * 2):
         for roll in range(5):
             assert kind.draw(surround, roll).get_size() == (s.TILE, s.TILE)
+
+
+@pytest.mark.parametrize("kind", sorted(SCATTER))
+def test_scatter_draws_small_and_never_the_same_twice(kind):
+    pieces = [scatter(kind, variant) for variant in range(SCATTER[kind])]
+    assert all(has_pixels(piece) and piece.get_width() <= s.TILE for piece in pieces)
+    assert len({pygame.image.tobytes(piece, "RGBA") for piece in pieces}) == len(pieces)
 
 
 def test_tiles_icons_and_scenes():

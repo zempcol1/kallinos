@@ -9,7 +9,7 @@ import pygame
 
 import settings as s
 from systems.sprites import (
-    furniture, house, nature, sanctuary, structures, temple, village,
+    furniture, house, nature, sanctuary, structures, temple, trees, village,
 )
 
 # Layers, bottom to top
@@ -134,8 +134,8 @@ OBJECT_TYPES: dict[str, ObjectType] = {
                              nature.tree_shadow, see_through=True),
     "cypress": ObjectType(nature.cypress, SORTED, nature.cypress_footprint,
                           nature.cypress_shadow, see_through=True),
-    "plane_tree": ObjectType(nature.plane_tree, SORTED, nature.plane_tree_footprint,
-                             nature.tree_shadow, see_through=True),
+    "plane_tree": ObjectType(trees.plane_tree, SORTED, trees.plane_tree_footprint,
+                             see_through=True, pixel=1, foot="litter"),
     "aleppo_pine": ObjectType(nature.aleppo_pine, SORTED, nature.aleppo_pine_footprint,
                               nature.pine_shadow, see_through=True),
     "fig_tree": ObjectType(nature.fig_tree, SORTED, nature.fig_tree_footprint,

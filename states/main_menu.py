@@ -13,7 +13,9 @@ from game.session import GameSession
 from game.state_machine import State
 from systems import controls, save
 from systems.sprites import laurel, title
+from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import lerp
+from systems.sprites.skies import FOOT
 from ui.effects import draw_leaves, draw_veil, ease_out
 from ui.menu import Menu
 from ui.widgets import (
@@ -27,8 +29,9 @@ if TYPE_CHECKING:
 class MainMenu(State):
     """Aegean sunset with a gilded logo and New Game / Continue / Quit.
 
-    The scene is painted at the world's pixel size and animated (stars,
-    clouds, gulls, sea glitter, golden motes from Athena's olive). The intro
+    The scene (``sprites/title.py``) is mostly still; a few things in it move
+    slowly: clouds, a ship, waves that glint, gulls, the ends of the boy's
+    headband, leaves and golden motes from Athena's olive. The intro
     fades in, the logo drops into place and the menu appears; any key skips
     the intro. New Game and Continue (the newest save) fade to black before
     the game starts; with a save around, the cursor starts on Continue.
@@ -58,21 +61,28 @@ class MainMenu(State):
     SUBTITLE = "R I S E   O F   A   M O R T A L"
     GREEK_NAME = "Κ  Α  Λ  Λ  Ι  Ν  Ο  Σ"
 
-    # The scene is mostly still: slow drifts and the occasional visitor.
-    # (y, length, speed px/ms, start x) for drifting clouds, logical pixels
-    CLOUDS = [(30, 70, 0.0003, 10), (48, 46, 0.0004, 150), (66, 92, 0.0002, 60),
-              (82, 38, 0.0005, 200), (96, 60, 0.0003, 120)]
+    # Slow drifts and the occasional visitor. Distances in px, speeds in px per ms
+    LOGO = "KALLINOS"
+    CLOUDS = [(226, 0.0011, 560), (250, 0.0016, 400), (190, 0.0008, 150), (266, 0.0013, 690),
+              (118, 0.0006, 800)]      # (y of the flat foot, speed, x at the start)
+    SHIP_WAY = (-40, 640)              # from behind the rock to behind the cape
+    SHIP_START, SHIP_SPEED, SHIP_Y = 470, 0.0014, title.HORIZON + 5
     GULL_EVERY_MS = 60000              # a pair of gulls glides across now and then
-    GULL_SPEED = 0.016                 # logical px per ms
-    GULL_PAIR = [(0, 46), (14, 41)]    # (x offset, y) of each gull
+    GULL_SPEED = 0.03
+    GULL_PAIR = [(0, 186), (27, 175)]  # (x offset, y) of each gull
+    GULL_BEAT_MS = 170
+    STARLIGHT = (255, 240, 222)
     STAR_TWINKLE_MS = 2600
-    MOTES = 3
+    MOTES = 6
+    MOTE = ((0, 0, 1), (1, 0, 0.35), (-1, 0, 0.35), (0, 1, 0.35), (0, -1, 0.35))
     MOTE_RISE_MS = 9000
+    MOTE_BOX = (30, 330, 200, 210)     # left, bottom, width, height: the olive's crown
     LEAVES = 8                         # from Athena's olive, on the evening wind
     LEAF_FALL_MS = 15000
-    LEAF_COLORS = ((98, 78, 92), (214, 142, 96), (128, 96, 96))
-    KEY_BAND = pygame.Rect(0, s.SCREEN_HEIGHT - 56, s.SCREEN_WIDTH, 18)
+    LEAF_COLORS = ((98, 88, 92), (214, 152, 102), (128, 112, 92))
+    BAND_MS = 230                      # one of the pictures of the headband in the wind
     SPARKLE_MS = 2200                  # a glint on the water slowly brightens and dims
+    KEY_BAND = pygame.Rect(0, s.SCREEN_HEIGHT - 56, s.SCREEN_WIDTH, 18)
 
     def __init__(self, game: Game) -> None:
         super().__init__(game)
@@ -82,8 +92,8 @@ class MainMenu(State):
         self._leave_to: Callable[[], None] = game.new_game
         self._saved: save.SaveSlot | None = None       # what Continue would load
         self._notice_at = self.NEVER
-        self._canvas = pygame.Surface((title.WIDTH, title.HEIGHT))
-        self._scaled = pygame.Surface((title.WIDTH * s.SCALE, title.HEIGHT * s.SCALE))
+        self._still = pygame.Surface((s.SCREEN_WIDTH, s.SCREEN_HEIGHT))    # see _compose
+        self._still_at: tuple[int, ...] = ()
 
     def enter(self, params: dict | None = None) -> None:
         self.game.audio.play_music("title")
@@ -145,64 +155,87 @@ class MainMenu(State):
 
     # ── Scene ────────────────────────────────────────────────────────────────
 
-    def _paint_scene(self) -> None:
+    def _paint_scene(self, surface: pygame.Surface) -> None:
         t = self._time
-        canvas = self._canvas
-        canvas.blit(title.sky(), (0, 0))
+        left, right = self.SHIP_WAY
+        drifted = [round(left + (self.SHIP_START - left + t * self.SHIP_SPEED) % (right - left))]
+        for i, (_, speed, start) in enumerate(self.CLOUDS):
+            length = title.drifting_cloud(i).get_width()
+            drifted.append(round((start + t * speed) % (s.SCREEN_WIDTH + length)) - length)
+        if self._still_at != tuple(drifted):
+            self._still_at = tuple(drifted)
+            self._compose(*drifted)
+        surface.blit(self._still, (0, 0))
         for i, (x, y, phase) in enumerate(title.stars()):
-            glow = 0.55 + (0.4 * math.sin(t / self.STAR_TWINKLE_MS + phase) if i % 5 == 0 else 0)
-            canvas.set_at((x, y), lerp(canvas.get_at((x, y)), (255, 246, 222), glow))
-        for i, (y, length, speed, start) in enumerate(self.CLOUDS):
-            x = (start + t * speed) % (title.WIDTH + length) - length
-            canvas.blit(title.cloud(length, i), (round(x), y))
-        canvas.blit(title.islands(), (0, 0))
-        canvas.blit(title.sea(), (0, title.HORIZON))
-        self._paint_glitter(canvas, t)
-        canvas.blit(title.headland(), (0, 0))
-        flight = t % self.GULL_EVERY_MS
-        for i, (dx, y) in enumerate(self.GULL_PAIR):
-            x = flight * self.GULL_SPEED - 20 - dx
-            if -6 < x < title.WIDTH:
-                bob = round(math.sin(t / 1100 + i * 2))
-                flapping = int(t // 260 + i * 3) % 8 < 2   # long glides, a few wingbeats
-                canvas.blit(title.gull(0 if flapping else 1), (round(x), y + bob))
-        canvas.blit(title.foreground(), (0, 0))
-        self._paint_motes(canvas, t)
-        draw_leaves(canvas, t, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
+            if i % 5 == 0:
+                glow = 0.5 + 0.4 * math.sin(t / self.STAR_TWINKLE_MS + phase)
+                surface.set_at((x, y), lerp(surface.get_at((x, y)), self.STARLIGHT, glow))
+        for glint in title.glints():
+            glow = math.sin(t / self.SPARKLE_MS + glint.phase)
+            if glow > 0.35:
+                surface.fill(lerp(title.FIRE.mid, title.FIRE.glow, glow),
+                             (glint.left, glint.y, glint.width, 1))
+        self._paint_gulls(surface, t)
+        surface.blit(title.boy(int(t / self.BAND_MS) % title.BOY_FRAMES), title.BOY)
+        self._paint_motes(surface, t)
+        draw_leaves(surface, t, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
                     colors=self.LEAF_COLORS)
-        pygame.transform.scale(canvas, self._scaled.get_size(), self._scaled)
 
-    def _paint_glitter(self, canvas: pygame.Surface, t: float) -> None:
-        """The sun path itself is still (baked into the sea); a few spots glint slowly."""
-        for x, y, w, phase in title.sparkles():
-            glow = math.sin(t / self.SPARKLE_MS + phase)
-            if glow > 0.3:
-                color = lerp(title.GLINT, title.SUN_CORE, glow)
-                pygame.draw.line(canvas, color, (x - w // 2, y), (x + w // 2, y))
+    def _compose(self, ship_x: int, *cloud_x: int) -> None:
+        """Lay the layers over each other; only when something has drifted on by a pixel."""
+        still = self._still
+        still.blit(title.sky(), (0, 0))
+        for x, y, phase in title.stars():
+            still.set_at((x, y), lerp(still.get_at((x, y)), self.STARLIGHT,
+                                      0.3 + 0.2 * math.sin(phase)))
+        for i, x in enumerate(cloud_x):
+            picture = title.drifting_cloud(i)
+            foot = self.CLOUDS[i][0] + FOOT
+            still.blit(picture, picture.get_rect(bottomleft=(x, foot)))
+        shore = title.far_shore()
+        still.blit(shore, shore.get_rect(bottomleft=(0, title.HORIZON + 1)))
+        still.blit(title.sea(), (0, title.HORIZON))
+        still.blit(title.ship(), title.ship().get_rect(midbottom=(ship_x, self.SHIP_Y)))
+        for layer, place in (title.headland(), title.foreground()):
+            still.blit(layer, place)
+        draw_fade_strip(still, pygame.Rect(0, 0, s.SCREEN_WIDTH, 200), alpha=70)
+        draw_fade_strip(still, pygame.Rect(0, 330, s.SCREEN_WIDTH, s.SCREEN_HEIGHT - 330),
+                        alpha=105, fade_down=False)
 
-    def _paint_motes(self, canvas: pygame.Surface, t: float) -> None:
+    def _paint_gulls(self, surface: pygame.Surface, t: float) -> None:
+        """They pass behind the olive, so that part of it is drawn again over them."""
+        near, (near_x, near_y) = title.foreground()
+        flight = t % self.GULL_EVERY_MS * self.GULL_SPEED - 20
+        for i, (dx, y) in enumerate(self.GULL_PAIR):
+            beat = int(t // self.GULL_BEAT_MS + i * 5) % 18         # long glides, a few wingbeats
+            bird = title.gull((0, 1, 2, 1)[beat % 4] if beat < 8 else 1)
+            x = round(flight - dx)
+            if -bird.get_width() < x < s.SCREEN_WIDTH:
+                place = surface.blit(bird, (x, y + round(3 * math.sin(t / 1700 + i * 2))))
+                surface.blit(near, place, place.move(-near_x, -near_y))
+
+    def _paint_motes(self, surface: pygame.Surface, t: float) -> None:
         """Golden motes rising from Athena's olive, a hint of what is to come."""
+        left, bottom, width, height = self.MOTE_BOX
         for i in range(self.MOTES):
             life = (t / self.MOTE_RISE_MS + i / self.MOTES) % 1.0
-            x = 14 + (i * 29) % 78 + math.sin(life * math.tau + i) * 3
-            y = 112 - life * 70
-            brightness = math.sin(life * math.pi)
-            if 0 <= x < title.WIDTH and 0 <= y < title.HEIGHT:
-                under = canvas.get_at((round(x), round(y)))
-                canvas.set_at((round(x), round(y)), lerp(under, s.COLOR_TITLE_GOLD, brightness))
+            x = round(left + (i * 0.618 % 1) * width + 7 * math.sin(life * math.tau + i))
+            y = round(bottom - life * height)
+            glow = math.sin(life * math.pi)
+            for dx, dy, share in self.MOTE:
+                under = surface.get_at((x + dx, y + dy))
+                surface.set_at((x + dx, y + dy), lerp(under, s.COLOR_TITLE_GOLD, glow * share))
 
     # ── Rendering ────────────────────────────────────────────────────────────
 
     def render(self, surface: pygame.Surface) -> None:
-        self._paint_scene()
-        surface.blit(self._scaled, (0, 0))
-        draw_fade_strip(surface, pygame.Rect(0, 0, s.SCREEN_WIDTH, 220), alpha=110)
-        draw_fade_strip(surface, pygame.Rect(0, 300, s.SCREEN_WIDTH, s.SCREEN_HEIGHT - 300),
-                        alpha=190, fade_down=False)
-
+        self._paint_scene(surface)
         self._render_logo(surface)
         menu_alpha = ease_out((self._time - self.MENU_DELAY_MS) / self.MENU_FADE_MS)
-        if menu_alpha > 0:
+        if menu_alpha >= 1:
+            self._render_menu(surface)
+            self._render_footer(surface)
+        elif menu_alpha > 0:
             layer = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
             self._render_menu(layer)
             self._render_footer(layer)
@@ -221,7 +254,7 @@ class MainMenu(State):
         if progress <= 0:
             return
         cx = s.SCREEN_WIDTH // 2
-        logo = title.logo()
+        logo = gilded(self.LOGO)
         rect = logo.get_rect(center=(cx, self.LOGO_Y - round((1 - progress) * 24)))
         if progress < 1:
             logo = logo.copy()
@@ -236,7 +269,7 @@ class MainMenu(State):
             pygame.draw.polygon(band, (255, 255, 255, 150),
                                 [(band_x, 0), (band_x + 26, 0),
                                  (band_x - 14, rect.h), (band_x - 40, rect.h)])
-            band.blit(title.logo_silhouette(), (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+            band.blit(letter_faces(self.LOGO), (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
             surface.blit(band, rect)
 
         # Greek name above, subtitle with ornaments below

@@ -24,7 +24,7 @@ import pygame
 import settings as s
 from systems.sprites.ground import Ground, paint_ground
 from systems.sprites.paint import (
-    SHADOW_TINT, Array, Shape, blur, distance, fractal, in_shade, noise, polygon, rng,
+    SHADOW_TINT, Array, Shape, blur, distance, enlarge, fractal, in_shade, noise, polygon, rng,
 )
 from systems.sprites.palette import smooth
 from systems.sprites.scatter import SCATTER, scatter
@@ -49,6 +49,7 @@ LOW = 30                                # px: things up to this height lie in le
 LEAF_SHADE = 0.7                        # ...this deep
 LITTER = {"litter": "leaf_litter", "needles": "needles"}   # a tree's foot: what it drops
 LITTER_REACH = 2.6                      # tiles around a trunk where leaves lie
+COARSE = 4                              # px between the measured spots of a shoreline
 GROUND_KEYS = ("name", "width", "height", "ground", "paths", "yards", "sea")   # what it is made of
 
 
@@ -188,17 +189,20 @@ def sea_of(layout: str) -> Sea | None:
     if not waters:
         return None
     xs, ys = zip(*(point for points in waters for point in points))
-    beach = 2 * BEACH + SHORE_SWING
+    beach = int(1.6 * BEACH) + SHORE_SWING
     window = pygame.Rect(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)) \
         .inflate(2 * beach, 2 * beach).clip(whole)
     if not window:
         return None
-    here, reach = window.size[::-1], WATER[-1][0]
+    # The drawn line is smooth, so it is enough to measure every few px and fill in between
+    here, reach = (window.h // COARSE + 2, window.w // COARSE + 2), WATER[-1][0]
     depth = np.full(here, -float(reach))
     for points in waters:
-        points = [(x - window.x, y - window.y) for x, y in points]
-        away = distance(here, [*points, points[0]], reach)
+        points = [((x - window.x) / COARSE + 0.5, (y - window.y) / COARSE + 0.5)
+                  for x, y in points]
+        away = distance(here, [*points, points[0]], reach / COARSE) * COARSE
         depth = np.maximum(depth, np.where(polygon(here, points), away, -away))
+    depth = enlarge(depth, COARSE, window.size[::-1])
     rocks = [(x * s.TILE - window.x, y * s.TILE - window.y, half * s.TILE)
              for water in data["sea"] for x, y, half in water.get("rocks", ())]
     return Sea(window.x, window.y, bend_shore(depth, data["name"]), rocks)
@@ -273,20 +277,24 @@ class Terrain:
         away = np.hypot((x - center.x) / 1.25, y - center.y)
         self._litter[area][away < LITTER_REACH * s.TILE] = 1 + list(LITTER).index(thing.foot)
         pool = np.clip(1.4 - np.hypot(x - center.x, (y - center.y - 10) * 1.9) / reach, 0, 1)
-        pool = _leaf_tones(pool, self._leaves[area])
+        pool = _leaf_tones(pool, self._leaves(area))
         self._leafy[area] = np.maximum(self._leafy[area], pool)
         self._crowns[area] = np.maximum(self._crowns[area], pool)
 
     @functools.cached_property
-    def _leaves(self) -> Array:
-        """Clusters of leaves over the whole map: 0 where they are thickest, 1 in the gaps.
+    def _clusters(self) -> tuple[Array, Array]:
+        """Clusters of leaves over the whole map, and the limits that 1/32 more of it reach."""
+        clusters = sum(noise(self.shape, size, f"leaves {size}", self._seed) * share
+                       for size, share in ((3, 0.3), (6, 0.34), (14, 0.36)))
+        return clusters, np.quantile(clusters[::3, ::3], np.linspace(0, 1, 33))
+
+    def _leaves(self, area: tuple) -> Array:
+        """Leaves over a part of the map: 0 where they are thickest, 1 in the gaps.
 
         Every value is as common as any other, so a limit is also a share of the ground.
         """
-        clusters = sum(noise(self.shape, size, f"leaves {size}", self._seed) * share
-                       for size, share in ((3, 0.3), (6, 0.34), (14, 0.36)))
-        shares = np.linspace(0, 1, 33)
-        return np.interp(clusters, np.quantile(clusters[::3, ::3], shares), shares)
+        clusters, limits = self._clusters
+        return np.interp(clusters[area], limits, np.linspace(0, 1, 33))
 
     def _cast_outline(self, thing: Standing) -> None:
         """The outline of an upright thing, laid down on the ground row by row."""
@@ -319,7 +327,7 @@ class Terrain:
         value = np.where(where[part], amount[part] if np.ndim(amount) else amount, 0)
         shade = self._shade
         if leafy:
-            shade, value = self._leafy, _leaf_tones(value, self._leaves[y, left:right])
+            shade, value = self._leafy, _leaf_tones(value, self._leaves(np.s_[y, left:right]))
         shade[y, left:right] = np.maximum(shade[y, left:right], value)
 
     def leaf_shade(self, thing: Standing) -> Array | None:
@@ -340,8 +348,10 @@ class Terrain:
         shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
         shade = np.maximum(shade, self._leafy)
         self._darkness = shade
-        color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
-        pixels = np.clip(color, 0, 255).astype(np.uint8)
+        pixels = np.clip(self._ground.color, 0, 255).astype(np.uint8)
+        dark = shade > 0
+        color = self._ground.color[dark] * (1 - shade[dark][:, None] * (1 - np.array(SHADOW_TINT)))
+        pixels[dark] = np.clip(color, 0, 255)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
         self._grow(surface, shade)
         return surface.convert() if pygame.display.get_surface() else surface
@@ -363,9 +373,11 @@ class Terrain:
         bloom = fractal(self.shape, 75, "bloom", self._seed)
         rocky = fractal(self.shape, 90, "rocky", self._seed)
         height, width = self.shape
-        for y in range(4, height, GROWTH_STEP - 4):
-            for x in range(4, width, GROWTH_STEP):
-                roll, shift_x, shift_y, pick = dice.random(4)
+        rows, columns = range(4, height, GROWTH_STEP - 4), range(4, width, GROWTH_STEP)
+        rolls = iter(dice.random((len(rows) * len(columns), 4)).tolist())
+        for y in rows:
+            for x in columns:
+                roll, shift_x, shift_y, pick = next(rolls)
                 px = min(width - 1, int(x + (shift_x - 0.5) * GROWTH_STEP * 1.6))
                 py = min(height - 1, int(y + (shift_y - 0.5) * GROWTH_STEP * 1.4))
                 kind = self._what_grows(max(0, py), max(0, px), roll, lush, bloom, rocky)

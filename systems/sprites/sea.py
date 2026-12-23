@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from systems.sprites.paint import (
-    SHADOW_TINT, Array, Picture, Shape, fractal, grid, grow, light, mix, noise, rng, speckle, tones,
+    SHADOW_TINT, Array, Picture, Shape, enlarge, fractal, grid, grow, light, mix,
+    noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
 from systems.sprites.plants import block, paint_rock
@@ -46,8 +47,9 @@ SWASH = 3.4                             # how far the water's edge creeps in and
 ROCK_REACH = 12                         # px around a rock where the water knows it is there
 FAR = 999.0
 SWELL = 13                              # px from one ripple to the next
-FRAMES = 12
-FRAME_MS = 230
+COARSE = 4
+FRAMES = 10
+FRAME_MS = 270
 
 MID, DARK, LIGHT, SPARK = range(4)      # how the light falls on a bit of water
 
@@ -69,10 +71,17 @@ class Sea:
         return slice(self.top, self.top + height), slice(self.left, self.left + width)
 
 
+def _broad(shape: Shape, cell: float | tuple[float, float], *seed: object) -> Array:
+    """:func:`fractal` for wide hills: measured every few px only, which is much quicker."""
+    tall, wide = cell if isinstance(cell, tuple) else (cell, cell)
+    small = (shape[0] // COARSE + 2, shape[1] // COARSE + 2)
+    return enlarge(fractal(small, (tall / COARSE, wide / COARSE), *seed), COARSE, shape)
+
+
 def bend_shore(depth: Array, seed: str) -> Array:
     """Give a drawn shoreline its small bays and tongues."""
     shape = depth.shape
-    swing = 0.75 * (fractal(shape, 46, "shore", seed, octaves=2) - 0.5) \
+    swing = 0.75 * (_broad(shape, 46, "shore", seed) - 0.5) \
         + 0.25 * (noise(shape, 9, "shore edge", seed) - 0.5)
     return depth + swing * 2 * SHORE_SWING
 
@@ -83,10 +92,10 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
     """The sand with its pebbles and weed, and how far (px) inside the sand every spot lies."""
     shape = depth.shape
     land = -depth
-    broad = BEACH * (0.5 + fractal(shape, 100, "broad", seed))
-    inside = broad - land + 14 * (fractal(shape, 24, "dunes", seed) - 0.5)
+    broad = BEACH * (0.5 + _broad(shape, 100, "broad", seed))
+    inside = broad - land + 14 * (_broad(shape, 24, "dunes", seed) - 0.5)
     dips = 2.6 * fractal(shape, (13, 9), "sand", seed) + 0.7 * noise(shape, 3, "grit", seed)
-    hills = fractal(shape, 44, "sand hills", seed) - 0.5
+    hills = _broad(shape, 44, "sand hills", seed) - 0.5
     grain = speckle(shape, "sand", seed)
     brightness = light(dips) - 0.16 + 0.34 * hills
     color = tones(brightness, SAND, grain, 0.05, steps=13)
@@ -97,7 +106,7 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
     share = np.where(land < reach, 1.0, np.where(land < reach + 4, 0.45, 0))
     color = mix(color, wet, share * np.where(land > -7, 1.0, 0.25))
 
-    patches = np.clip((fractal(shape, 38, "shingle", seed) - 0.42) * 5, 0, 1)
+    patches = np.clip((_broad(shape, 38, "shingle", seed) - 0.42) * 5, 0, 1)
     berm = np.exp(-((land - 36) / 13) ** 2)
     edge = np.exp(-((land - 2) / 13) ** 2)
     color = _pebbles(color, np.clip(0.05 + (0.95 * berm + 0.85 * edge + 0.12) * patches, 0, 0.95)
@@ -108,8 +117,6 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
 def _pebbles(ground: Array, density: Array, land: Array, seed: str, cell: int = 6) -> Array:
     """Small round stones pressed into the sand, each with its own color and a lit side."""
     shape = density.shape
-    y, x = grid(shape)
-    row, column = (y // cell).astype(int), (x // cell).astype(int)
     rows, columns = shape[0] // cell + 3, shape[1] // cell + 3
     dice = rng("pebbles", seed)
     center_y = (np.arange(rows)[:, None] - 1 + 0.2 + 0.6 * dice.random((rows, columns))) * cell
@@ -117,19 +124,24 @@ def _pebbles(ground: Array, density: Array, land: Array, seed: str, cell: int = 
     size = 1.3 + 2.7 * dice.random((rows, columns)) ** 2.2
     there = density[np.clip(center_y.astype(int), 0, shape[0] - 1),
                     np.clip(center_x.astype(int), 0, shape[1] - 1)] > dice.random((rows, columns))
-    size = np.where(there, size, -9)
     kind = dice.choice(len(PEBBLES), (rows, columns), p=(0.42, 0.22, 0.22, 0.14))
-    height, shadow, owner = np.zeros(shape), np.zeros(shape, bool), np.zeros(shape, int)
-    for dy in (0, 1, 2):
-        for dx in (0, 1, 2):
-            r, c = row + dy, column + dx
-            from_y, from_x, radius = y - center_y[r, c], x - center_x[r, c], size[r, c]
-            bulge = 1 - np.hypot(from_y * 1.25, from_x) / np.abs(radius)
-            bulge = np.where(radius > 0, bulge, -1)
-            higher = bulge > height
-            height = np.where(higher, bulge, height)
-            owner = np.where(higher, kind[r, c], owner)
-            shadow |= (radius > 1.4) & (np.hypot((from_y - 1) * 1.25, from_x - 1) < radius)
+    height, shadow = np.zeros(shape), np.zeros(shape, bool)
+    owner = np.zeros(shape, np.int8)
+    reach = int(size.max()) + 2
+    dy, dx = np.mgrid[-reach:reach + 1, -reach:reach + 1]
+    for row, column in zip(*np.nonzero(there)):
+        cy, cx, radius = center_y[row, column], center_x[row, column], size[row, column]
+        top, left = int(cy) - reach, int(cx) - reach
+        if min(top, left) < 0 or top + len(dy) > shape[0] or left + len(dx) > shape[1]:
+            continue
+        here = np.s_[top:top + len(dy), left:left + len(dx)]
+        from_y, from_x = dy + 0.5 - cy % 1, dx + 0.5 - cx % 1
+        bulge = 1 - np.sqrt((from_y * 1.25) ** 2 + from_x ** 2) / radius
+        higher = bulge > height[here]
+        height[here][higher] = bulge[higher]
+        owner[here][higher] = kind[row, column]
+        if radius > 1.4:
+            shadow[here] |= ((from_y - 1) * 1.25) ** 2 + (from_x - 1) ** 2 < radius ** 2
     stones = height > 0.05
     lit = light(np.sqrt(height) * 2.4) - 0.1
     ground = mix(ground, (74, 58, 56), np.where(shadow & ~stones, 0.34, 0))
@@ -142,8 +154,8 @@ def _pebbles(ground: Array, density: Array, land: Array, seed: str, cell: int = 
 def _wrack(ground: Array, land: Array, inside: Array, seed: str) -> Array:
     """The line of dry seagrass along the last high water: thin here, a thick mat there."""
     shape = land.shape
-    line = WRACK_LINE + 18 * (fractal(shape, 60, "wrack", seed, octaves=2) - 0.5)
-    mats = np.clip((fractal(shape, 22, "mats", seed) - 0.45) * 5, 0, 1)
+    line = WRACK_LINE + 18 * (_broad(shape, 60, "wrack", seed) - 0.5)
+    mats = np.clip((_broad(shape, 22, "mats", seed) - 0.45) * 5, 0, 1)
     off = land - line
     tufts = 0.6 * noise(shape, 4, "tufts", seed) + 0.4 * noise(shape, 2.2, "strands", seed)
     body = (tufts - 0.44) * 13 * mats - np.abs(off) * (0.7 - 0.36 * mats)
@@ -161,7 +173,7 @@ def _wrack(ground: Array, land: Array, inside: Array, seed: str) -> Array:
 # ── The water ────────────────────────────────────────────────────────────────
 
 def paint_water(sea: Sea, bed: Array, shade: Array, seed: str) -> list[Array]:
-    """The water in ``FRAMES`` pictures (h, w, 4), clear where the beach stays dry.
+    """The water in ``FRAMES`` pictures of packed RGBA pixels, clear where the beach stays dry.
 
     ``bed`` is the ground of the sea's window and ``shade`` how deep it lies in shadow.
     """
@@ -169,44 +181,57 @@ def paint_water(sea: Sea, bed: Array, shade: Array, seed: str) -> list[Array]:
     rocks, away = _rocks(shape, sea.rocks, seed)
     water = np.flatnonzero(depth > -SWASH - 1)
     still = _still_water(depth, away, bed, seed)
-    dark = shade[..., None] * (1 - np.array(SHADOW_TINT))
-    looks = np.stack([mix(still, *look) for look in
-                      ((still, 0), (TROUGH, 0.17), (SKY_LIGHT, 0.27), (GLINT, 0.72))])
-    looks = (looks * (1 - 0.8 * dark)).astype(np.uint8).reshape(4, -1, 3)[:, water]
-    phase, look_of = _swell(depth, away, seed)
-    phase, strength = phase.ravel()[water], look_of.ravel()[water]
+    still = still.reshape(-1, 3)[water]
+    still *= 1 - 0.8 * shade.ravel()[water][:, None] * (1 - np.array(SHADOW_TINT))
+    looks = np.stack([_packed(still * (1 - share) + np.array(tone) * share) for tone, share in
+                      ((TROUGH, 0), (TROUGH, 0.17), (SKY_LIGHT, 0.27), (GLINT, 0.72))])
+    phase, strength = (field.ravel()[water] for field in _swell(depth, seed))
+    phase = phase.astype(np.intp)
 
     edge = np.flatnonzero((np.minimum(depth, away) < 34).ravel()[water])
     surf = _Surf(depth, away, water[edge], seed)
     stones = np.flatnonzero((away < 0) & (depth > 0))
+    stone_colors = _packed(rocks).ravel()[stones]
     order = np.arange(len(water))
     pictures = []
     for frame in range(FRAMES):
         time = frame / FRAMES
-        level = _LIGHT[strength, phase - np.uint8(round(time * 256) % 256)]
-        color = looks[level, order]
+        level = np.roll(_LIGHT, round(time * 256), axis=1)[strength, phase]
+        colors = looks[level, order]
         cover, foam = surf.at(time)
-        foam = foam[:, None]
-        color[edge] = color[edge] * (1 - foam) + np.array(FOAM) * foam
-        opaque = np.full(len(water), 255, np.uint8)
-        opaque[edge] = cover * 255
-        picture = np.zeros((shape[0] * shape[1], 4), np.uint8)
-        picture[water, :3], picture[water, 3] = color, opaque
-        picture[stones, :3], picture[stones, 3] = rocks.reshape(-1, 3)[stones], 255
-        pictures.append(picture.reshape(*shape, 4))
+        colors[edge] = _foamy(colors[edge], cover, foam)
+        picture = np.zeros(shape, np.uint32)
+        picture.ravel()[water] = colors
+        picture.ravel()[stones] = stone_colors
+        pictures.append(picture)
     return pictures
+
+
+def _packed(color: Array) -> Array:
+    """Colors as one number per pixel (r, g, b, 255 in memory), so that they move quickly."""
+    pixels = np.full((*color.shape[:-1], 4), 255, np.uint8)
+    pixels[..., :3] = color
+    return pixels.view(np.uint32)[..., 0]
+
+
+def _foamy(colors: Array, cover: Array, foam: Array) -> Array:
+    """Packed colors with foam on them, and see-through where no water covers them."""
+    pixels = colors[:, None].view(np.uint8).astype(float)
+    pixels[:, :3] += (np.array(FOAM) - pixels[:, :3]) * foam[:, None]
+    pixels[:, 3] = 255 * cover
+    return pixels.astype(np.uint8).view(np.uint32)[:, 0]
 
 
 def _still_water(depth: Array, away: Array, bed: Array, seed: str) -> Array:
     """The colors of the sea without any light on it: sand, seagrass and the blue beyond."""
     shape = depth.shape
-    swing = (fractal(shape, (48, 60), "deep", seed) - 0.5) * 1.1
+    swing = (_broad(shape, (48, 60), "deep", seed) - 0.5) * 1.1
     felt = np.clip(depth * (1 + swing), 0, 340)
     felt = np.round(felt / 13 + 0.5 * (noise(shape, (4, 9), "steps", seed) - 0.5)) * 13    # in flat tones
     stops = [at for at, _ in WATER]
     color = np.stack([np.interp(felt, stops, [tone[i] for _, tone in WATER]) for i in range(3)],
                      axis=-1)
-    meadow = fractal(shape, (44, 58), "seagrass", seed) + 0.12 * (noise(shape, 4, "tufts", seed) - 0.5)
+    meadow = _broad(shape, (44, 58), "seagrass", seed) + 0.12 * (noise(shape, 4, "tufts", seed) - 0.5)
     grown = np.clip((depth - 40) / 24, 0, 1) * np.clip((330 - depth) / 170, 0, 1)
     color = mix(color, SEAGRASS, np.where(meadow > 0.55, 0.52, np.where(meadow > 0.52, 0.26, 0)) * grown)
     color = mix(color, SEAGRASS, np.where((away > 0) & (away < 5), 0.4,
@@ -215,7 +240,7 @@ def _still_water(depth: Array, away: Array, bed: Array, seed: str) -> Array:
     return mix(bed, color, np.interp(depth, clear, hides))
 
 
-def _swell(depth: Array, away: Array, seed: str) -> tuple[Array, Array]:
+def _swell(depth: Array, seed: str) -> tuple[Array, Array]:
     """Where in the swell every pixel is (0 to 255), and which row of ``_LIGHT`` it follows."""
     shape = depth.shape
     y, _ = grid(shape)

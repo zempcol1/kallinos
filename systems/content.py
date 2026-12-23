@@ -72,7 +72,7 @@ def load_map(name: str) -> dict:
     """The map ``assets/data/maps/<name>.json``, complete if it is a section of another one.
 
     ``"section": {"of": <map>, "area": [x, y, w, h], "without": [ids]?}`` takes over the
-    ground, paths, objects and collisions of that part of the other map (not its people,
+    ground, paths, sea, objects and collisions of that part of the other map (not its people,
     doors or scripts). Everything the file adds is in its own coordinates, from the
     section's top-left corner.
     """
@@ -98,14 +98,20 @@ def _complete(data: dict) -> dict:
     for key in ("paths", "yards"):
         taken[key] = [{**way, "points": [[x - left, y - top] for x, y in way["points"]]}
                       for way in whole.get(key, [])] + data.get(key, [])
-    if any(x > left - SECTION_MARGIN and x < left + width + SECTION_MARGIN
-           and y > top - SECTION_MARGIN and y < top + height + SECTION_MARGIN
-           for water in whole.get("sea", ()) for x, y in water["points"]):
-        taken["sea"] = [_moved(water, left, top) for water in whole["sea"]]
+    sea = [_moved(water, left, top) for water in whole.get("sea", [])
+           if inside(_bounds(water))] + data.get("sea", [])
+    if sea:
+        taken["sea"] = sea
     for key in ("objects", "collisions"):
         taken[key] = [{**thing, "x": thing["x"] - left, "y": thing["y"] - top}
                       for thing in whole.get(key, []) if inside(thing)] + data.get(key, [])
     return {**data, **taken}
+
+
+def _bounds(water: dict) -> dict:
+    """The rectangle around a piece of sea."""
+    xs, ys = zip(*water["points"])
+    return {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs), "h": max(ys) - min(ys)}
 
 
 def _moved(water: dict, left: float, top: float) -> dict:

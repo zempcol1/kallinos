@@ -199,7 +199,7 @@ _FLOWERS: dict[str, tuple[Sequence[str], dict[str, tuple[int, int, int]], int, i
                 {"t": (202, 178, 128), "T": (166, 134, 92), "b": (116, 92, 62)}, 18, 7, DRY),
     "carrot": (("cCc", "bcb", ".b."),                               # umbels closed like nests
                {"c": (196, 182, 144), "C": (164, 146, 108), "b": (128, 106, 74)}, 19, 8, DRY),
-    "chicory": ((".c.", "cCc", ".c."), {"c": (158, 172, 204), "C": (120, 134, 176)}, 18, 6, GRASS),
+    "chicory": ((".c.", "cCc", ".c."), {"c": (160, 170, 192), "C": (124, 134, 164)}, 18, 6, GRASS),
     "yellow": (("y.", "Yy"), {"y": (214, 182, 88), "Y": (176, 142, 64)}, 13, 4, GRASS),
     "poppy": (("rR.", "RdR", ".s."),
               {"r": (214, 100, 66), "R": (184, 66, 50), "d": (74, 34, 42)}, 17, 7, GRASS),
@@ -255,7 +255,8 @@ def _tall_grass(variant: int) -> Picture:
         depth = i / (n - 1)                                         # 0 back, 1 front
         way = random.uniform(-1, 1)
         reach = height * (1 - 0.5 * depth) * (1 - 0.35 * abs(way) ** 1.8) * random.uniform(0.78, 1)
-        base = (foot + way * width * 0.2, pic.shape[0] - 0.5 - random.uniform(0, 1.5) * (1 - depth))
+        sunk = 0.5 + 2.2 * way * way + random.uniform(0, 1.5) * (1 - depth)
+        base = (foot + way * width * 0.24, pic.shape[0] - sunk)
         tip = (foot + (0.8 * way + lean) * width * 0.5, base[1] - reach)
         green = random.random() < 0.16 + 0.2 * depth
         _blade(pic, base, tip, random.uniform(0.3, 1.1), GRASS if green else GOLD,
@@ -279,9 +280,9 @@ def _thyme(variant: int) -> Picture:
     layer = Leaves(pic.shape, "thyme", variant)
     for side, size in ((-0.42, 0.62), (0.46, 0.56), (0.0, 0.7)):
         side += random.normal(0, 0.1)
-        layer.spray("oval", x + side * rx, y + 0.4 * abs(side) * ry, rx * size, ry * (0.6 + size / 2),
-                    2.8, low=0.22, high=0.74 - 0.2 * side, density=0.8, fill=0.8, droop=-0.9,
-                    shade=0.3, hue=0.2)
+        layer.spray("oval", x + side * rx, y + 0.4 * abs(side) * ry, rx * size,
+                    ry * (0.6 + size / 2), 2.8, low=0.24, high=0.84 - 0.2 * side, density=0.8,
+                    fill=0.8, droop=-0.9, shade=0.3, hue=0.2)
     layer.onto(pic, SCRUB, GRASS)
     for _ in range(int(random.integers(3, 9))):
         spot = (int(y + random.uniform(-0.9, 0.3) * ry), int(x + random.uniform(-0.75, 0.75) * rx))
@@ -363,13 +364,13 @@ def _needles(variant: int) -> Picture:
     pic = Picture(22, 12)
     random = rng("needles", variant)
     turn = random.uniform(-0.5, 0.5)
-    for _ in range(20):
+    for _ in range(14):
         x, y = random.normal(11, 4.2), random.normal(6.5, 2.2)
         angle = turn + random.normal(0, 0.7)
         dx, dy = 2.4 * math.cos(angle), 1.5 * math.sin(angle)
         ends = [(float(np.clip(x + side * dx, 0, 20)), float(np.clip(y + side * dy, 1, 11)))
                 for side in (-1, 1)]
-        _blade(pic, ends[0], ends[1], 0.1, LITTER, random.uniform(0.35, 0.95))
+        _blade(pic, ends[0], ends[1], 0.1, LITTER, random.uniform(0.2, 0.75))
     if variant % 3 == 0:
         x, y = int(random.integers(6, 14)), int(random.integers(4, 7))
         cone = from_grid([".lm.", "lmdm", "mdmd", ".dd."],

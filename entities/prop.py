@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pygame
 
 import settings as s
 from entities.reactions import Reactions
 from systems.sprites import ObjectType, light_pool, silhouette
+from systems.sprites.paint import in_shade
 
 if TYPE_CHECKING:
     from entities.player import Player
@@ -66,6 +68,10 @@ class Prop:
         if self.kind.frames == 1:
             return self._sprite
         return self.kind.draw(*self._draw_args, frame=self._frame, **self._options)
+
+    def set_in_shade(self, depth: np.ndarray) -> None:
+        """Lie in the shade of a tree from now on, ``depth`` (0 to 1) deep at each pixel."""
+        self._sprite = in_shade(self._sprite, depth)
 
     @property
     def _frame(self) -> int:

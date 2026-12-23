@@ -14,6 +14,7 @@ from story import Story
 from systems import content
 from systems.script_commands import Names
 from systems.script_runner import ScriptError, compile_script
+from systems.sprites.tiles import PLANK_ID      # quick to draw, unlike open ground
 
 NAMES = Names(npcs={"niko"}, props={"tree"}, zones={"zone"}, scripts={"intro"})
 
@@ -22,7 +23,7 @@ NAMES = Names(npcs={"niko"}, props={"tree"}, zones={"zone"}, scripts={"intro"})
 def world(monkeypatch) -> dict:
     """The room's map (``world["map"]``) and script file (``world["story"]``), to fill in."""
     room = {"name": "room", "script": "room", "width": 40, "height": 20, "player_start": [2, 2],
-            "ground": [[0] * 40 for _ in range(20)],
+            "ground": [[PLANK_ID] * 40 for _ in range(20)],
             "spawns": {"corner": {"x": 9, "y": 8, "facing": "left"}},
             "objects": [{"type": "boulder", "id": "rock", "x": 8, "y": 1, "w": 2, "h": 2}],
             "npcs": [{"id": "niko", "name": "Niko", "x": 5, "y": 5, "color": [200, 120, 80]}]}

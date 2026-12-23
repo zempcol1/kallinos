@@ -243,6 +243,9 @@ class TileMap:
                 self._terrain.stand(thing)
             for prop, thing in standing:
                 prop.foot = self._terrain.foot(thing)
+                shade = self._terrain.leaf_shade(thing)
+                if shade is not None:
+                    prop.set_in_shade(shade)
             painted = self._terrain.finish()
             painted.blit(ground, (0, 0))
             for thing in walls:

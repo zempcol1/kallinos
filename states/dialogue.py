@@ -275,4 +275,5 @@ class Dialogue(State):
         tab = name_surf.get_rect().inflate(24, 10)
         tab.midleft = midleft
         draw_panel(surface, tab, fill=self.NAME_TAB_FILL)
-        surface.blit(name_surf, name_surf.get_rect(center=tab.center))
+        below = font(self.TEXT_SIZE).scale + 1          # room for descenders that most names lack
+        surface.blit(name_surf, name_surf.get_rect(center=(tab.centerx, tab.centery + below)))

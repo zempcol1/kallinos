@@ -12,7 +12,7 @@
   ],
   "npcs": [
     {"id": "doros", "name": "Doros", "x": 12.8, "y": 9, "color": [82, 108, 150], "hair": [48, 36, 34],
-     "skin": [218, 172, 128], "hair_style": "short", "face": "worried", "trim": [226, 214, 184],
+     "skin": [218, 172, 128], "hair_style": "short", "age": 13, "face": "worried", "trim": [226, 214, 184],
      "dialogue": ["Don't look at me like that. Just go check!",
                   "And grab some figs from the tree first. In case you get hungry. Or hurt."]},
     {"id": "niko", "name": "Niko", "x": 15, "y": 9.8, "color": [206, 140, 62], "hair": [142, 62, 34],

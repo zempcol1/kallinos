@@ -1,6 +1,7 @@
-"""Levels: the XP curve, stat growth and which skills come with a level.
+"""Levels: the XP curve, how stats and the hero himself grow, which skills come with a level.
 
-The numbers live in ``combat.json`` ("levels") and ``skills.json`` (each
+The numbers live in ``combat.json`` ("levels"; its ``stature`` lists from which level on he is
+how tall, as a share of a grown-up) and ``skills.json`` (each
 skill's ``level``; skills without one are taught by the story).
 """
 
@@ -17,11 +18,15 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LevelUp:
-    """One level gained: ``stats`` maps a stat to its (old, new) value."""
+    """One level gained: ``stats`` maps a stat to its (old, new) value.
+
+    ``taller`` tells that he has grown so much that it shows on the map.
+    """
 
     level: int
     stats: dict[str, tuple[int, int]] = field(default_factory=dict)
     skills: list[str] = field(default_factory=list)
+    taller: bool = False
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,12 @@ def skills_at(level: int) -> list[str]:
     """The skill ids a level teaches."""
     return [skill_id for skill_id, skill in content.skills().items()
             if skill.get("level") == level]
+
+
+def stature(level: int) -> float:
+    """How tall the hero is at a level, as a share of a grown-up."""
+    steps = content.combat_rules()["levels"]["stature"]
+    return max(tall for since, tall in steps if level >= since)
 
 
 def xp_bars(player: Player, amount: int) -> list[XpBar]:
@@ -87,4 +98,5 @@ def _level_up(player: Player) -> LevelUp:
             changes[stat] = (old, old + gain)
     player.hp = player.max_hp
     learned = [skill_id for skill_id in skills_at(player.level) if player.learn_skill(skill_id)]
-    return LevelUp(player.level, changes, learned)
+    return LevelUp(player.level, changes, learned,
+                   taller=stature(player.level) > stature(player.level - 1))

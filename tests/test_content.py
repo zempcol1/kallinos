@@ -97,6 +97,10 @@ def test_combat_tables():
             assert len(status["tick"]) == 2, status_id
         assert all(len(status.get(key, ("", ""))) == 2 for key in ("start", "end")), status_id
     assert all(hasattr(Player(0, 0), stat) for stat in rules["levels"]["stats"])
+    since, tall = zip(*rules["levels"]["stature"])
+    assert since[0] == 1 and since[-1] <= rules["levels"]["max"]
+    assert list(since) == sorted(set(since))
+    assert list(tall) == sorted(set(tall)), "he never shrinks, and every step shows"
 
 
 def test_quests_can_start_and_end():

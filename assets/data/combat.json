@@ -10,7 +10,8 @@
     "max": 50,
     "xp_first": 30,
     "xp_growth": 1.35,
-    "stats": {"max_hp": 5, "attack": 0.8, "defense": 0.5, "speed": 0.4}
+    "stats": {"max_hp": 5, "attack": 0.8, "defense": 0.5, "speed": 0.4},
+    "stature": [[1, 0.88], [2, 0.92], [5, 0.96], [9, 1.0], [16, 1.04], [26, 1.08], [40, 1.12]]
   },
   "statuses": {
     "poison": {

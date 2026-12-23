@@ -5,9 +5,9 @@ with the music: ``victory`` and ``chapter`` quote the opening of the title song 
 epitaph: "As long as you live, shine"), ``quest_done`` is in the key of the village's dance,
 and all of them are played by the same lyre, pipes and drum.
 
-A jingle: ``bpm``, ``level`` (how loud its loudest second is), ``voices`` as in :data:`~systems.sound.music.TRACKS`, and
-optionally ``strums`` (beat, notes of a chord rolled on the lyre) and ``drums`` (an eighth-note
-grid).
+A jingle: ``bpm``, ``level`` (how loud its loudest second is), ``voices`` as in
+:data:`~systems.sound.music.TRACKS`, and optionally ``strums`` (beat, notes of a chord rolled on
+the lyre) and ``drums`` (an eighth-note grid).
 """
 
 from __future__ import annotations

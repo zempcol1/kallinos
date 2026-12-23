@@ -57,6 +57,11 @@ class Player(Character):
         """Defense including everything equipped."""
         return self.defense + self.inventory.bonus("defense")
 
+    @property
+    def stature(self) -> float:
+        """He grows with his deeds, from a boy to somebody people look up to."""
+        return progression.stature(self.level)
+
     def learn_skill(self, skill_id: str) -> bool:
         """Add a skill (level up, story); False if it was known already."""
         if skill_id not in content.skills():

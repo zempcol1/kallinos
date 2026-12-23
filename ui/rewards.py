@@ -8,6 +8,7 @@ seconds, and confirm shows the rest at once.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 
 import pygame
 
@@ -27,6 +28,7 @@ STAT_NAMES = {"max_hp": "Max HP", "max_menos": "Max Menos", "attack": "Attack",
               "defense": "Defense", "speed": "Speed"}
 
 Play = Callable[[str], None]
+Part = Callable[[pygame.Surface, pygame.Rect], None]      # draws itself into the rect
 
 
 class Reveal:
@@ -60,7 +62,7 @@ class Reveal:
         return ease_out((self._time - at) / self.APPEAR_MS)
 
     def _part(self, surface: pygame.Surface, rect: pygame.Rect, at: float,
-              draw: Callable[[pygame.Surface, pygame.Rect], None]) -> None:
+              draw: Part) -> None:
         """Draw one part, which rises into its place."""
         seen = self._seen(at)
         if seen <= 0:
@@ -205,18 +207,24 @@ class LevelCard(Reveal):
     def __init__(self, level_up: LevelUp, play: Play) -> None:
         super().__init__(play)
         self._level = level_up.level
-        self._stats = list(level_up.stats.items())
-        self._skills = [content.skills()[skill_id] for skill_id in level_up.skills]
-        parts = len(self._stats) + len(self._skills)
-        self._moments = [self.FIRST_MS + i * self.STEP_MS for i in range(parts)]
+        # What comes up line by line: (height, how it is drawn)
+        self._rows: list[tuple[int, Part]] = [
+            (self.STAT_ROW,
+             partial(_draw_growth, name=STAT_NAMES.get(stat, stat), old=old, new=new))
+            for stat, (old, new) in level_up.stats.items()]
+        if level_up.taller:
+            self._rows.append((self.STAT_ROW, _draw_taller))
+        self._rows += [(self.SKILL_ROW, partial(_draw_new_skill, skill=content.skills()[skill_id]))
+                       for skill_id in level_up.skills]
+        self._moments = [self.FIRST_MS + i * self.STEP_MS for i in range(len(self._rows))]
         self._cues = [(at, f"tally_{min(i + 2, TALLY_STEPS - 1)}")
                       for i, at in enumerate(self._moments)]
-        self._length = self.FIRST_MS + parts * self.STEP_MS
+        self._length = self.FIRST_MS + len(self._rows) * self.STEP_MS
 
     def draw(self, surface: pygame.Surface) -> None:
         small = font(24)
         panel = self.PANEL.copy()
-        panel.h += len(self._stats) * self.STAT_ROW + len(self._skills) * self.SKILL_ROW
+        panel.h += sum(height for height, _ in self._rows)
         panel.y -= round((1 - ease_out(self._time / self.APPEAR_MS)) * self.RISE * 2)
         draw_panel(surface, panel, ornate=True)
         prize = medallion(self.WREATH)
@@ -228,18 +236,10 @@ class LevelCard(Reveal):
                            (panel.centerx, crown.bottom + 4), s.COLOR_TEXT_LIGHT, anchor="midtop")
         draw_meander(surface, pygame.Rect(panel.x + PADDING, crown.bottom + 30,
                                           panel.w - 2 * PADDING, 20))
-        row = pygame.Rect(panel.x, crown.bottom + 60, panel.w, self.STAT_ROW)
-        moments = iter(self._moments)
-        for stat, (old, new) in self._stats:
-            self._part(surface, row, next(moments),
-                       lambda on, r, name=STAT_NAMES.get(stat, stat), old=old, new=new:
-                       _draw_growth(on, r, name, old, new))
-            row = row.move(0, self.STAT_ROW)
-        row.h = self.SKILL_ROW
-        for skill in self._skills:
-            self._part(surface, row, next(moments),
-                       lambda on, r, skill=skill: _draw_new_skill(on, r, skill))
-            row = row.move(0, self.SKILL_ROW)
+        top = crown.bottom + 60
+        for moment, (height, draw) in zip(self._moments, self._rows):
+            self._part(surface, pygame.Rect(panel.x, top, panel.w, height), moment, draw)
+            top += height
 
 
 def _draw_growth(surface: pygame.Surface, row: pygame.Rect, name: str, old: int,
@@ -254,6 +254,12 @@ def _draw_growth(surface: pygame.Surface, row: pygame.Rect, name: str, old: int,
     pygame.draw.polygon(surface, s.COLOR_ACCENT_GOLD,
                         [(row.right - 134, y + 2), (row.right - 124, y + 7),
                          (row.right - 134, y + 12)])
+
+
+def _draw_taller(surface: pygame.Surface, row: pygame.Rect) -> None:
+    """He has grown, and it will show on the map."""
+    draw_shadowed_text(surface, "You stand a little taller.", font(24), (row.centerx, row.y + 2),
+                       s.COLOR_TITLE_GOLD, anchor="midtop")
 
 
 def _draw_new_skill(surface: pygame.Surface, row: pygame.Rect, skill: dict) -> None:

@@ -112,6 +112,26 @@ def test_the_jar_stands_on_top_of_the_figure():
         assert character(carrying, direction).get_bounding_rect().top > 0
 
 
+def test_children_are_smaller_and_a_hero_grows():
+    def height(look, *stature):
+        return character(look, "down", 0, *stature).get_bounding_rect().h
+
+    adult = Look(tunic=(200, 120, 80), age=30)
+    assert height(replace(adult, age=9)) < height(replace(adult, age=13)) < height(adult)
+    assert height(replace(adult, age=9)) > height(adult) * 0.75         # not a doll
+    grown = [height(PLAYER_LOOK, tall) for _, tall in content.combat_rules()["levels"]["stature"]]
+    assert grown == sorted(set(grown))                                  # every step can be seen
+
+
+@pytest.mark.parametrize("hair_style", HAIR_STYLES)
+def test_the_tallest_still_fits_its_frame(hair_style):
+    tallest = max(tall for _, tall in content.combat_rules()["levels"]["stature"])
+    look = Look(tunic=(200, 120, 80), hair_style=hair_style)
+    for direction in DIRECTIONS:
+        for frame in range(WALK_FRAMES + 1):
+            assert character(look, direction, frame, tallest).get_bounding_rect().top > 0
+
+
 def test_player_look_everywhere_it_is_drawn():
     assert has_pixels(character(PLAYER_LOOK, "down_left", 1))
     assert has_pixels(character_shadow())

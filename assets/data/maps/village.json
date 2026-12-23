@@ -242,7 +242,7 @@
      "outfit": "himation", "trim": [112, 62, 96], "condition": {"not": {"flag": "theron_invited"}},
      "dialogue": [{"script": "theron_invites"}]},
     {"id": "doros", "name": "Doros", "x": 37.5, "y": 24, "color": [82, 108, 150], "hair": [48, 36, 34],
-     "skin": [218, 172, 128], "hair_style": "short", "face": "worried", "trim": [226, 214, 184],
+     "skin": [218, 172, 128], "hair_style": "short", "age": 13, "face": "worried", "trim": [226, 214, 184],
      "dialogue": ["Did you see the strangers down at the harbor? They say they are merchants.",
                   "I never saw merchants stand in rows."]},
     {"id": "niko", "name": "Niko", "x": 31.4, "y": 26.4, "color": [206, 140, 62], "hair": [142, 62, 34],

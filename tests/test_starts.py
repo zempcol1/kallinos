@@ -28,6 +28,7 @@ def test_every_start_can_be_played(play, index):
         x, y, facing = start["at"]
         assert (play.player.x, play.player.y) == play.player.tile_position(x, y)
         assert play.player.facing == facing
+    assert start.get("spawn") in (None, *play.scene.tile_map.spawns)
     play.step(120)
     assert play.game.session.current_map == start["map"]
     fights = load_story(start["map"]).program(start.get("then", [])).values("start_combat")

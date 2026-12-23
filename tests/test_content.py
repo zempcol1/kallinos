@@ -9,11 +9,15 @@ from __future__ import annotations
 import dataclasses
 import functools
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from pathlib import Path
 
+import pygame
 import pytest
 
 import settings as s
+from entities.enemy import Enemy
+from entities.npc import NPC
 from entities.player import Player
 from story import load_story
 from systems import audio, content, progression
@@ -21,7 +25,6 @@ from systems.actions import Action, Move
 from systems.battle import ENEMY, PLAYER, Battle
 from systems.conditions import validate
 from systems.inventory_system import ITEM_TYPES
-from systems.map_system import TileMap
 from systems.sound.effects import effects
 from systems.sound.jingles import JINGLES
 from systems.sprites import OBJECT_TYPES
@@ -36,6 +39,61 @@ from ui.battle_motions import MOTIONS, motion_name
 MAP_NAMES = content.map_names()
 sound_effects = functools.cache(lambda: {*effects(), *JINGLES})
 
+# Every key the game reads, by kind of entry. Whatever else is in a file is a typo that would
+# be ignored in silence. (Scripts are checked when they are loaded.)
+AREA = {"x", "y", "w", "h"}
+SHARED = {"id", "name", "description"}
+EFFECTS = {field.name for field in dataclasses.fields(Action)}
+KEYS = {
+    "map": {"name", "display_name", "section", "battle_place", "script", "intro_toast", "music",
+            "soundscape", "ambience", "width", "height", "player_start", "spawns", "warps",
+            "ground", "paths", "yards", "sea", "objects", "collisions", "triggers", "npcs",
+            "item_pickups"},
+    "section": {"of", "area", "without"},
+    "ambience": {"tint", "glow", "vignette", "leaves", "butterflies", "daylight"},
+    "daylight": {"reach", "lean", "dim"},
+    "warps": AREA | {"to_map", "to_spawn", "facing", "condition", "locked", "sound"},
+    "paths": {"kind", "width", "points"},
+    "yards": {"kind", "points"},
+    "sea": {"points", "rocks"},
+    "objects": AREA | {"type", "variant", "id", "solid", "harvest", "harvest_text", "examine",
+                       "condition"},                # and the ``options`` of its type
+    "collisions": AREA | {"condition"},
+    "triggers": AREA | {"id", "script", "once", "condition"},
+    "npcs": {"id", "name", "x", "y", "facing", "color", "dialogue", "condition",
+             *NPC._LOOK_COLORS, *NPC._LOOK_STYLES},
+    "item_pickups": {"item_id", "x", "y", "color", "condition"},
+    "reaction": {"condition", "lines", "script", "set_flag"},
+    "items": SHARED | EFFECTS | {"type", "use_text", "attack_bonus", "defense_bonus",
+                                 "speed_bonus"},
+    "skills": SHARED | EFFECTS | {"level"},
+    "enemies": SHARED | {"type", "hp", "attack", "defense", "speed", "crit_chance", "moves",
+                         "phases", "defeat_text", "sprite", "place", "xp_reward", "drachma",
+                         "loot"},
+    "phases": {"hp_below", "text", "sound", "sprite", "moves", *Enemy._PHASE_STATS},
+    "loot": {"item", "chance"},
+    "quests": {"id", "title", "start", "stages", "reward"},
+    "stages": {"text", "done"},
+    "reward": {"xp", "drachma", "items"},
+    "starts": {"name", "map", "spawn", "at", "flags", "items", "xp", "then"},
+}
+
+
+def check_keys(kind: str, *entries: dict, more: Iterable[str] = ()) -> None:
+    for entry in entries:
+        unknown = entry.keys() - KEYS[kind] - set(more)
+        assert not unknown, f"nobody reads {sorted(unknown)} of {kind}: {entry}"
+
+
+def dicts_in(data: object) -> Iterator[dict]:
+    """Every JSON object in some data, however deep."""
+    if isinstance(data, dict):
+        yield data
+        data = list(data.values())
+    if isinstance(data, list):
+        for part in data:
+            yield from dicts_in(part)
+
 
 def test_start_map_exists():
     assert s.START_MAP in MAP_NAMES
@@ -44,6 +102,44 @@ def test_start_map_exists():
 def test_missing_file_gives_a_clear_error():
     with pytest.raises(content.ContentError, match="nowhere.json"):
         content.load_map("nowhere")
+
+
+def test_everything_in_the_tables_is_read():
+    for kind in ("items", "skills", "enemies", "quests", "starts"):
+        entries = content.load_json(f"{kind}.json")[kind]
+        check_keys(kind, *entries)
+        for entry in entries:
+            for part in ("phases", "loot", "stages"):
+                check_keys(part, *entry.get(part, []))
+            check_keys("reward", entry.get("reward", {}))
+
+
+@pytest.mark.parametrize("map_name", MAP_NAMES)
+def test_everything_in_a_map_is_read(map_name):
+    data = content.load_json("maps", f"{map_name}.json")
+    check_keys("map", data)
+    check_keys("section", data.get("section", {}))
+    check_keys("ambience", light := data.get("ambience", {}))
+    check_keys("daylight", light.get("daylight", {}))
+    for obj in data.get("objects", []):
+        check_keys("objects", obj, more=OBJECT_TYPES[obj["type"]].options)
+    for kind in ("warps", "paths", "yards", "sea", "collisions", "triggers", "npcs",
+                 "item_pickups"):
+        check_keys(kind, *data.get(kind, []))
+    for thing in data.get("npcs", []) + data.get("objects", []):
+        answers = thing.get("dialogue", thing.get("examine", []))
+        check_keys("reaction", *(answer for answer in answers if isinstance(answer, dict)))
+
+
+def test_conditions_ask_for_what_can_happen():
+    """All of them are written correctly, and some script sets every flag they ask for."""
+    asked, given = set(), set()
+    for path in Path(s.DATA_DIR).rglob("*.json"):
+        for entry in dicts_in(content.load_json(str(path))):
+            assert validate(entry.get("condition")) <= content.items().keys(), entry
+            asked |= {entry["flag"]} if "flag" in entry else set(entry.get("flags", ()))
+            given |= {entry[key] for key in ("set_flag", "add_to_flag") if key in entry}
+    assert {flag for flag in asked if ":" not in flag} <= given     # the engine sets the others
 
 
 def test_items_have_what_the_game_reads():
@@ -142,9 +238,9 @@ def test_quests_can_start_and_end():
 
 
 @pytest.mark.parametrize("map_name", MAP_NAMES)
-def test_map_references(map_name):
-    data = content.load_map(map_name)
-    tile_map = TileMap(data)
+def test_map_references(map_name, maps):
+    tile_map = maps[map_name]
+    data = tile_map.data
 
     assert data["name"] == map_name
     assert len(tile_map.ground) == data["height"]
@@ -155,6 +251,9 @@ def test_map_references(map_name):
     assert tile_map.soundscape is None or tile_map.soundscape in audio.SOUNDSCAPE_NAMES
     assert tile_map.battle_place in (None, *PLACES)
 
+    for warp in tile_map.warps:
+        assert warp.to_map in MAP_NAMES, warp.to_map
+        assert warp.to_spawn in content.load_map(warp.to_map).get("spawns", {}), warp.to_spawn
     for obj in data.get("objects", []):
         assert obj["type"] in OBJECT_TYPES, obj
         assert obj.get("harvest", "figs") in content.items(), obj
@@ -162,6 +261,20 @@ def test_map_references(map_name):
         assert pickup["item_id"] in content.items(), pickup
     npc_ids = [npc["id"] for npc in data.get("npcs", [])]
     assert len(npc_ids) == len(set(npc_ids))
+
+    own = content.load_json("maps", f"{map_name}.json").get("objects", [])
+    assert len({(obj["type"], obj["x"], obj["y"]) for obj in own}) == len(own), "one is double"
+    whole = pygame.Rect(0, 0, tile_map.pixel_width, tile_map.pixel_height)
+    for obj in own:
+        assert whole.colliderect(tile_map._tile_rect(obj)), f"outside of the map: {obj}"
+
+
+def test_people_look_the_same_on_every_map():
+    looks = {}
+    for map_name in MAP_NAMES:
+        for npc in content.load_map(map_name).get("npcs", []):
+            look = NPC.from_data(npc).look
+            assert looks.setdefault(npc["id"], look) == look, f"{npc['id']} on {map_name}"
 
 
 @pytest.mark.parametrize("map_name", MAP_NAMES)

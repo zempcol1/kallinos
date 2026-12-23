@@ -68,7 +68,7 @@ def hair_tones(hair: Color) -> Hair:
         return Hair(gap=(92, 80, 98), dark=(132, 120, 132), mid=(176, 166, 168),
                     light=(212, 204, 196), shine=(236, 230, 216), tip=(250, 246, 232))
     sun = (255, 186, 108)
-    strength = min(1.0, 0.45 + sum(hair[:3]) / 330)       # black hair keeps its shine low
+    strength = min(1.0, 0.2 + sum(hair[:3]) / 230)       # black hair keeps its shine low
     return Hair(gap=lerp(hair, (28, 14, 30), 0.78), dark=lerp(hair, (30, 14, 34), 0.36),
                 mid=lerp(hair, sun, 0.07 * strength), light=lerp(hair, sun, 0.28 * strength),
                 shine=lerp(hair, sun, 0.53 * strength), tip=lerp(hair, sun, 0.76 * strength))

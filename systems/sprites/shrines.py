@@ -295,7 +295,8 @@ def household_altar(w: int = 1, h: int = 1, variant: int = 0) -> object:
         lean = 3.2 * (dice.random() - 0.5)
         pic.paint(distance(shape, [(px - 2.4, py + lean * 0.4), (px + 2.4, py - lean * 0.4)]) < 0.7,
                   (54, 40, 40))
-    for index, (dx, dy) in enumerate(((-2, -23), (1, -24), (2, -22), (-1, -22), (4, -23), (0, -23))):
+    glowing = ((-2, -23), (1, -24), (2, -22), (-1, -22), (4, -23), (0, -23))
+    for index, (dx, dy) in enumerate(glowing):
         greenery.dot(pic, cx + dx, foot + dy, EMBERS[index % 3])
     halo = dome(shape, cx, foot - 23, 7.5, 4.2)
     pic.color = np.where((halo > 0)[..., None], pic.color + halo[..., None] * np.array((34, 14, 2)),

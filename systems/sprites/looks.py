@@ -34,6 +34,6 @@ class Look:
 
 
 PLAYER_LOOK = Look(tunic=(206, 192, 158), hair=(92, 56, 34), skin=(212, 162, 114),
-                   belt=(118, 70, 42), sandal=(104, 62, 42),
+                   belt=(118, 70, 42),
                    hair_style="tousled", outfit="exomis", headband=(178, 66, 52),
-                   charm=True, freckles=True, face="cheeky")
+                   charm=True, barefoot=True, freckles=True, face="cheeky")

@@ -121,7 +121,6 @@ class Exploration(State):
         self._shut_warp = None
         self._hud, self._hud_left, self._still = 1.0, self.HUD_SHOW_MS, 0.0
         self._step_frame = 0
-        self._toasts.clear()
         self._finds = []
         self._then = params.get("then", [])
         self._quests = QuestLog(session)
@@ -132,6 +131,10 @@ class Exploration(State):
         self._script.on_load()
         self._look_ahead()
         self._fade.fade_in(self._on_faded_in)
+
+    def exit(self) -> None:
+        """Another state takes over. (Messages do come along through a door, see change_map.)"""
+        self._toasts.clear()
 
     def _look_ahead(self) -> None:
         """Have what may come next painted in the background: fights here, maps next door."""

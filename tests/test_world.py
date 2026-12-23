@@ -161,6 +161,19 @@ def test_the_intro_toast_shows_on_the_first_visit_only(play, rooms):
     assert play.scene._toasts.current is None
 
 
+def test_news_come_along_through_a_door_but_not_into_another_journey(play, rooms):
+    enter(play, "yard", "hall")
+    play.scene.show_toast("Level 2!", heading="You are getting stronger")
+    play.scene.show_toast("New skill: Quick Jabs")
+    play.hold((pygame.K_UP,), 60)
+    play.step(60)
+    assert play.game.session.current_map == "hall"
+    assert [toast.text for toast in play.scene._toasts._waiting] == [
+        "Level 2!", "New skill: Quick Jabs"]
+    enter(play, "hall")
+    assert play.scene._toasts.current is None
+
+
 def test_leaving_through_a_door_starts_no_other_scene(play, rooms):
     zone = {"x": 3, "y": 0, "w": 1, "h": 0.5}
     rooms["yard"]["triggers"] = [{"id": "z", **zone, "once": True,

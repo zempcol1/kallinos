@@ -10,7 +10,6 @@
   "objects": [
     {"type": "wattle_gate", "x": 10, "y": 16, "w": 2, "h": 1, "variant": 1, "examine": ["Shut for the night. The goat of the neighbours is out again."]}
   ],
-  "collisions": [{"x": 10, "y": 16.5, "w": 2.3, "h": 0.4}],
   "npcs": [
     {"id": "doros", "name": "Doros", "x": 12.8, "y": 9, "color": [82, 108, 150], "hair": [48, 36, 34],
      "skin": [218, 172, 128], "hair_style": "short", "face": "worried", "trim": [226, 214, 184],

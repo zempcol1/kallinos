@@ -210,8 +210,9 @@
     {"id": "weaver", "name": "Eumelia", "x": 20, "y": 23.8, "color": [196, 150, 74], "hair": [96, 62, 40],
      "skin": [222, 176, 132], "hair_style": "bun", "outfit": "peplos", "trim": [96, 112, 150], "headband": [158, 66, 60],
      "dialogue": ["Thread is like gossip. Pull too hard and it snaps."]},
-    {"id": "fisher", "name": "Kleon", "x": 56, "y": 25.2, "color": [116, 132, 124], "hair": [150, 140, 128],
+    {"id": "fisher", "name": "Kleon", "x": 43.8, "y": 21.4, "color": [116, 132, 124], "hair": [150, 140, 128],
      "skin": [196, 140, 98], "hair_style": "curly", "bearded": true, "outfit": "exomis", "trim": [74, 88, 92],
-     "dialogue": ["Sea's calm today. That is when I trust it least."]}
+     "dialogue": ["Niko says your frog was as big as a calf. This morning it was a goat. By noon it will be a ship.",
+                  "Sea's calm today. That is when I trust it least."]}
   ]
 }

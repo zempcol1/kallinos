@@ -36,6 +36,11 @@ class MapScript:
         self._safe_spots = {zone_id: (player.x, player.y) for zone_id in scene.tile_map.triggers}
         self._inside = self._zones_at_player()      # arriving in a zone is not walking into it
 
+    @property
+    def destinations(self) -> set[str]:
+        """The maps this map's scripts can lead to."""
+        return self._story.destinations
+
     # ── Running scripts ──────────────────────────────────────────────────────
 
     @property

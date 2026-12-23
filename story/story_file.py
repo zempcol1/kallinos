@@ -60,6 +60,12 @@ class Story:
             raise ScriptError(f"{self._file}: {where}: there is no script {script!r}")
         return self.programs[script]
 
+    @property
+    def destinations(self) -> set[str]:
+        """The maps its scripts can lead to."""
+        return {step.args["to_map"] for program in self.programs.values()
+                for step in program.steps if "to_map" in step.args}
+
     def once_flag(self, entry: dict) -> str:
         """The session flag that remembers a ``once`` entry has been played."""
         return f"once:{self._map}:{entry.get('id') or entry['script']}"

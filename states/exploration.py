@@ -118,6 +118,8 @@ class Exploration(State):
 
         self._script = MapScript(self)
         self._script.on_load()
+        ways = [warp.to_map for warp in self.tile_map.warps] + sorted(self._script.destinations)
+        self.game.preloader.want((name, session.check) for name in dict.fromkeys(ways))
         self._fade.fade_in(self._on_faded_in)
 
     def resume(self) -> None:

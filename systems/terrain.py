@@ -161,8 +161,13 @@ class Terrain:
         return any(tile in GROUND_TYPES and GROUND_TYPES[tile].draw is None
                    for row in ground_of(data) for tile in row)
 
+    @property
+    def bare(self) -> Array:
+        """Where the ground is trodden earth or stone rather than grass, per pixel."""
+        return self._ground.bare
+
     def is_bare(self, x: float, y: float) -> bool:
-        """Whether a world position is trodden earth or stone rather than grass."""
+        """Whether a world position is bare ground."""
         row, column = int(y), int(x)
         inside = 0 <= row < self.shape[0] and 0 <= column < self.shape[1]
         return inside and bool(self._ground.bare[row, column])

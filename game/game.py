@@ -17,6 +17,7 @@ from states.title_card import TitleCard
 from systems import content, controls, save
 from systems.audio import Audio, open_mixer
 from systems.preferences import VOLUME_STEPS, Preferences
+from systems.preload import Preloader
 from systems.sprites import app_icon
 from ui.portraits import use_style
 
@@ -39,6 +40,7 @@ class Game:
         self.audio = Audio(enabled=audio)
         self.preferences = Preferences.load()
         self.apply_preferences()
+        self.preloader = Preloader()
 
         # State machine setup
         self.state_machine = StateMachine()
@@ -56,6 +58,7 @@ class Game:
 
     def run(self) -> None:
         """Main game loop: one ``step`` per frame, then flip."""
+        self.preloader.start()
         while self.running:
             self.step(pygame.event.get(), self.clock.tick(s.FPS))
             pygame.display.flip()

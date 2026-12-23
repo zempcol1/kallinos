@@ -56,7 +56,8 @@ def fishing_boat(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
 
     for lx in (width * 0.27, width * 0.71):                     # the logs she was rolled up on
         end = np.hypot(x - lx, y - foot - 1.5)
-        pic.paint(end < 4.6, tones(0.62 - 0.05 * (y - foot) + 0.12 * (end % 2 < 1), joinery.LOG_OLD))
+        pic.paint(end < 4.6, tones(0.62 - 0.05 * (y - foot) + 0.12 * (end % 2 < 1),
+                                   joinery.LOG_OLD))
     _inside_of_boat(pic, rail, far, inside, *seed)
     if variant % 2 == 0:
         _load(pic, rail, middle, half, *seed)
@@ -70,7 +71,8 @@ def fishing_boat(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
     grain = speckle(shape, "hull", *seed, stretch=(1, 4))
     value = belly + 0.34 * wood
     # Every spring they paint her; by late summer the sea has taken half of it back
-    worn = 0.62 * fractal(shape, (4, 13), "worn", *seed) + 0.38 * noise(shape, (2, 5), "chips", *seed)
+    worn = 0.62 * fractal(shape, (4, 13), "worn", *seed) \
+        + 0.38 * noise(shape, (2, 5), "chips", *seed)
     tar, wide, band, line = BOATS[variant % len(BOATS)]
     color = tones(value - 0.04, joinery.OLD_TIMBER, grain, 0.08)
     for top, bottom, paint, left in ((0.55, 2, tar, 0.26), (0.26, 0.55, wide, 0.37),
@@ -85,7 +87,7 @@ def fishing_boat(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
     pic.paint(rim, tones(0.74 + 0.4 * wood, joinery.OLD_TIMBER, grain, 0.08))
     pic.shade(inside & (y > rail + 1.5) & (y < rail + 3.4), 0.34)
 
-    _posts(pic, rail, keel, middle, half, *seed)
+    _posts(pic, rail, middle, half, *seed)
     _eye(pic, int(middle + half * 0.80), int(rail[int(middle + half * 0.80)]) + 9)
     if variant % 2 == 0:
         _leaning_oar(pic, int(middle - 24), foot, *seed)
@@ -142,7 +144,7 @@ def _load(pic: Picture, rail: Array, middle: float, half: float, *seed: object) 
     pic.shade(roll & ((x - left + 3 * across) % 15 < 1.8), 0.42)             # tied with cord
 
 
-def _posts(pic: Picture, rail: Array, keel: Array, middle: float, half: float, *seed: object) -> None:
+def _posts(pic: Picture, rail: Array, middle: float, half: float, *seed: object) -> None:
     """The stem at the bow, straight and proud, and the stern bent inwards like a plume."""
     bow, stern = middle + half, middle - half
     high_bow, high_stern = float(rail[int(bow - 3)]), float(rail[int(stern + 3)])
@@ -158,8 +160,8 @@ def _posts(pic: Picture, rail: Array, keel: Array, middle: float, half: float, *
                   tones(0.7 - 0.08 * (x - px), WHITE))
 
 
-EYE = ("...kkkkkkk...", ".kkwwwwwwwkk.", "kwwwwbbbwwwwk", "wwwwbbkbbwwww", "rwwwbkkkbwwwr", ".wwwbbkbbwww.",
-       "..rwwbbbwwr..", "....rrrrr....")
+EYE = ("...kkkkkkk...", ".kkwwwwwwwkk.", "kwwwwbbbwwwwk", "wwwwbbkbbwwww", "rwwwbkkkbwwwr",
+       ".wwwbbkbbwww.", "..rwwbbbwwr..", "....rrrrr....")
 EYE_COLORS = {"k": (40, 32, 38), "w": (236, 228, 206), "b": (62, 104, 138), "r": (158, 72, 58)}
 
 
@@ -179,10 +181,12 @@ def _leaning_oar(pic: Picture, x: int, foot: int, *seed: object) -> None:
     tip, head = (x, foot + 3), (x + 33, foot - 43)
     pic.shade((distance(shape, [(tip[0] + 6, tip[1] - 2), (head[0] + 4, head[1] + 14)]) < 1.6)
               & pic.mask & (y > foot - 24), 0.32)
-    joinery.pole(pic, [(x + 9, foot - 9, 1.5), (*head, 1.3)], "oar", *seed, colors=joinery.OLD_TIMBER)
+    joinery.pole(pic, [(x + 9, foot - 9, 1.5), (*head, 1.3)], "oar", *seed,
+                 colors=joinery.OLD_TIMBER)
     along = np.clip(((px - tip[0]) * 33 + (y - tip[1]) * -46) / (33 ** 2 + 46 ** 2) * 57, 0, 57)
     beside = np.abs((px - tip[0]) * 46 + (y - tip[1]) * 33) / 56.6
-    blade = (beside < 3.6 * np.sqrt(np.clip(1 - (along / 21) ** 3, 0, 1))) & (along > 0.5) & (along < 20)
+    blade = (beside < 3.6 * np.sqrt(np.clip(1 - (along / 21) ** 3, 0, 1))) \
+        & (along > 0.5) & (along < 20)
     value = 0.66 - 0.03 * (px - x) + 0.3 * (fractal(shape, (9, 3), "blade", *seed) - 0.5)
     pic.paint(blade, tones(value, joinery.OLD_TIMBER, speckle(shape, "blade", *seed), 0.06))
     pic.paint(blade & (along > 5) & (along < 12), tones(value, BLUE), 0.85)
@@ -208,7 +212,8 @@ def jetty(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
     dice = rng(*seed)
     width, front = w * T - 6, DECK_TOP + DECK_DEEP
 
-    under = (x > 14) & (x < width + 3) & (y > front) & (y < front + 11 + 2 * noise(shape, 9, *seed))
+    under = (x > 14) & (x < width - 1 - 0.4 * (y - front)) \
+        & (y > front) & (y < front + 11 + 2 * noise(shape, 9, *seed))
     pic.color[under], pic.alpha[under] = UNDER_WATER, 0.55
     posts = [20 + i * (width - 30) / (w - 1) for i in range(w)]
     for px in posts:                                    # with their weed and their reflection
@@ -216,7 +221,8 @@ def jetty(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
                      colors=joinery.OLD_TIMBER)
         pic.shade((np.abs(x - px) < 4) & (y > front + 7) & (y < front + 17) & pic.mask, 0.45,
                   (40, 52, 40))
-        ripple = (np.abs(x - px - 1.4 * np.sin(y * 1.3)) < 2.4) & (y > front + 15) & (y < front + 19)
+        ripple = (np.abs(x - px - 1.4 * np.sin(y * 1.3)) < 2.4) \
+            & (y > front + 15) & (y < front + 19)
         pic.color[ripple], pic.alpha[ripple] = UNDER_WATER, 0.42
     joinery.beam(pic, 6, front - 1, width - 6, 5, "front", *seed, colors=joinery.OLD_TIMBER,
                  bright=-0.10)
@@ -232,7 +238,8 @@ def jetty(w: int = 5, h: int = 2, variant: int = 0) -> pygame.Surface:
         gap = (x > edge - 1.4 + lean) & (x < edge + wide + lean) & (y > top + 2) & (y < bottom - 1)
         pic.paint(gap & ~pic.mask, UNDER_WATER)
         tone = 0.60 + 0.20 * (dice.random() - 0.5)
-        value = tone + 0.55 * wood + 0.12 * (x < edge + 1 + lean) - 0.18 * (x > edge + wide - 2 + lean)
+        value = tone + 0.55 * wood + 0.12 * (x < edge + 1 + lean) \
+            - 0.18 * (x > edge + wide - 2 + lean)
         pic.paint(board, tones(value, joinery.OLD_TIMBER, grain, 0.09))
         pic.shade(board & (y > bottom - 1.2), 0.4)
         for ny in (DECK_TOP + 6, front - 6):

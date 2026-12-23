@@ -24,7 +24,7 @@ SAND = Ramp((120, 98, 78), (160, 135, 104), (194, 170, 132), (215, 195, 158), (2
 WET_SAND = Ramp((82, 70, 64), (108, 93, 80), (134, 117, 97), (158, 142, 119), (190, 178, 154))
 WRACK = Ramp((58, 48, 44), (80, 66, 54), (106, 88, 68), (136, 114, 86), (168, 146, 112))
 PEBBLES = (Ramp((86, 80, 82), (118, 111, 108), (150, 142, 134), (178, 170, 158), (206, 198, 184)),
-           Ramp((120, 110, 102), (158, 148, 136), (194, 184, 168), (218, 210, 194), (238, 232, 218)),
+           Ramp((120, 110, 99), (158, 148, 136), (194, 184, 168), (218, 210, 194), (238, 232, 216)),
            Ramp((92, 66, 56), (130, 96, 76), (164, 126, 98), (192, 156, 124), (216, 186, 154)),
            Ramp((64, 60, 66), (88, 84, 88), (114, 109, 110), (142, 136, 133), (170, 164, 158)))
 ALGAE = (74, 78, 56)
@@ -106,10 +106,10 @@ def paint_beach(depth: Array, seed: str) -> tuple[Array, Array]:
     share = np.where(land < reach, 1.0, np.where(land < reach + 4, 0.45, 0))
     color = mix(color, wet, share * np.where(land > -7, 1.0, 0.25))
 
-    patches = np.clip((_broad(shape, 38, "shingle", seed) - 0.42) * 5, 0, 1)
+    patches = np.clip((_broad(shape, 38, "shingle", seed) - 0.37) * 5, 0, 1)
     berm = np.exp(-((land - 36) / 13) ** 2)
     edge = np.exp(-((land - 2) / 13) ** 2)
-    color = _pebbles(color, np.clip(0.05 + (0.95 * berm + 0.85 * edge + 0.12) * patches, 0, 0.95)
+    color = _pebbles(color, np.clip(0.06 + (0.95 * berm + 0.85 * edge + 0.16) * patches, 0, 0.95)
                      * (inside > 8), land, seed)
     return _wrack(color, land, inside, seed), inside
 
@@ -227,13 +227,16 @@ def _still_water(depth: Array, away: Array, bed: Array, seed: str) -> Array:
     shape = depth.shape
     swing = (_broad(shape, (48, 60), "deep", seed) - 0.5) * 1.1
     felt = np.clip(depth * (1 + swing), 0, 340)
-    felt = np.round(felt / 13 + 0.5 * (noise(shape, (4, 9), "steps", seed) - 0.5)) * 13    # in flat tones
+    steps = 0.5 * (noise(shape, (4, 9), "steps", seed) - 0.5)
+    felt = np.round(felt / 13 + steps) * 13                         # in flat tones
     stops = [at for at, _ in WATER]
     color = np.stack([np.interp(felt, stops, [tone[i] for _, tone in WATER]) for i in range(3)],
                      axis=-1)
-    meadow = _broad(shape, (44, 58), "seagrass", seed) + 0.12 * (noise(shape, 4, "tufts", seed) - 0.5)
+    meadow = _broad(shape, (44, 58), "seagrass", seed) \
+        + 0.12 * (noise(shape, 4, "tufts", seed) - 0.5)
     grown = np.clip((depth - 40) / 24, 0, 1) * np.clip((330 - depth) / 170, 0, 1)
-    color = mix(color, SEAGRASS, np.where(meadow > 0.55, 0.52, np.where(meadow > 0.52, 0.26, 0)) * grown)
+    thick = np.where(meadow > 0.55, 0.52, np.where(meadow > 0.52, 0.26, 0))
+    color = mix(color, SEAGRASS, thick * grown)
     color = mix(color, SEAGRASS, np.where((away > 0) & (away < 5), 0.4,
                                           np.where((away > 0) & (away < 10), 0.2, 0)))
     clear, hides = zip(*CLEARNESS)
@@ -247,10 +250,10 @@ def _swell(depth: Array, seed: str) -> tuple[Array, Array]:
     phase = y / SWELL + 1.15 * noise(shape, (44, 52), "swell", seed) \
         + 0.17 * noise(shape, (9, 17), "ripple", seed)
     gust = noise(shape, (52, 90), "gust", seed)
-    broken = 0.62 * noise(shape, (8, 19), "broken", seed) \
+    broken = 0.62 * noise(shape, (12, 24), "broken", seed) \
         + 0.38 * noise(shape, (4, 8), "bits", seed)
     crest = broken + 0.62 * (gust - 0.5)
-    rows = np.select((crest > 0.80, crest > 0.69, crest > 0.59), (3, 2, 1), 0)
+    rows = np.select((crest > 0.82, crest > 0.71, crest > 0.61), (3, 2, 1), 0)
     # Over the sand the sun draws a net of light instead
     net = 2.6 * noise(shape, (13, 16), "net", seed) + 0.7 * noise(shape, (6, 7), "net 2", seed)
     woven = np.where(noise(shape, (19, 24), "woven", seed) > 0.36, 4, 0)

@@ -332,15 +332,15 @@ class TileMap:
         shades = [terrain.leaf_shade(standing[prop]) if prop in standing else None
                   for prop in self.props]
         painted = terrain.finish()
-        painted.blit(ground, (0, 0))
         flat = ground
+        painted.blit(flat, (0, 0))
         for wall in walls:
             if growth := terrain.foot(wall):
                 painted.blit(growth[0], growth[1] + pygame.Vector2(wall.rect.topleft))
         ground = painted
         ground.blit(scale(shadows), (0, 0))
         coast, waves = (0, 0), []
-        if sea := getattr(terrain, "waves", lambda: None)():
+        if isinstance(terrain, Terrain) and (sea := terrain.waves()):
             coast, water = sea
             waves = [self._lay_water(ground, flat, frame, coast) for frame in water]
         if pygame.display.get_surface():

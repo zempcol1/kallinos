@@ -115,7 +115,7 @@ class Mannequin:
             here = np.zeros_like(seen)
             here[rows[names == name], columns[names == name]] = True
             tone = np.clip((light * len(ramp)).astype(int), 0, len(ramp) - 1)
-            pic.paint(here, ramp[tone])
+            pic.paint(here, ramp[_calm(tone, here)])
         self._set_marks(pic, depth, left, front)
         return pic
 
@@ -163,3 +163,13 @@ class Mannequin:
                     if 0 <= px < width and 0 <= py < height and pic.alpha[py, px] > 0 \
                             and near > depth[py, px] - mark.reach:
                         pic.color[py, px] = mark.color[:3]
+
+
+def _calm(tone: np.ndarray, here: np.ndarray) -> np.ndarray:
+    """Give single pixels, lighter or darker than all their neighbours, a neighbour's tone."""
+    high = np.pad(np.where(here, tone, -1), 1, constant_values=-1)
+    low = np.pad(np.where(here, tone, 99), 1, constant_values=99)
+    around = (np.s_[:-2, 1:-1], np.s_[2:, 1:-1], np.s_[1:-1, :-2], np.s_[1:-1, 2:])
+    top = np.max([high[side] for side in around], axis=0)
+    bottom = np.min([low[side] for side in around], axis=0)
+    return np.where(top >= 0, np.clip(tone, np.minimum(bottom, top), top), tone)

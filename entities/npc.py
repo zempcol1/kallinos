@@ -21,7 +21,7 @@ class NPC(Character):
 
     STROLL = 0.8        # walks this much slower than the player
     _LOOK_COLORS = ("hair", "skin", "trim", "headband")   # map JSON keys copied into the Look
-    _LOOK_STYLES = ("hair_style", "bearded", "face", "outfit", "wreath")
+    _LOOK_STYLES = ("hair_style", "bearded", "face", "outfit", "wreath", "staff")
 
     def __init__(self, npc_id: str, name: str, tile_x: int, tile_y: int,
                  look: Look, dialogue: list | None = None, facing: str = "down") -> None:

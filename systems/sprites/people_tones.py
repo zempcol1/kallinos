@@ -53,8 +53,8 @@ class Flat(NamedTuple):
 @cached
 def skin_tones(skin: Color) -> Skin:
     """Six tones of a skin: its shadows are red and brown, its lights honey."""
-    return Skin(deep=lerp(skin, (54, 0, 14), 0.64), shade=lerp(skin, (92, 6, 6), 0.45),
-                half=lerp(skin, (110, 8, 0), 0.22), mid=lerp(skin, (224, 154, 104), 0.35),
+    return Skin(deep=lerp(skin, (64, 0, 18), 0.64), shade=lerp(skin, (120, 10, 14), 0.48),
+                half=lerp(skin, (150, 34, 16), 0.27), mid=lerp(skin, (228, 144, 100), 0.4),
                 light=lerp(skin, (255, 212, 154), 0.6), glow=lerp(skin, (255, 232, 180), 0.92))
 
 

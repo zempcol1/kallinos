@@ -77,6 +77,6 @@ class ItemPickup:
             return
 
         # Shadow stays on the ground while the item bobs above it
-        shadow = character_shadow()
+        shadow = character_shadow(6)
         surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom + s.SCALE)))
         surface.blit(spr, spr.get_rect(center=(r.centerx, r.centery + bob)))

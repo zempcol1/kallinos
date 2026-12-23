@@ -12,10 +12,12 @@ import math
 from collections.abc import Callable
 from typing import NamedTuple
 
+import numpy as np
 import pygame
 
 from systems.sprites.looks import Look
 from systems.sprites.mannequin import FACINGS, Half, Mannequin, Mark, Spot
+from systems.sprites.paint import Picture, mix
 from systems.sprites.palette import BRONZE, FOLIAGE, LINEN, ramp
 from systems.sprites.people_tones import cloth_tones, hair_tones, skin_tones
 from systems.sprites.pixel_art import Color, cached, lerp
@@ -32,6 +34,11 @@ _STRIDE = 5.2           # how far a foot reaches to the front and back
 _EYE = (46, 26, 30)
 _LONG, _LONG_REACH = ("peplos", "himation"), 0.74
 _FACE_LIFT = 0.13        # faces catch a little more light, so they read from afar
+_CONTOUR = (56, 30, 26)
+_OLIVE_WOOD = (186, 156, 108)
+_STAFF = 25.5            # how tall a walking staff is: below the face
+_SHADOW = (26, 20, 40)
+_SHADOW_REACH = (0.68, -0.36)       # where a px of height throws its shadow, as in ``terrain``
 
 
 class _Pose(NamedTuple):
@@ -89,11 +96,12 @@ def _legs(model: Mannequin, look: Look, pose: _Pose) -> None:
         model.limb("skin", [(side * 2.2, 0, _HIP + pose.rise, 2.5), (*knee, 1.75),
                             (l, f, u, 1.25)])
         toe = max(0.9, u - 1.0 - (0.9 if u > 2.4 and f < 0 else 0))
-        model.limb("skin", [(l, f - 0.7, u - 0.7, 1.15), (l + side * 0.3, f + 2.5, toe, 1.05)])
+        toes = (l + side * 0.5, f + 2.7)
+        model.limb("skin", [(l, f - 0.7, u - 0.6, 1.3), (*toes, toe + 0.1, 1.3)])
         if not look.barefoot:
-            model.limb("sandal", [(l, f - 0.9, u - 1.4, 1.1), (l + side * 0.3, f + 2.6,
-                                                              toe - 0.6, 1.1)])
-            model.bead("sandal", (l, f, u + 1.6), (1.4, 1.4, 0.6))
+            model.limb("sandal", [(l, f - 0.9, u - 1.3, 1.5), (*toes, toe - 0.7, 1.6)])
+            model.bead("sandal", (l + side * 0.2, f + 1.3, (u + toe) / 2 + 0.2), (1.7, 0.7, 1.7))
+            model.bead("sandal", (l, f, u + 1.7), (1.7, 1.7, 0.7))
 
 
 def _arms(model: Mannequin, pose: _Pose, sleeve: str | None, sides: tuple[int, ...]) -> None:
@@ -175,17 +183,20 @@ def _pouch(model: Mannequin, material: str, pose: _Pose) -> None:
 
 def _exomis(model: Mannequin, look: Look, pose: _Pose) -> None:
     """The short tunic of people who work: pinned on the left shoulder only."""
-    _torso(model, "skin", pose.rise)
-    slope = (0.66, 0.0, -0.75)
-    off = slope[2] * (_SHOULDER - 1.6 + pose.rise) + slope[0] * -0.4
-    _torso(model, "cloth", pose.rise, 0.45, ((*slope, off),))
-    model.limb("cloth", [(5.0, 0, _SHOULDER + 0.4 + pose.rise, 1.8),
-                         (1.5, 2.6, _WAIST + 3 + pose.rise, 1.5)], 0.08)
-    _skirt(model, "cloth", pose, _WAIST - 1, 10.8, 1.4, hem="hem")
-    _belt(model, pose, "belt")
-    _pouch(model, "cloth", pose)
+    rise = pose.rise
+    _torso(model, "skin", rise)
+    slope = (0.6, 0.0, -0.8)
+    off = slope[2] * (_SHOULDER - 2.2 + rise) + slope[0] * -0.4
+    _torso(model, "cloth", rise, 0.45, ((*slope, off),))
+    model.limb("cloth", [(5.0, 0, _SHOULDER + 0.4 + rise, 1.8),
+                         (1.5, 2.6, _WAIST + 3 + rise, 1.5)], 0.08)
+    _skirt(model, "cloth", pose, _WAIST - 1, 11.6, 1.9, hem="hem")
+    model.bead("belt", (0, 0, _WAIST - 0.4 + rise), (5.7, 4.3, 5),
+               keep=((0, 0, 1, _WAIST - 1.5 + rise), (0, 0, -1, -_WAIST - 0.5 - rise)))
+    model.limb("belt", [(1.4, 4.2, _WAIST - 0.6 + rise, 1.0),       # its end hangs down
+                        (1.9, 4.9, _WAIST - 4 + rise, 0.7)])
     _arms(model, pose, None, (1, -1))
-    model.marks.append(Mark((4.5, 2.4, _SHOULDER + 0.4 + pose.rise), BRONZE.glow))
+    model.marks.append(Mark((4.5, 2.4, _SHOULDER + 0.4 + rise), BRONZE.glow))
 
 
 def _chiton(model: Mannequin, look: Look, pose: _Pose) -> None:
@@ -199,6 +210,18 @@ def _chiton(model: Mannequin, look: Look, pose: _Pose) -> None:
     _belt(model, pose, "belt")
     _pouch(model, "cloth", pose)
     _arms(model, pose, "cloth", (1, -1))
+
+
+def _with_staff(model: Mannequin, pose: _Pose) -> _Pose:
+    """A walking staff in the right hand; it is set down in front with the left foot."""
+    ahead = pose.hands[1][1] * 0.6
+    hand = (-9.2, 4.6 + ahead, 21.0 + pose.rise)
+    top = (-9.0, 4.4 + ahead * 0.8, _STAFF + pose.rise)
+    model.limb("staff", [(-10.2, 5.6 + ahead * 1.7, 1.6 + 0.5 * pose.rise, 0.85),
+                         (*hand, 0.85), (*top, 1.0)], 0.12)
+    model.bead("staff", top, (1.5, 1.7, 1.4), 0.2)
+    return pose._replace(elbows=(pose.elbows[0], (-7.8, 0.6 + ahead * 0.4, 19.6 + pose.rise)),
+                         hands=(pose.hands[0], hand))
 
 
 def _peplos(model: Mannequin, look: Look, pose: _Pose) -> None:
@@ -227,11 +250,13 @@ def _himation(model: Mannequin, look: Look, pose: _Pose) -> None:
     _torso(model, "cloth", rise, 1.0, ((*slope, off),))
     for f in (1, -1):               # the roll of cloth across chest and back, and its border
         model.limb("cloth", [(5.4, f * 1.0, _SHOULDER + 0.8 + rise, 2.1),
-                             (0.6, f * 3.6, _WAIST + 4 + rise, 1.8),
-                             (-4.4, f * 2.4, _WAIST - 0.6 + rise, 1.8)], 0.08)
-        model.limb("hem", [(3.8, f * 2.0, _SHOULDER + 1.4 + rise, 1.2),
-                           (-0.6, f * 4.2, _WAIST + 5.2 + rise, 1.0),
-                           (-5.0, f * 2.6, _WAIST + 0.8 + rise, 1.0)])
+                             (0.6, f * 3.6, _WAIST + 3.4 + rise, 1.8),
+                             (-4.4, f * 2.4, _WAIST - 1.2 + rise, 1.8)], 0.08)
+        model.limb("hem", [(3.6, f * 2.2, _SHOULDER + 1.0 + rise, 1.7),
+                           (-0.6, f * 4.2, _WAIST + 4.4 + rise, 1.7),
+                           (-5.2, f * 2.8, _WAIST - 0.4 + rise, 1.6)])
+    if look.staff:
+        pose = _with_staff(model, pose)
     _arms(model, pose, "linen", (-1,))
     # The left arm is wrapped; the end of the mantle hangs from it
     elbow, hand = pose.elbows[0], (5.6, 3.6, 18.4 + rise)
@@ -284,11 +309,9 @@ def _band(model: Mannequin, z: float, pose: _Pose, knot: bool) -> None:
     model.bead("band", (0, -0.5, z + 0.7), (7.3, 7.6, 7.4),
                keep=(_above(6.4, 2.2, z, _BAND), _below(6.4, 4.3, z, _BAND)))
     if knot:
-        for side, drop in ((1.4, 4.4), (-0.6, 6.2)):
-            model.limb("band", [(side * 0.4, -7.2, z - 0.6, 1.3),
-                                (side + pose.sway, -9.4, z - 1.2 - drop / 2, 1.2),
-                                (side * 1.5 + 1.6 * pose.sway, -9.8, z - 1.2 - drop, 0.8)],
-                       0.05 * side)
+        for side, drop in ((1.6, 2.0), (-1.2, 3.4)):
+            model.limb("band", [(side * 0.3, -7.6, z - 0.4, 1.2),
+                                (side + 0.7 * pose.sway, -8.8, z - 0.8 - drop, 0.8)], 0.05 * side)
 
 
 def _strands(model: Mannequin, z: float, strands: tuple[tuple[float, ...], ...]) -> None:
@@ -305,17 +328,37 @@ def _strands(model: Mannequin, z: float, strands: tuple[tuple[float, ...], ...])
         model.limb("hair", points, lift)
 
 
+def _tips(model: Mannequin, z: float, tips: tuple[tuple[float, ...], ...]) -> None:
+    """Pointed tufts that stand off from the skull at (turn, height), bent by (turn, height)."""
+    for turn, height, long, bend_turn, bend_height, lift in tips:
+        points = []
+        for share, radius in ((0, 2.3), (0.5, 1.6), (1, 0.55)):
+            t = math.radians(turn + bend_turn * share)
+            h = math.radians(height + bend_height * share)
+            distance = 5.8 + (long + 0.8) * share
+            points.append((math.sin(t) * math.cos(h) * distance,
+                           -0.7 + math.cos(t) * math.cos(h) * distance,
+                           z + 0.9 + math.sin(h) * distance, radius))
+        model.limb("hair", points, lift)
+
+
 def _tousled(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
-    """A thick mop, pushed up by the headband."""
-    _cap(model, z, 0.7)
+    """A thick mop pushed up by the headband, its tufts standing out on all sides."""
+    _cap(model, z, 0.5)
     _strands(model, z, (
-        (170, 70, 176, -30, 2.5, -0.06), (150, 60, 138, -26, 2.5, 0.05),
-        (-150, 60, -148, -30, 2.5, 0.07), (160, 66, 158, -6, 2.6, 0.05),
-        (-160, 66, -172, -4, 2.6, -0.04), (110, 60, 112, -8, 2.6, -0.05),
-        (-110, 60, -118, -10, 2.6, 0.05), (90, 60, 84, 4, 2.6, 0.06),
-        (-90, 62, -88, 2, 2.6, -0.04), (60, 60, 58, 22, 2.6, -0.05), (-50, 62, -62, 20, 2.6, 0.06),
-        (120, 74, 26, 34, 2.6, 0.03), (-120, 78, -34, 32, 2.6, -0.03), (150, 80, -6, 36, 2.6, 0.08),
-        (-150, 84, -80, 44, 2.4, 0.1), (40, 84, 80, 44, 2.4, 0.08), (180, 84, 178, 40, 2.4, 0.09)))
+        (170, 70, 176, -14, 2.4, -0.06), (150, 60, 138, -8, 2.4, 0.05),
+        (-150, 60, -148, -12, 2.4, 0.07), (110, 60, 112, 0, 2.4, -0.05),
+        (-110, 60, -118, -2, 2.4, 0.05), (90, 60, 84, 8, 2.4, 0.06), (-90, 62, -88, 6, 2.4, -0.04),
+        (60, 60, 58, 24, 2.4, -0.05), (-50, 62, -62, 22, 2.4, 0.06), (120, 74, 26, 34, 2.4, 0.03),
+        (-120, 78, -34, 32, 2.4, -0.03), (150, 80, -6, 36, 2.4, 0.08)))
+    _tips(model, z, (
+        (82, 14, 3.4, 10, -16, 0.02), (-84, 10, 3.2, -8, -14, 0.06), (118, -4, 3.0, 8, -14, -0.05),
+        (-124, -8, 3.2, -6, -12, 0.05), (160, -14, 2.6, 4, -10, 0.0), (-164, -16, 2.4, -8, -10, 0.06),
+        (76, 40, 3.2, 14, -8, 0.08), (-70, 38, 3.4, -16, -2, 0.1), (176, 22, 3.4, 6, -10, 0.07),
+        (140, 36, 3.2, 10, 0, -0.03), (-142, 34, 3.4, -10, 4, 0.08), (30, 62, 3.0, 24, -4, 0.05),
+        (-28, 66, 3.4, -40, 6, 0.1), (178, 62, 3.2, 10, -12, 0.05), (4, 46, 2.2, 30, -6, 0.1),
+        (60, 80, 3.6, 40, -14, 0.08), (-90, 76, 3.0, 0, -8, 0.03),
+        (-24, 40, 2.0, -24, -10, 0.04), (38, 38, 2.0, 20, -10, -0.02)))
     if look.headband:
         _band(model, z, pose, True)
     # One lock got away
@@ -372,8 +415,8 @@ def _bun(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
 def _elder(model: Mannequin, look: Look, pose: _Pose, z: float) -> None:
     """A bald crown; long white hair at the sides and the back."""
     for side in (1, -1):
-        model.limb("hair", [(side * 6.2, 1.2, z + 1.6, 1.7), (side * 6.6, -1.6, z - 1.0, 2.1),
-                            (side * 5.4, -3.6, z - 5.4, 1.9)], 0.05 * side)
+        model.limb("hair", [(side * 6.3, 0.2, z + 1.8, 1.4), (side * 6.6, -2.2, z - 1.0, 2.0),
+                            (side * 5.4, -4.0, z - 5.0, 1.8)], 0.05 * side - 0.06)
     for i, turn in enumerate((110, 135, 160, 185, 210, 235, 250)):
         t = math.radians(turn)
         model.limb("hair", [(math.sin(t) * 6.4, math.cos(t) * 6.4, z + 1.8, 1.9),
@@ -398,17 +441,16 @@ def _wreath(model: Mannequin, z: float) -> None:
 
 
 def _beard(model: Mannequin, z: float) -> None:
-    """A long beard over the chest, moustache and all."""
-    for l, f, u, r, lift in ((0, 5.0, -4.4, 3.4, 0), (3.2, 4.0, -3.6, 2.6, 0.03),
-                             (-3.2, 4.0, -3.6, 2.6, 0.06), (1.4, 5.2, -6.6, 2.8, -0.02),
-                             (-1.4, 5.2, -6.8, 2.8, 0.05), (0, 5.4, -9.2, 2.1, 0),
-                             (0.3, 5.4, -11, 1.2, 0), (5.2, 1.6, -2.4, 2.0, 0),
-                             (-5.2, 1.6, -2.4, 2.0, 0.04), (4.6, 1.2, -5, 2.6, 0),
-                             (-4.6, 1.2, -5, 2.6, 0.04)):
+    """A long beard over the chest, moustache and all; the cheeks stay bare."""
+    for l, f, u, r, lift in ((0, 4.8, -5.2, 3.2, 0.06), (2.8, 3.9, -5.0, 2.5, 0.04),
+                             (-2.8, 3.9, -5.0, 2.5, 0.1), (1.3, 5.2, -7.6, 2.7, 0.02),
+                             (-1.3, 5.2, -7.8, 2.7, 0.1), (0, 5.6, -10.4, 2.0, 0.04),
+                             (0.3, 5.8, -12.4, 1.1, 0.04), (5.0, 1.8, -3.6, 1.7, -0.02),
+                             (-5.0, 1.8, -3.6, 1.7, 0.04)):
         model.bead("hair", (l, f, z + u), r, lift)
     for side in (1, -1):
-        model.limb("hair", [(side * 0.5, 7.0, z - 3.0, 1.1), (side * 3.2, 5.8, z - 4.2, 1.0)],
-                   0.12)
+        model.limb("hair", [(side * 0.4, 7.2, z - 3.5, 1.0), (side * 3.0, 6.0, z - 4.9, 0.9)],
+                   0.2)
 
 
 # ── The whole person ─────────────────────────────────────────────────────────
@@ -429,6 +471,7 @@ def _ramps(look: Look) -> dict[str, tuple[Color, ...]]:
         "hair": (hair.gap, hair.dark, hair.mid, hair.light, hair.shine),
         "cloth": cloth_tones(look.tunic), "hem": trim, "linen": LINEN,
         "belt": ramp(look.belt), "sandal": ramp(look.sandal), "leaf": FOLIAGE[:4],
+        "staff": ramp(_OLIVE_WOOD),
         "band": cloth_tones(look.headband or look.hair)[:4],
     }
 
@@ -448,14 +491,43 @@ def character(look: Look, direction: str = "down", frame: int = 0) -> pygame.Sur
     if look.wreath:
         _wreath(model, z)
     pic = model.render(direction, SIZE, _ramps(look))
-    pic.outline(0.42, 0.16)
+    _contour(pic)
     return pic.surface()
 
 
+def _contour(pic: Picture) -> None:
+    """A dark brown line that lifts the figure off the ground, thin where the light comes from.
+
+    On the right and below it runs around the figure; to the left and above the figure's own
+    rim is darkened instead, and at the top left the line is almost open.
+    """
+    solid = np.pad(pic.mask, 1)
+    inside = solid[1:-1, 1:-1]
+    above, before = solid[:-2, 1:-1], solid[1:-1, :-2]
+    for rim, amount in ((inside & ~before, 0.5), (inside & before & ~above, 0.3),
+                        (inside & ~before & ~above, 0.0)):
+        pic.shade(rim, amount, _CONTOUR)
+    beside = np.pad(pic.color, ((1, 0), (1, 0), (0, 0)))
+    for around, color in ((~inside & before, beside[1:, :-1]), (~inside & above, beside[:-1, 1:])):
+        pic.paint(around, mix(color, _CONTOUR, 0.82))
+
+
 @cached
-def character_shadow() -> pygame.Surface:
-    """Soft oval under a character's feet."""
-    surf = pygame.Surface((20, 8), pygame.SRCALPHA)
-    pygame.draw.ellipse(surf, (36, 30, 52, 46), surf.get_rect())
-    pygame.draw.ellipse(surf, (36, 30, 52, 84), surf.get_rect().inflate(-6, -3))
-    return surf
+def character_shadow(height: int = 26) -> pygame.Surface:
+    """What lies on the ground around somebody's feet, which are in the middle of it.
+
+    A firm small spot where they stand, and the soft beginning of the shadow that something
+    ``height`` px tall throws to the right and behind, like everything else on the map.
+    """
+    reach = [round(height * share) for share in _SHADOW_REACH]
+    wide, high = 11 + abs(reach[0]) + 4, 4 + abs(reach[1]) + 3
+    x, y = np.meshgrid(np.arange(2 * wide) + 0.5 - wide, np.arange(2 * high) + 0.5 - high)
+    depth = np.clip(1.5 - np.hypot(x / 7.5, y / 2.9), 0, 1) * 0.6
+    for rise in range(1, height):
+        share = rise / height
+        at = np.hypot((x - rise * _SHADOW_REACH[0]) / (6.5 - 2 * share),
+                      (y - rise * _SHADOW_REACH[1]) / 2.6)
+        depth = np.maximum(depth, np.clip(1.6 - at, 0, 1) * 0.4 * (1 - share * 0.7))
+    depth = np.round(depth * 10) / 10                   # soft in steps, like the ground's
+    pixels = np.dstack((*(np.full(x.shape, tone) for tone in _SHADOW), depth * 255))
+    return pygame.image.frombytes(pixels.astype(np.uint8).tobytes(), (2 * wide, 2 * high), "RGBA")

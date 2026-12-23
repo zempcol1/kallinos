@@ -11,7 +11,8 @@ The long form is a list of reactions; the first whose ``condition`` holds wins::
      {"script": "theron_reveals"},
      {"lines": ["Good morning.", ["Kallinos", "Morning."]], "set_flag": "greeted"}]
 
-A line is a text (said by whoever was used) or a ``[speaker, text]`` pair.
+A line is a text (said by whoever was used), ``[speaker, text]`` or
+``[speaker, text, mood]`` with one of the portraits' ``MOODS``.
 """
 
 from __future__ import annotations
@@ -23,11 +24,12 @@ if TYPE_CHECKING:
     from states.exploration import Exploration
 
 
-Lines = list[tuple[str, str]]
+Line = tuple[str, str] | tuple[str, str, str]       # speaker, text and perhaps a mood
+Lines = list[Line]
 
 
 def spoken(lines: list, speaker: str = "") -> Lines:
-    """Data-file lines as (speaker, text) pairs; bare texts belong to ``speaker``."""
+    """Data-file lines as (speaker, text, mood?) tuples; bare texts belong to ``speaker``."""
     return [(speaker, line) if isinstance(line, str) else tuple(line) for line in lines]
 
 

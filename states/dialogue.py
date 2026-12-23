@@ -27,6 +27,7 @@ class _Page:
 
     speaker: str
     rows: list[str]
+    mood: str | None = None
 
     @property
     def length(self) -> int:
@@ -43,7 +44,8 @@ class Dialogue(State):
 
     Push with params:
         {
-            "lines": [("Speaker", "Line of text"), ...],   # "" speaker = narration
+            "lines": [("Speaker", "Line of text"), ...],   # "" speaker = narration;
+                                              # a third entry is the portrait's mood
             "on_complete": callable | None,   # called after the box has closed
             "looks": {speaker: Look},         # optional, shows that speaker's portrait
             "options": ["Yes", "No"],         # optional answers to the last line
@@ -95,8 +97,7 @@ class Dialogue(State):
     def enter(self, params: dict | None = None) -> None:
         params = params or {}
         self._looks = params.get("looks", {})
-        self._pages = [page for speaker, text in params.get("lines", [])
-                       for page in self._paginate(speaker, text)]
+        self._pages = [page for line in params.get("lines", []) for page in self._paginate(*line)]
         self._index = 0
         self._on_complete = params.get("on_complete")
         self._on_choice = params.get("on_choice")
@@ -118,11 +119,11 @@ class Dialogue(State):
             return self._box.x + self.PORTRAIT_X + self.PORTRAIT_FRAME + self.PORTRAIT_GAP
         return self._box.x + self.TEXT_MARGIN
 
-    def _paginate(self, speaker: str, text: str) -> list[_Page]:
+    def _paginate(self, speaker: str, text: str, mood: str | None = None) -> list[_Page]:
         """Wrap a line of dialogue and split it into boxes of ``MAX_LINES`` rows."""
         width = self._box.right - self.TEXT_MARGIN - self._text_x(speaker)
         rows = wrap_text(text, font(self.TEXT_SIZE), width)
-        return [_Page(speaker, rows[i:i + self.MAX_LINES])
+        return [_Page(speaker, rows[i:i + self.MAX_LINES], mood)
                 for i in range(0, len(rows), self.MAX_LINES)]
 
     # ── Input ────────────────────────────────────────────────────────────────
@@ -265,7 +266,7 @@ class Dialogue(State):
                          // self.BLINK_MS)
         if blink_step < len(self.BLINK):
             lids = self.BLINK[blink_step]
-        draw_portrait(surface, frame, look, mouth, lids)
+        draw_portrait(surface, frame, look, mouth, lids, self._page.mood)
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:

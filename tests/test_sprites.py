@@ -11,7 +11,7 @@ import settings as s
 from entities.npc import NPC
 from systems import content
 from systems.sprites import (
-    DIRECTIONS, GROUND_TYPES, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
+    DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, battle_pose, character, character_shadow, combat_backdrop, continue_arrow,
     enemy, fret_corner, ground_shadow, interact_bubble, item, laurel,
     meander, medallion, portrait, title, wreath,
@@ -22,7 +22,6 @@ from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_dress import OUTFITS
 from systems.sprites.portrait_hair import HAIR
-from systems.sprites.portrait_profiles import MOODS
 from systems.sprites.portraits import LIDS, MOUTHS
 from systems.sprites.scatter import SCATTER, scatter
 from ui.pixel_font import _GLYPHS

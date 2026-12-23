@@ -125,7 +125,7 @@ OUTFITS: dict[str, Callable[[Vase, Paints, Look], None]] = {
 def paint_body(vase: Vase, colors: Paints, look: Look, slim: float) -> None:
     """Neck, shoulders and the person's clothes; ``slim`` narrows the neck on both sides."""
     _shoulders(vase, colors, slim)
-    OUTFITS.get(look.outfit, _chiton)(vase, colors, look)
+    OUTFITS[look.outfit](vase, colors, look)
     if look.charm:
         _charm(vase)
 

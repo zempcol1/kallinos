@@ -9,6 +9,7 @@ as the screen.
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable, Sequence
 
 import pygame
@@ -16,8 +17,8 @@ import pygame
 import settings as s
 from systems.sprites.looks import PLAYER_LOOK, Look
 from systems.sprites.paint import Picture, noise, tones
-from systems.sprites.palette import Ramp, shape_mask, smooth
-from systems.sprites.pixel_art import Color, cached, from_grid, seeded
+from systems.sprites.palette import Ramp, smooth
+from systems.sprites.pixel_art import Color, cached, from_grid
 from systems.sprites.portrait_profiles import face_of
 
 CLAY = (201, 112, 64)
@@ -34,6 +35,7 @@ BORDER = 33                         # height of the ornament above and below the
 HEIGHT = PICTURE_HEIGHT + 2 * BORDER
 _GROUND = 81                        # the line the figures stand on, in units
 _HEAD = 1 / UNIT                    # the profiles of the portraits, in units
+_FINE = 3                           # silhouettes are drawn so many times larger, then cut
 
 Points = Sequence[tuple[float, ...]]
 
@@ -51,6 +53,14 @@ def _turned(points: Points, x: float, y: float, size: float = 1.0, flip: bool = 
     return [(x + px * (-size if flip else size), y + py * size) for px, py in points]
 
 
+def _silhouette(size: tuple[int, int], points: Points) -> pygame.Mask:
+    """The pixels at least half covered by a polygon: clean curves without soft edges."""
+    big = pygame.Surface((size[0] * _FINE, size[1] * _FINE))
+    pygame.draw.polygon(big, (255, 255, 255), [(x * _FINE, y * _FINE) for x, y in points])
+    small = pygame.transform.smoothscale(big, size)
+    return pygame.mask.from_threshold(small, (255, 255, 255), (128, 128, 128, 255))
+
+
 class _Brush:
     """Paints one picture. Points are in units from its upper left corner, widths of scratched
     lines in px. Silhouettes are cut clean at the canvas' own pixels."""
@@ -64,7 +74,7 @@ class _Brush:
                    (smooth(points, 6) if rounded else points)]
         x0, y0 = (math.floor(min(p[i] for p in outline)) - 1 for i in (0, 1))
         size = tuple(math.ceil(max(p[i] for p in outline)) + 2 - o for i, o in ((0, x0), (1, y0)))
-        mask = shape_mask(size, [(x - x0, y - y0) for x, y in outline], detail=3)
+        mask = _silhouette(size, [(x - x0, y - y0) for x, y in outline])
         self._picture.blit(mask.to_surface(setcolor=color, unsetcolor=(0, 0, 0, 0)), (x0, y0))
 
     def limb(self, points: Points, color: Color = GLAZE) -> None:
@@ -102,7 +112,7 @@ def _olive_branch(brush: _Brush, points: Points, width: float, leaves: int, seed
     """A branch with pairs of pointed leaves along it, one at the tip, and a few olives."""
     last = len(points) - 1
     brush.limb([(x, y, width * (1 - 0.6 * i / last)) for i, (x, y) in enumerate(points)])
-    rng = seeded("frieze branch", seed)
+    dice = random.Random(f"frieze branch|{seed}")
     path = _curve(points)
     lengths = [math.dist(a, b) for a, b in zip(path, path[1:])]
     for i in range(leaves):
@@ -116,7 +126,7 @@ def _olive_branch(brush: _Brush, points: Points, width: float, leaves: int, seed
         x, y = ax + (bx - ax) * t, ay + (by - ay) * t
         heading = math.atan2(by - ay, bx - ax)
         for side in (-1, 1) if i < leaves - 1 else (0,):
-            _leaf(brush, x, y, heading + side * rng.uniform(0.6, 0.95), size)
+            _leaf(brush, x, y, heading + side * dice.uniform(0.6, 0.95), size)
         if i % 3 == 1:
             brush.disc(x + 1, y + 3, 1.2, RED)
 
@@ -465,10 +475,10 @@ def _village(brush: _Brush) -> None:
     brush.lines([(204, 84), (214, 78), (208, 73), (186, 69), (170, 64), (163, 59), (161, 54)],
                 [(213, 84), (222, 78), (214, 71.6), (194, 67), (178, 62.4), (171, 58), (168, 54)],
                 width=2)
-    rng = seeded("frieze grass")
+    dice = random.Random("frieze grass")
     for i in range(26):
-        gx = 14 + i * 11.6 + rng.uniform(-3, 3)
-        gy = 78 + rng.uniform(-3, 2) - 9 * math.exp(-((gx - 150) / 60) ** 2)
+        gx = 14 + i * 11.6 + dice.uniform(-3, 3)
+        gy = 78 + dice.uniform(-3, 2) - 9 * math.exp(-((gx - 150) / 60) ** 2)
         if not 180 < gx < 226:
             brush.lines(*([(gx + k, gy + 2), (gx + 1.4 * k, gy - 1.6)] for k in (-0.9, 0, 0.9)))
     _temple(brush, 157, 53)

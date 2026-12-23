@@ -20,8 +20,8 @@ from systems.sprites import (
     medallion, portrait, title, wreath,
 )
 from systems.sprites.battle_poses import _STANCES, POSES, WEAPONS, reach
-from systems.sprites.characters import GARMENTS, HAIR_STYLES
-from systems.sprites.coiffures import BEARDS as MAP_BEARDS
+from systems.sprites.characters import GARMENTS
+from systems.sprites.coiffures import BEARDS as MAP_BEARDS, HAIR as MAP_HAIR
 from systems.sprites.creatures import CREATURES, enemy_frames, enemy_poses
 from systems.sprites.items import ITEM_GENERATORS
 from systems.sprites.lettering import gilded, letter_faces
@@ -87,7 +87,7 @@ def test_every_object_type_has_a_test_size():
     assert {name for name, kind in OBJECT_TYPES.items() if not kind.tiled} == set(OBJECT_SIZES)
 
 
-@pytest.mark.parametrize("hair_style", HAIR_STYLES)
+@pytest.mark.parametrize("hair_style", MAP_HAIR)
 def test_characters_walk_in_all_directions(hair_style):
     look = Look(tunic=(200, 120, 80), hair_style=hair_style, bearded=True)
     sizes = {character(look, direction, frame).get_size()
@@ -127,7 +127,7 @@ def test_children_are_smaller_and_a_hero_grows():
     assert grown[-1] > height(adult)
 
 
-@pytest.mark.parametrize("hair_style", HAIR_STYLES)
+@pytest.mark.parametrize("hair_style", MAP_HAIR)
 def test_the_tallest_still_fits_its_frame(hair_style):
     tallest = progression.stages()[-1]["stature"]
     look = Look(tunic=(200, 120, 80), hair_style=hair_style)
@@ -198,7 +198,7 @@ def test_people_have_known_features_and_a_face_of_their_own():
 
 
 def test_portraits_know_every_style_of_the_map_sprites():
-    assert set(HAIR) == set(HAIR_STYLES)
+    assert set(HAIR) == set(MAP_HAIR)
     assert set(BEARDS) == set(MAP_BEARDS)
     assert set(OUTFITS) == set(GARMENTS)
 

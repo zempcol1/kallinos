@@ -11,8 +11,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-import pygame
-
 from systems.sprites.pixel_art import Color, lerp
 
 SHADOW = (44, 32, 66)               # what shaded colors lean towards
@@ -34,10 +32,10 @@ def tone(color: Color, amount: float) -> tuple[int, int, int]:
     return lerp(color, SUNLIGHT if amount > 0 else SHADOW, abs(amount))
 
 
-def ramp(mid: Color, contrast: float = 1.0) -> Ramp:
-    """A material's five tones from its middle one; lower ``contrast`` for soft things."""
-    return Ramp(tone(mid, -0.62 * contrast), tone(mid, -0.32 * contrast), tuple(mid[:3]),
-                tone(mid, 0.3 * contrast), tone(mid, 0.62 * contrast))
+def ramp(mid: Color) -> Ramp:
+    """A material's five tones from its middle one."""
+    return Ramp(tone(mid, -0.62), tone(mid, -0.32), tuple(mid[:3]), tone(mid, 0.3),
+                tone(mid, 0.62))
 
 
 # ── Materials ────────────────────────────────────────────────────────────────
@@ -64,12 +62,3 @@ def smooth(points: Sequence[tuple[float, float]], steps: int = 8) -> list[tuple[
                        + (3 * b - a - 3 * c + d) * t ** 3)
                 for a, b, c, d in zip(p0, p1, p2, p3)))
     return result
-
-
-def shape_mask(size: tuple[int, int], points: Sequence[tuple[float, float]],
-               detail: int = 6) -> pygame.Mask:
-    """The pixels at least half covered by a polygon, for clean curves at sprite size."""
-    big = pygame.Surface((size[0] * detail, size[1] * detail))
-    pygame.draw.polygon(big, (255, 255, 255), [(x * detail, y * detail) for x, y in points])
-    small = pygame.transform.smoothscale(big, size)
-    return pygame.mask.from_threshold(small, (255, 255, 255), (128, 128, 128, 255))

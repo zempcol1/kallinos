@@ -243,8 +243,6 @@ HAIR: dict[str, Callable[[Mannequin, Look, float, float], None]] = {
     "receding": _receding, "elder": _elder, "bun": _bun, "knot": _knot, "braid": _braid,
     "kerchief": _kerchief,
 }
-HAIR_STYLES = tuple(HAIR)
-
 
 
 # ── Beards ───────────────────────────────────────────────────────────────────
@@ -271,7 +269,7 @@ BEARDS: dict[str, tuple[tuple[float, float, float, float, float], ...]] = {
 
 def beard(model: Mannequin, cut: str, z: float) -> None:
     """A beard in one of the ``BEARDS``, with its moustache."""
-    for l, f, u, radius, lift in BEARDS.get(cut, BEARDS["full"]):
+    for l, f, u, radius, lift in BEARDS[cut]:
         model.bead("hair", (l, f, z + u), radius, lift)
     thick = 0.8 if cut == "short" else 1.0
     for side in (1, -1):

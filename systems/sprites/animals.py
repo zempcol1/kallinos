@@ -96,7 +96,7 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
     tail = ((57, 31, 1.6), (60, 38, 1.4), (59.5 + sway * 0.4, 45, 1.3))
     _fur(pic, lay(tail), variant, dim=0.06)
     _brush(pic, [at(59.5 + sway * 0.4, 45), at(59 + sway, 54)], 2.2, variant)
-    far_ear = _ear(poll, along, eating, spread=-2.2, back=0.0)
+    far_ear = _ear(poll, eating, spread=-2.2, back=0.0)
     _fur(pic, lay(far_ear), variant, dim=0.22)
 
     body = np.maximum(lay(_BODY, neck), lay(*_NEAR_LEGS))
@@ -117,8 +117,7 @@ def donkey(w: int = 2, h: int = 2, variant: int = 0, frame: int = 0) -> pygame.S
                  ((*(np.array(nose) - along * 1.4 + jaw_drop), 2.4),))
     pic.paint(there & (muzzle > 0), tones(light(face) * 0.94, PALE), 0.9)
     _mane(pic, [at(*spot) for spot in _crest(neck, poll)], variant)
-    _fur(pic, lay(_ear(poll, along, eating, spread=1.2, back=0.75 if flick else 0.0)), variant,
-         lift=0.06)
+    _fur(pic, lay(_ear(poll, eating, spread=1.2, back=0.75 if flick else 0.0)), variant, lift=0.06)
     _face_details(pic, at, np.array(poll), np.array(nose), along, chin, asleep=not eating
                   and frame in (3, 4, 5, 6))
     hooves = (y > down + 59.5) & pic.mask
@@ -139,8 +138,7 @@ def _fur(pic: Picture, field: Array, seed: int, dim: float = 0.0, lift: float = 
     return where
 
 
-def _ear(poll: tuple[float, float], along: Array, eating: bool, spread: float,
-         back: float) -> Path:
+def _ear(poll: tuple[float, float], eating: bool, spread: float, back: float) -> Path:
     """One long ear; ``back`` 0 to 1 lays it back along the neck."""
     x, y = poll[0] + 1.5 + spread * 0.6, poll[1] - 2.5
     angle = math.radians((-62 if eating else -74) + 6 * spread + 46 * back)

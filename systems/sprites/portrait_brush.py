@@ -80,7 +80,7 @@ def beside(line: Points, *offsets: float) -> list[Point]:
     return shifted
 
 
-def wavy(points: Points, height: float, waves: float, phase: float = 0.0) -> list[Point]:
+def wavy(points: Points, height: float, waves: float, phase: float) -> list[Point]:
     """A curve that swings ``height`` to both sides of its way, ``waves`` times."""
     way = curve(points)
     return beside(way, *(height * math.sin(phase + i / (len(way) - 1) * waves * math.tau)
@@ -112,10 +112,10 @@ def solid(mask: Array) -> Array:
 class Vase:
     """A square of black glaze to paint on. ``place`` moves everything drawn after it is set."""
 
-    def __init__(self, size: int, ground: Color) -> None:
+    def __init__(self, size: int) -> None:
         self.size = size
         self.rgb = np.empty((size, size, 3))
-        self.rgb[:] = ground
+        self.rgb[:] = GROUND
         self.place: Callable[[Point], Point] = lambda point: point
         self._sheet = pygame.Surface((size * FINE, size * FINE), depth=8)
 

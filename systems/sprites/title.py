@@ -227,7 +227,7 @@ def ship() -> pygame.Surface:
     pic.paint(sail, tones(0.86 - 0.022 * (x - 6) - 0.10 * seams, CLOUD, steps=9))
     pic.paint((np.abs(y - 4.5) < 0.6) & (x > 6) & (x < 34), CLOUD.deep)
     pic.paint(hull, tones(0.34 - 0.016 * (y - 20) * 2, CLOUD, steps=7, shape=pic.shape))
-    pic.paint(hull & (y < 25.5) & (x < 20), CLOUD[3], 0.4)
+    pic.paint(hull & (y < 25.5) & (x < 20), CLOUD.light, 0.4)
     return pic.surface()
 
 

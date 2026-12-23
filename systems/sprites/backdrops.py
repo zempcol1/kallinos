@@ -169,8 +169,7 @@ def _bay(pic: Picture) -> None:
     """The wine-dark sea with the light of the west on it, and the hills across the water."""
     shape = pic.shape
     y, x = grid(shape)
-    for number, (level, tall, start, haze) in enumerate(((0.62, 30, 500, 0.42),
-                                                         (0.5, 20, 640, 0.24))):
+    for number, (tall, start, haze) in enumerate(((30, 500, 0.42), (20, 640, 0.24))):
         ridge = fractal((1, shape[1]), (1, 90 - 25 * number), "ridge", number, octaves=5)[0]
         rise = tall * np.clip((np.arange(shape[1]) - start) / 170, 0, 1) * (0.35 + 1.2 * ridge)
         hills = (y < _HORIZON + 1) & (y > _HORIZON - rise[None, :])

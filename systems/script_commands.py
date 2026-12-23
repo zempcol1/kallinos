@@ -503,7 +503,7 @@ def _shimmer(run: ScriptRunner, thing: str, ms: float) -> Wait:
         rise = rect.h * SHIMMER_START
         draw_motes(surface, (rect.left, rect.top + rise), (rect.w, rise), time,
                    count=SHIMMER_MOTES, rise_ms=SHIMMER_RISE_MS, sway=SHIMMER_SWAY,
-                   glints=True, snap=True)
+                   glints=True)
 
     return timed(ms, step, draw)
 

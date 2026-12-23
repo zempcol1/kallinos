@@ -48,9 +48,7 @@ def grid(shape: Shape) -> tuple[Array, Array]:
 
 
 def _grid(shape: Shape) -> tuple[Array, Array]:
-    y, x = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
-    y.flags.writeable = x.flags.writeable = False
-    return y, x
+    return _part((slice(0, shape[0]), slice(0, shape[1])))
 
 
 _small_grid = functools.lru_cache(maxsize=256)(_grid)       # sprites ask for the same few sizes
@@ -130,9 +128,10 @@ def _between(a: float, b: float, size: int, margin: float = 1) -> slice:
 
 
 def _part(here: tuple[slice, slice]) -> tuple[Array, Array]:
-    """:func:`grid` for a part of a picture."""
-    y, x = np.mgrid[here]
-    return y + 0.5, x + 0.5
+    """:func:`grid` for a part of a picture. One row and one column, repeated without copies."""
+    y, x = (np.arange(side.start, side.stop) + 0.5 for side in here)
+    shape = len(y), len(x)
+    return np.broadcast_to(y[:, None], shape), np.broadcast_to(x, shape)
 
 
 def box(shape: Shape, x: float, y: float, w: float, h: float) -> Array:

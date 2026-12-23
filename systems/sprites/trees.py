@@ -355,7 +355,7 @@ def _twisted(shape: Shape, path: Path, seed: object) -> tuple[Array, Array]:
         line = list(zip(x + 0.9 * r * np.sin(between), y))
         for a, b, facing in zip(line, line[1:], np.cos(between)):
             if facing > 0.1:                                # on our side of the stem
-                grooves |= distance(shape, [a, b]) < 0.4 + 0.45 * facing
+                grooves |= distance(shape, [a, b], reach=1) < 0.4 + 0.45 * facing
     return field, grooves
 
 

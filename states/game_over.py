@@ -36,7 +36,8 @@ class GameOver(State):
     LEAVES = 7            # dry leaves
     LEAF_FALL_MS = 16000
     LEAF_COLORS = ((122, 78, 50), (150, 96, 58), (92, 60, 44))
-    THREAD = (190, 46, 40)
+    THREAD, THREAD_LIT, THREAD_DIM = (176, 44, 40), (222, 92, 66), (112, 28, 36)
+    THREAD_FRAY = ((-0.5, 11), (0.05, 14), (0.4, 9))     # (lean, length in px) of the loose ends
     THREAD_END = 176      # where the frayed end hangs
     THREAD_SWAY_MS = 1100
 
@@ -73,7 +74,7 @@ class GameOver(State):
     def render(self, surface: pygame.Surface) -> None:
         draw_vase(surface)
         draw_leaves(surface, self._timer, count=self.LEAVES, fall_ms=self.LEAF_FALL_MS,
-                    colors=self.LEAF_COLORS, pixel=s.SCALE)
+                    colors=self.LEAF_COLORS)
         cx = s.SCREEN_WIDTH // 2
         self._draw_thread(surface, cx)
         draw_shadowed_text(surface, "You have fallen", font(64), (cx, self.TITLE_Y),
@@ -99,10 +100,13 @@ class GameOver(State):
 
     def _draw_thread(self, surface: pygame.Surface, cx: int) -> None:
         """The red thread of life, swaying from the top band down to its frayed end."""
-        px = s.SCALE
-        for y in range(0, self.THREAD_END, px):
+        for y in range(self.THREAD_END):
             swing = math.sin(self._timer / self.THREAD_SWAY_MS + y / 90) * 9 * y / self.THREAD_END
-            x = cx + round(swing / px) * px
-            surface.fill(self.THREAD, (x, y, px, px))
-        for dx, dy in ((-1, 0), (1, 1), (-2, 1), (0, 2), (2, 3)):
-            surface.fill(self.THREAD, (x + dx * px, self.THREAD_END + dy * px, px, px))
+            x = cx + round(swing)
+            twist = y % 5                           # spun from two strands
+            surface.set_at((x, y), self.THREAD_LIT if twist < 2 else self.THREAD)
+            surface.set_at((x + 1, y), self.THREAD_DIM if twist < 3 else self.THREAD)
+        for lean, length in self.THREAD_FRAY:
+            for down in range(length):
+                surface.set_at((x + round(lean * down ** 1.2 * 0.6), self.THREAD_END + down),
+                               self.THREAD if down < length - 3 else self.THREAD_DIM)

@@ -10,6 +10,7 @@ import pytest
 
 import settings as s
 from entities.npc import NPC
+from states.main_menu import MainMenu
 from systems import content
 from systems.sprites import (
     DIRECTIONS, GROUND_TYPES, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
@@ -22,6 +23,7 @@ from systems.sprites.characters import GARMENTS, HAIR_STYLES
 from systems.sprites.coiffures import BEARDS as MAP_BEARDS
 from systems.sprites.creatures import ENEMY_GENERATORS, ENEMY_IDLE_FRAMES, POSES
 from systems.sprites.items import ITEM_GENERATORS
+from systems.sprites.lettering import gilded, letter_faces
 from systems.sprites.pixel_art import from_grid
 from systems.sprites.portrait_beards import BEARDS
 from systems.sprites.portrait_dress import OUTFITS
@@ -214,15 +216,31 @@ def test_scatter_draws_small_and_never_the_same_twice(kind):
 
 def test_tiles_icons_and_scenes():
     for surface in (interact_bubble(), continue_arrow(), laurel(), laurel(flip=True),
-                    title.sky(), title.sea(), title.islands(), title.headland(),
-                    title.foreground(), title.logo(), title.gull(0), title.cloud(40, 1)):
+                    title.sky(), title.far_shore(), title.sea(), title.ship(),
+                    title.headland()[0], title.foreground()[0]):
         assert has_pixels(surface)
     backdrop = combat_backdrop((190, 410), (566, 252))
     assert backdrop.get_size() == (s.SCREEN_WIDTH, s.SCREEN_HEIGHT)
 
 
+def test_what_moves_on_the_title():
+    assert len(MainMenu.CLOUDS) == title.CLOUDS
+    pictures = [title.drifting_cloud(number) for number in range(title.CLOUDS)]
+    pictures += [title.boy(frame) for frame in range(title.BOY_FRAMES)]
+    assert all(has_pixels(picture) for picture in [*pictures, *map(title.gull, range(3))])
+    for land, place in (title.headland(), title.foreground()):      # only the sea glints
+        rock, area = pygame.mask.from_surface(land), land.get_rect(topleft=place)
+        assert not any(rock.get_at((glint.left - area.x, glint.y - area.y))
+                       for glint in title.glints() if area.collidepoint(glint.left, glint.y))
+
+
+def test_the_logo_is_gilded():
+    logo, faces = gilded(MainMenu.LOGO), letter_faces(MainMenu.LOGO)
+    assert has_pixels(logo) and logo.get_size() == faces.get_size()
+
+
 def test_ornaments():
-    assert has_pixels(wreath()) and has_pixels(medallion(20, 2))
+    assert has_pixels(wreath()) and has_pixels(medallion(40))
     assert fret_corner(True, False).get_size() == fret_corner(False, True).get_size()
     for width in (60, 485, s.SCREEN_WIDTH):             # whole turns, never wider than asked
         assert width - meander(10).get_width() < meander(width).get_width() <= width

@@ -12,8 +12,9 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import controls
-from systems.sprites import Look, continue_arrow, laurel, portrait
+from systems.sprites import Look, continue_arrow, laurel
 from ui.menu import Menu
+from ui.portraits import draw_portrait
 from ui.widgets import draw_panel, draw_shadowed_text, font, wrap_text
 
 if TYPE_CHECKING:
@@ -53,15 +54,15 @@ class Dialogue(State):
     the next one advances. Lines too long for the box go on in the next one.
     """
 
-    BOX_HEIGHT = 152
-    MARGIN = 16
-    PORTRAIT_FRAME = 132
-    PORTRAIT_X = 10         # portrait frame offset from the box's left edge
-    PORTRAIT_GAP = 18       # between the portrait and the text
+    BOX_SIZE = (768, 128)
+    MARGIN = 16             # between the box and the screen's bottom edge
+    PORTRAIT_FRAME = 96
+    PORTRAIT_X = 16         # portrait frame offset from the box's left edge
+    PORTRAIT_GAP = 20       # between the portrait and the text
     TEXT_MARGIN = 24
-    TEXT_SIZE = 30
-    MAX_LINES = 3
-    TEXT_TOP = 30           # first row, below the box's top edge
+    TEXT_SIZE = 24
+    MAX_LINES = 4
+    TEXT_TOP = 26           # first row, below the box's top edge
     MOUTH_MS = 75           # one step of the mouth while text types
     TALKING = (0, 1, 2, 1, 0, 1, 1, 2, 2, 1)        # the mouth's steps, see portrait()
     BLINK_EVERY_MS = 3200
@@ -74,7 +75,7 @@ class Dialogue(State):
     VOICES = ("blip", "blip_low", "blip_high")
     NARRATION_VOICE = "blip_soft"
     ADVANCE_VOLUME = 0.6
-    OPTION_HEIGHT = 36
+    OPTION_HEIGHT = 30
     OPTIONS_PADDING = (20, 14)      # around the list of answers
     OPTIONS_GAP = 10                # between the answers and the text box
     CURSOR_WIDTH = 54               # room for the laurel left of the answers
@@ -107,8 +108,9 @@ class Dialogue(State):
 
     @property
     def _box(self) -> pygame.Rect:
-        return pygame.Rect(self.MARGIN, s.SCREEN_HEIGHT - self.BOX_HEIGHT - self.MARGIN,
-                           s.SCREEN_WIDTH - self.MARGIN * 2, self.BOX_HEIGHT)
+        box = pygame.Rect((0, 0), self.BOX_SIZE)
+        box.midbottom = s.SCREEN_WIDTH // 2, s.SCREEN_HEIGHT - self.MARGIN
+        return box
 
     def _text_x(self, speaker: str) -> int:
         """Where the text starts: right of the portrait, if the speaker has one."""
@@ -256,7 +258,6 @@ class Dialogue(State):
         """Framed bust at the left of the box."""
         frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
         frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
-        pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
         mouth = lids = 0
         if self._typing:
             mouth = self.TALKING[int(self._timer // self.MOUTH_MS) % len(self.TALKING)]
@@ -264,14 +265,13 @@ class Dialogue(State):
                          // self.BLINK_MS)
         if blink_step < len(self.BLINK):
             lids = self.BLINK[blink_step]
-        bust = portrait(look, mouth, lids)
-        surface.blit(bust, bust.get_rect(midbottom=frame.midbottom))
-        pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame, 2)
+        draw_portrait(surface, frame, look, mouth, lids)
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:
-        name_surf = font(30).render(name, True, s.COLOR_TITLE_GOLD)
-        tab = name_surf.get_rect().inflate(28, 12)
+        name_surf = font(self.TEXT_SIZE).render(name, True, s.COLOR_TITLE_GOLD)
+        tab = name_surf.get_rect().inflate(24, 10)
         tab.midleft = midleft
         draw_panel(surface, tab, fill=self.NAME_TAB_FILL)
-        surface.blit(name_surf, name_surf.get_rect(center=tab.center))
+        below = font(self.TEXT_SIZE).scale + 1          # room for descenders that most names lack
+        surface.blit(name_surf, name_surf.get_rect(center=(tab.centerx, tab.centery + below)))

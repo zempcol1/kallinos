@@ -1,235 +1,247 @@
-"""Hair for the dialogue busts, one :class:`HairStyle` per ``Look.hair_style``.
+"""Hair, beards and what is worn on the head in the portraits: a few big drawn shapes.
 
-A style is painted lock by lock (``Canvas.lock``) in three layers: ``back``
-behind the head, ``front`` on top of it, and ``loose`` strands that also fall over a
-headband. ``band`` is the line a headband or fillet follows on this hair.
+A style has two halves, what is seen behind the head and what lies over it. Shapes are
+outlines from tip to tip (``planes.tufts``) in three flat tones with a contour.
 """
 
 from __future__ import annotations
 
-import math
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
-from systems.sprites.brushes import Canvas, Point
-from systems.sprites.palette import Ramp, ball_light
+from systems.sprites.looks import Look
+from systems.sprites.people_tones import Flat, drawn_cloth, drawn_hair
+from systems.sprites.pixel_art import Color
+from systems.sprites.planes import Board, Mask, Point, shifted, tufts
 
-Painter = Callable[[Canvas, Ramp], None]
-
-
-@dataclass(frozen=True)
-class HairStyle:
-    """How one hair style is painted, and where a headband sits on it."""
-
-    front: Painter
-    back: Painter | None = None
-    loose: Painter | None = None
-    band: tuple[Point, ...] = ((11, 23), (20, 21.5), (33, 19.5), (46, 20))
-    band_width: int = 3
-    knot: Point | None = (11, 24)          # where the band's tails hang, if they show
+Shapes = Sequence[Sequence[Point]]
 
 
-def _locks(canvas: Canvas, hair: Ramp, locks: tuple) -> None:
-    """Paint (points, width, options) locks in order, back to front."""
-    for points, width, options in locks:
-        canvas.lock(hair, points, width, **options)
+def _finish(board: Board, inside: Mask, hair: Flat, lights: Shapes, shades: Shapes,
+            lines: Shapes) -> None:
+    """The big light and dark parts of a head of hair, then where its locks part."""
+    for shade in shades:
+        board.fill(shade, hair.shade, inside)
+    for light in lights:
+        board.fill(light, hair.light, inside)
+    for line in lines:
+        board.line(line, hair.line, inside)
 
 
-# ── Tousled: Kallinos, a mop that has not met a comb ─────────────────────────
+# ── Kallinos: a tousled mop, pushed up by the headband ───────────────────────
 
-def _tousled_back(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((19, 22), (14, 29), (13, 35), (15, 41)), 8, {"base": 0.22, "shine": 0.1}),
-        (((18, 20), (11, 25), (8.5, 31), (9, 37)), 7, {"base": 0.28, "shine": 0.12}),
-    ))
-
-
-def _tousled_front(canvas: Canvas, hair: Ramp) -> None:
-    cap = canvas.shape([
-        (12, 26), (11, 18), (17, 10), (29, 6.5), (39, 9), (45.5, 15), (46.5, 23), (44, 22),
-        (34, 20), (22, 21), (16, 26)])
-    canvas.paint(cap, hair, ball_light((27, 20), (20, 16), 0.28, 0.4))
-    _locks(canvas, hair, (
-        (((25, 11), (14, 15), (8, 21), (3, 29)), 8, {"base": 0.34}),
-        (((27, 10), (17, 10), (8, 13), (1.5, 19)), 8, {"base": 0.42}),
-        (((35, 10), (43, 12), (47.5, 18), (50, 27)), 8, {"base": 0.3, "shine": 0.22}),
-        (((33, 9), (42, 8), (48.5, 11), (54, 18)), 7, {"base": 0.34}),
-        (((29, 10), (21, 6), (13, 6), (6, 9.5)), 8, {"base": 0.44}),
-        (((32, 10), (38, 5.5), (44, 4), (51, 6.5)), 7, {"base": 0.38}),
-        (((30, 11), (25, 5), (19, 2.5), (13, 2)), 7, {"base": 0.46}),
-        (((32, 11), (34, 5), (39, 2), (43, 1.5)), 6, {"base": 0.4}),
-        (((30, 11), (29, 5), (31, 2.5), (33, 0.5)), 6, {"base": 0.46}),
-        (((28, 10), (18, 14), (15, 19), (14, 26)), 8, {"base": 0.42}),
-        (((30, 9), (24, 14), (21, 18), (21, 22)), 8, {"base": 0.46}),
-        (((33, 9), (40, 13), (43, 17), (44, 21)), 8, {"base": 0.36}),
-        (((31, 9), (32, 14), (32, 17), (33, 21)), 8, {"base": 0.44}),
-    ))
+def _headband(board: Board, color: Color) -> None:
+    cloth = drawn_cloth(color)
+    inside = board.shape([(28, 39), (38, 35), (49, 33.6), (60, 34.6), (68.8, 38.4), (69, 31),
+                          (58, 26), (40, 26), (27.6, 31)], cloth.base, cloth.line)
+    board.fill([(29, 35.6), (38, 31.6), (49, 30), (49, 32.4), (38, 34), (29, 37)], cloth.light,
+               inside)
+    board.fill([(58, 28), (70, 30), (70, 40), (62, 36.4)], cloth.shade, inside)
 
 
-def _tousled_loose(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((24, 14), (19, 18), (17.5, 22), (19, 28)), 4.6, {"base": 0.44, "band": 0.2}),
-        (((29, 13), (28, 18), (29, 22), (32, 26.5)), 4.4, {"base": 0.46, "band": 0.25}),
-        (((43, 14), (46, 20), (46.8, 25), (45.6, 31)), 4, {"base": 0.3, "shine": 0.2}),
-    ))
+def _knot_tails(board: Board, color: Color) -> None:
+    """The loose ends of the headband."""
+    cloth = drawn_cloth(color)
+    board.shape([(26, 41), (18, 42), (10, 49), (8, 56), (8, 56), (15, 53), (22, 50), (28, 46)],
+                cloth.base, cloth.line)
+    board.shape([(27, 43), (20, 49), (17, 57), (18, 63), (18, 63), (24, 57), (30, 49)],
+                cloth.shade, cloth.line)
 
 
-# ── Short: Doros, combed neatly from a side parting ──────────────────────────
-
-def _short_back(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((20, 22), (13.5, 28), (12.5, 34), (15, 41)), 8, {"base": 0.22, "shine": 0.1}),
-    ))
-
-
-def _short_front(canvas: Canvas, hair: Ramp) -> None:
-    cap = canvas.shape([
-        (12, 34), (10, 22), (14, 12), (24, 6), (35, 5.5), (44, 11), (47.5, 20), (47, 28),
-        (44.5, 24), (41, 17), (30, 18), (20, 22), (16, 30)])
-    canvas.paint(cap, hair, ball_light((26, 20), (21, 17), 0.3, 0.42))
-    _locks(canvas, hair, (
-        (((36, 7), (43, 9), (47, 17), (47, 29)), 8, {"base": 0.3, "shine": 0.26}),
-        (((34, 6.5), (22, 6), (13, 13), (10.5, 25)), 9, {"base": 0.38, "band": 0.42}),
-        (((35, 7), (25, 9), (16, 16), (13, 31)), 9, {"base": 0.4, "band": 0.4}),
-        (((36, 8), (28, 11), (20, 17), (17, 26)), 9, {"base": 0.42, "band": 0.36}),
-        (((37, 8), (33, 13), (26, 18), (20.5, 23.5)), 9, {"base": 0.42, "band": 0.4}),
-        (((37, 8), (38, 14), (34, 19), (27.5, 22.5)), 8, {"base": 0.4, "band": 0.45}),
-        (((38, 8), (43, 12), (45, 18), (44.5, 25)), 6, {"base": 0.34, "shine": 0.28}),
-    ))
-    canvas.stroke(hair.deep, [(37, 5), (37.5, 9), (39.5, 14)])
-
-
-# ── Curly: Niko, a storm of curls ────────────────────────────────────────────
-
-def _curl(canvas: Canvas, hair: Ramp, center: Point, radius: float, turn: float,
-          base: float) -> None:
-    """A ringlet: a lock wound once around ``center``, starting at the angle ``turn``."""
-    points = []
-    for i in range(7):
-        angle = turn + i * 0.95
-        r = radius * (1 - 0.1 * i)
-        points.append((center[0] + math.cos(angle) * r, center[1] + math.sin(angle) * r * 0.9))
-    canvas.lock(hair, points, radius * 1.15, base=base, shine=0.34, band=0.3, tip=0.3)
+def _tousled(board: Board, look: Look, hair: Flat) -> None:
+    if look.headband:
+        _headband(board, look.headband)
+    inside = board.shape(tufts([
+        ((31, 45), 0), ((22.6, 51), 0.2), ((22, 42.6), -0.12), ((15, 43.6), 0.22),
+        ((18.4, 34), -0.1), ((12.6, 30.6), 0.24), ((19, 22), -0.05), ((18.6, 14.6), 0.2),
+        ((29, 11), -0.05), ((33, 5.4), 0.14), ((41, 7.6), -0.06), ((46, 4), 0.12),
+        ((52, 7), 0.12), ((63, 8.4), -0.12), ((67, 7), 0.2), ((71.6, 16.6), 0.2),
+        ((79.4, 24.4), -0.16), ((76, 29), 0.2), ((79.6, 40), -0.16), ((74, 40.6), 0.16),
+        ((73, 50), -0.1), ((68.6, 44), 0), ((68, 34), -0.08), ((60, 29.6), -0.1),
+        ((49, 29.4), -0.08), ((38, 30.4), -0.06), ((31, 35), 0)]), hair.base, hair.line)
+    _finish(board, inside, hair,
+            lights=([(41, 10), (33, 8), (25, 14), (20, 21), (22, 27), (27, 20), (34, 14)],
+                    [(27, 24), (20, 30), (18, 37), (21, 40), (24, 33), (28, 28)],
+                    [(52, 10.4), (60, 10), (68, 15), (71, 22), (65, 18), (58, 14)],
+                    [(43, 17), (38, 22), (37, 28), (42, 28), (44, 23)]),
+            shades=([(70, 14), (82, 24), (82, 54), (66, 46), (68, 35), (64, 31), (70, 26)],
+                    [(22, 52), (20, 42), (26, 36), (30, 30), (34, 33), (32, 46)]),
+            lines=([(18.4, 34), (23, 32), (29, 26), (33, 19)], [(35.6, 31), (35, 25), (38, 18)],
+                   [(76, 29), (72, 24), (66, 20)], [(64, 31), (63, 26), (59, 20)]))
+    # One lock over the band
+    lock = board.shape([(46, 20), (52, 23), (56, 29), (56, 36), (53, 42), (53, 42), (52.6, 36.6),
+                        (49.4, 32), (45, 28)], hair.base, hair.line)
+    board.fill([(47.6, 22.6), (51.4, 25), (54, 30), (54, 34), (51, 30.4), (48, 27)], hair.light,
+               lock)
 
 
-_CURLS_BACK = ((14, 28, 5), (12, 33, 4.6), (14, 38, 3.6), (48.5, 27, 3.6))
-_CURLS = (  # x, y, radius: from the back of the mop to the front
-    (17, 9, 4.4), (24, 6.6, 4.4), (32, 6, 4.4), (40, 7.4, 4.4), (46, 11, 4.4), (11, 14, 4.6),
-    (50, 16.5, 4), (8, 20.5, 4.6), (50, 22.5, 3.6), (20, 12, 4.8), (29, 10, 4.8), (38, 11, 4.8),
-    (45, 15, 4.4), (14, 17, 4.8), (9.5, 26, 4.4), (24, 15, 4.8), (33, 14.5, 4.8), (41, 17, 4.2),
-    (18, 21, 4.6), (13, 28, 3.8), (28, 19.5, 4.2), (36, 19.5, 3.8), (46.5, 22, 3.4),
-    (22, 25, 3), (43, 22.5, 2.6),
-)
+# ── Theron: a bald crown with laurel, soft white hair at the sides ───────────
+
+def _elder_behind(board: Board, look: Look, hair: Flat) -> None:
+    """Hair from the temples, lying close behind the ears, that runs out into the beard."""
+    near = board.shape(tufts([
+        ((35, 24), -0.14), ((22, 33), -0.1), ((18.6, 42), -0.1), ((21, 51), 0), ((20.4, 54), -0.1),
+        ((25, 59), 0), ((25, 62), -0.08), ((32, 69), 0), ((37, 44), 0)]), hair.base, hair.line)
+    _finish(board, near, hair,
+            lights=([(33, 26), (26, 29.6), (22, 35), (20.6, 42), (22.4, 48), (24.6, 48),
+                     (24.6, 40), (28, 34)],),
+            shades=([(34, 38), (28, 45), (26, 52), (28, 62), (36, 68)],), lines=())
+    far = board.shape(tufts([
+        ((65, 24), 0.14), ((75.6, 33), 0.1), ((78, 42), 0.1), ((75.6, 51), 0), ((76, 54), 0.1),
+        ((71, 61), 0), ((64, 66), 0), ((64, 42), 0)]), hair.base, hair.line)
+    board.fill([(74, 30), (80, 40), (78, 58), (66, 66), (68, 58), (72.6, 50), (73.6, 40)],
+               hair.shade, far)
 
 
-def _curly_back(canvas: Canvas, hair: Ramp) -> None:
-    for i, (x, y, r) in enumerate(_CURLS_BACK):
-        _curl(canvas, hair, (x, y), r, i * 2.4, 0.22)
+def _elder(board: Board, look: Look, hair: Flat) -> None:
+    if look.headband:
+        _headband(board, look.headband)
 
 
-def _curly_front(canvas: Canvas, hair: Ramp) -> None:
-    mass = canvas.shape([(9, 26), (9, 14), (17, 6), (30, 4), (43, 7), (50, 16), (49, 24), (42, 21),
-                  (32, 20), (22, 22), (15, 29)])
-    canvas.paint(mass, hair, lambda x, y: 0.1)
-    overall = ball_light((28, 17), (24, 18), 0.3, 0.3)
-    for i, (x, y, r) in enumerate(_CURLS):
-        _curl(canvas, hair, (x, y), r, i * 2.4, overall(int(x), int(y)))
+_LEAF = Flat((156, 174, 98), (110, 138, 72), (78, 106, 58), (44, 62, 44))
+_TWIGS = (((26, 36), (29, 30), (34.6, 26), (41.6, 23.6), (49, 22.6), (56, 22)),
+          ((74, 36), (71.6, 30), (66.6, 26), (60, 23.6), (53.6, 22.6)))
 
 
-# ── Bun: Mother, parted in the middle, pinned up at the back ─────────────────
-
-def _bun_back(canvas: Canvas, hair: Ramp) -> None:
-    knot = canvas.shape([
-        (3, 19), (5, 11), (12, 8), (19, 11), (21, 19), (18, 27), (10, 29), (4.5, 26)])
-    canvas.paint(knot, hair, ball_light((12, 18.5), (10, 11), 0.36, 0.5))
-    _locks(canvas, hair, (
-        (((18, 14), (10, 10), (5, 16), (6, 24)), 5, {"base": 0.44}),
-        (((19, 19), (12, 15), (8, 20), (10, 27)), 5, {"base": 0.42}),
-        (((20, 22), (13, 31), (14, 38), (18, 43)), 9, {"base": 0.22, "shine": 0.1}),
-    ))
-
-
-def _bun_front(canvas: Canvas, hair: Ramp) -> None:
-    cap = canvas.shape([
-        (13, 33), (12, 22), (16, 12), (25, 7), (36, 6.5), (43.5, 11), (47, 20), (46.5, 31),
-        (44.5, 27), (42, 19), (37.5, 14), (30, 17), (23, 23), (19, 32)])
-    canvas.paint(cap, hair, ball_light((27, 20), (20, 18), 0.32, 0.42))
-    _locks(canvas, hair, (
-        (((37, 8), (28, 6), (18, 10), (12, 19)), 8, {"base": 0.42, "band": 0.45}),
-        (((37, 9), (27, 10), (18, 16), (12, 25)), 8, {"base": 0.42, "band": 0.45}),
-        (((37, 11), (29, 14), (21, 21), (13, 31)), 8, {"base": 0.42, "band": 0.42}),
-        (((37, 13), (31, 16), (24, 23), (17, 34)), 6, {"base": 0.4, "band": 0.36}),
-        (((38, 8), (44, 11), (47, 19), (47, 31)), 6, {"base": 0.32, "shine": 0.26}),
-        (((38, 11), (42, 15), (45, 21), (46, 30)), 5, {"base": 0.34, "shine": 0.28}),
-    ))
-    canvas.stroke(hair.deep, [(37, 6), (37.5, 10), (37.5, 14)])
+def wreath(board: Board) -> None:
+    """Laurel: two twigs from the back of the head, their leaves meet over the forehead."""
+    for number, twig in enumerate(_TWIGS):
+        for (x, y), (to_x, to_y) in zip(twig, twig[1:]):
+            dx, dy = to_x - x, to_y - y
+            for side, tone, vein in ((1, _LEAF.shade, _LEAF.base), (-1, _LEAF.base, _LEAF.light)):
+                out = side * (0.62 if number == 0 else -0.62)
+                ax, ay = dx * 1.15 - dy * out, dy * 1.15 + dx * out
+                wide, high = ax * 0.3, ay * 0.3
+                leaf = board.shape([(x, y), (x + ax / 2 + high, y + ay / 2 - wide),
+                                    (x + ax, y + ay), (x + ax, y + ay),
+                                    (x + ax / 2 - high, y + ay / 2 + wide)], tone, _LEAF.line)
+                board.line([(x + ax * 0.25, y + ay * 0.25), (x + ax * 0.7, y + ay * 0.7)], vein,
+                           leaf)
 
 
-def _bun_loose(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((21, 28), (19, 34), (20.5, 39), (19, 45)), 3, {"base": 0.44, "band": 0.4}),
-        (((46, 26), (47, 31), (45.5, 36), (46.5, 40)), 2.4, {"base": 0.36}),
-    ))
+def beard(board: Board, look: Look) -> None:
+    """A full beard along the jaw and down the chest, with a drooping moustache."""
+    hair = drawn_hair(look.hair)
+    inside = board.shape(tufts([
+        ((28.4, 45), 0), ((31, 55), -0.08), ((37, 62.6), -0.05), ((52, 62), -0.05),
+        ((64, 62.6), -0.08), ((70, 55), 0), ((71.6, 45), 0.06), ((73.6, 60), 0.1), ((73, 68), 0),
+        ((71, 69), 0.12), ((67, 79), 0), ((64.6, 79), 0.12), ((59, 88), 0), ((57, 88), 0.12),
+        ((49.6, 94), 0.1), ((44, 88), 0), ((42, 88), 0.14), ((36, 80), 0), ((34, 79), 0.12),
+        ((29.4, 69), 0), ((28.6, 67), 0.1)]), hair.base, hair.line)
+    board.fill([(28, 48), (31, 57), (37, 64), (44, 65), (41, 72), (43, 82), (47, 92), (38, 84),
+                (31, 73), (28, 60)], hair.light, inside)
+    board.fill([(47, 70), (52, 71), (53, 78), (50, 86), (47, 78)], hair.light, inside)
+    board.fill([(72, 48), (76, 60), (73, 72), (58, 92), (50, 96), (56, 86), (61, 77), (66, 68),
+                (69, 60)], hair.shade, inside)
+    for strand in ([(35, 69), (36, 75), (41, 81)], [(43, 72), (43, 79), (48, 86)],
+                   [(55, 73), (57, 79), (53, 87)], [(62, 71), (62, 76), (58, 81)],
+                   [(31, 60), (32, 66), (34, 70)]):
+        board.line(strand, hair.shade, inside)
+    for wing, tone in (([(52.6, 57), (47, 56.4), (40, 59), (35.4, 65), (33, 74), (33, 74),
+                         (39.6, 71), (47, 67.4), (52.6, 62)], hair.light),
+                       ([(52.6, 57), (58, 56.4), (64, 59), (68.4, 65), (70.6, 73), (70.6, 73),
+                         (65, 70.6), (58, 67.4), (52.6, 62)], hair.base)):
+        shape = board.fill(wing, tone)
+        board.fill(shape & shifted(shape, 0, -1) & ~shifted(shape, 0, -2), hair.shade)
+        board.fill(shape & ~shifted(shape, 0, -1), hair.line)
 
 
-# ── Elder: Theron, bald on top, long white hair around ───────────────────────
+# ── Doros: a neat dark cap, combed to one side ───────────────────────────────
 
-def _elder_back(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((17, 24), (12, 32), (12, 40), (16, 48)), 9, {"base": 0.24, "shine": 0.14}),
-        (((15, 23), (9.5, 30), (9.5, 37), (12.5, 45)), 6, {"base": 0.32, "shine": 0.2}),
-        (((45, 24), (48.5, 30), (48.5, 38), (46, 44)), 5, {"base": 0.24, "shine": 0.1}),
-    ))
+def _short(board: Board, look: Look, hair: Flat) -> None:
+    inside = board.shape(tufts([
+        ((31, 47), 0), ((26, 52), 0.1), ((21.6, 36), 0.18), ((29, 15), 0.2), ((49, 7.4), 0.16),
+        ((68, 16), 0.18), ((75, 36), 0.12), ((71, 51), 0), ((68, 45), 0), ((67, 35), -0.06),
+        ((61, 28), 0), ((62, 33), 0.14), ((48, 34), 0), ((49, 37), 0.16), ((33, 38), 0)]),
+        hair.base, hair.line)
+    _finish(board, inside, hair,
+            lights=([(44, 11), (34, 14), (26, 24), (24.6, 36), (28, 36), (32, 26), (40, 18)],
+                    [(48, 13), (57, 12), (65, 19), (58, 18), (50, 18)],
+                    [(41, 21), (36, 28), (35, 34), (40, 33), (44, 27)]),
+            shades=([(68, 18), (77, 34), (76, 54), (66, 50), (69, 36)],),
+            lines=([(61, 28), (55, 22), (47, 18)], [(48, 34), (45, 28), (46, 22)],
+                   [(33, 38), (32, 30), (36, 22)]))
+    if look.headband:
+        _headband(board, look.headband)
 
 
-def _elder_front(canvas: Canvas, hair: Ramp) -> None:
-    _locks(canvas, hair, (
-        (((17, 18), (11.5, 23), (10, 30), (12, 38)), 6, {"base": 0.48}),
-        (((18, 19), (14, 25), (13, 31), (15.5, 38)), 5.4, {"base": 0.52, "band": 0.3}),
-        (((19, 21), (18, 26), (17, 31), (18.5, 36)), 4, {"base": 0.5, "band": 0.3}),
-        (((45, 21), (47, 26), (47, 31), (46, 36)), 3.4, {"base": 0.4}),
-    ))
+# ── Niko: a cloud of copper curls ────────────────────────────────────────────
+
+_CURLS = ((29, 46), (22, 40), (18, 31), (19, 21), (26, 13), (35, 8), (45, 6), (55, 6), (64, 9),
+          (72, 15), (78, 24), (79, 34), (75, 43), (69, 49), (66, 38), (60, 32), (52, 30), (44, 31),
+          (37, 34), (32, 40))
+
+
+def _curly(board: Board, look: Look, hair: Flat) -> None:
+    inside = board.shape(tufts([(spot, 0.42 if i < 14 else 0.3) for i, spot in enumerate(_CURLS)]),
+                         hair.base, hair.line)
+    _finish(board, inside, hair,
+            lights=([(40, 9), (30, 13), (22, 22), (21, 33), (27, 30), (32, 21), (40, 15)],
+                    [(50, 10), (60, 11), (66, 16), (58, 17), (50, 15)],
+                    [(43, 20), (36, 24), (34, 31), (40, 30), (45, 26)]),
+            shades=([(72, 16), (82, 28), (80, 46), (66, 50), (67, 40), (70, 30)],), lines=())
+    for x, y in ((29, 24), (40, 15), (53, 18), (65, 21), (47, 26), (31, 36), (70, 33), (58, 27)):
+        board.line([(x + 3, y - 1), (x, y - 3), (x - 3, y), (x - 1, y + 3), (x + 1, y + 1)],
+                   hair.shade, inside)
+    if look.headband:
+        _headband(board, look.headband)
+
+
+# ── Mother: parted waves, swept up into a knot ───────────────────────────────
+
+def _bun_behind(board: Board, look: Look, hair: Flat) -> None:
+    knot = board.shape([(63, 16), (61, 8), (52, 3), (43, 4), (37, 10), (37, 18), (50, 22)],
+                       hair.base, hair.line)
+    board.fill([(54, 5), (45, 5.4), (39, 11), (40, 15), (46, 9)], hair.light, knot)
+    board.line([(43, 16), (46, 9), (54, 8), (57, 13)], hair.line, knot)
+    board.shape([(29, 40), (28, 54), (34, 62), (62, 62), (68, 54), (68, 40)], hair.shade, hair.line)
+
+
+def _bun(board: Board, look: Look, hair: Flat) -> None:
+    inside = board.shape(tufts([
+        ((31, 53), 0.06), ((25, 43), 0.12), ((27, 25), 0.2), ((49, 13), 0.2), ((71, 25), 0.12),
+        ((72.6, 43), 0.06), ((67, 53), 0), ((66.6, 41), -0.14), ((50, 25), -0.14),
+        ((31.6, 41), 0)]), hair.base, hair.line)
+    _finish(board, inside, hair,
+            lights=([(46, 16), (35, 20), (29, 29), (27.6, 40), (31, 36), (36, 27), (45, 21)],
+                    [(52, 17), (60, 19), (66, 25), (60, 23), (53, 21)]),
+            shades=([(67, 24), (76, 38), (70, 55), (65, 52), (68, 38)],),
+            lines=([(48, 24), (39, 29), (32, 39), (30, 49)], [(51, 24), (60, 29), (67, 39)]))
+    if look.headband:
+        ribbon = drawn_cloth(look.headband)
+        for dy, tone in ((0, ribbon.light), (1, ribbon.base), (2, ribbon.shade)):
+            board.line([(28, 27 + dy), (37, 19 + dy), (49, 16.4 + dy), (61, 19 + dy),
+                        (70, 27 + dy)], tone, inside)
+
+
+def _nothing(board: Board, look: Look, hair: Flat) -> None:
+    """Nothing to see behind this head."""
+
+
+class HairStyle(NamedTuple):
+    """The two halves of a style: behind the head and over the face."""
+
+    over: Callable[[Board, Look, Flat], None]
+    behind: Callable[[Board, Look, Flat], None] = _nothing
+    knot: bool = True           # whether a headband is tied at the side
 
 
 HAIR = {
-    "tousled": HairStyle(_tousled_front, _tousled_back, _tousled_loose),
-    "short": HairStyle(_short_front, _short_back),
-    "curly": HairStyle(_curly_front, _curly_back),
-    "bun": HairStyle(_bun_front, _bun_back, _bun_loose, band_width=2, knot=None,
-                     band=((11, 21), (18, 14), (28, 9.5), (40, 9), (47, 17))),
-    "elder": HairStyle(_elder_front, _elder_back, band=((11, 23), (20, 18.5), (32, 16), (46, 19)),
-                       band_width=3, knot=(12, 24)),
+    "tousled": HairStyle(_tousled), "short": HairStyle(_short), "curly": HairStyle(_curly),
+    "bun": HairStyle(_bun, _bun_behind, knot=False), "elder": HairStyle(_elder, _elder_behind),
 }
 
 
-# ── Beard ────────────────────────────────────────────────────────────────────
-
-def beard(canvas: Canvas, hair: Ramp) -> None:
-    """A full beard in waves, down to the chest. The mustache comes later, over the mouth."""
-    mass = canvas.shape([(18, 36), (22, 42), (27, 43), (33, 41.5), (40, 42), (44, 38), (45.5, 40),
-                  (44.5, 48), (41, 55), (35, 61), (30, 58), (22, 50), (18.5, 43)])
-    canvas.paint(mass, hair, ball_light((30, 47), (15, 14), 0.4, 0.4))
-    _locks(canvas, hair, (
-        (((19, 37), (20, 45), (24, 51), (28, 58)), 6, {"base": 0.46}),
-        (((44, 38), (44.5, 45), (41, 51), (38, 57)), 5, {"base": 0.32}),
-        (((24, 43), (25, 49), (29, 55), (32, 61)), 6, {"base": 0.5}),
-        (((40, 43), (40, 49), (37, 55), (35, 61)), 6, {"base": 0.38}),
-        (((30, 46), (31, 52), (34, 57), (33.5, 63)), 6, {"base": 0.5}),
-    ))
+def hair_behind(board: Board, look: Look) -> None:
+    """The hair behind the head, and the ends of a headband."""
+    style = HAIR[look.hair_style]
+    if look.headband and style.knot:
+        _knot_tails(board, look.headband)
+    style.behind(board, look, drawn_hair(look.hair))
 
 
-def mustache(canvas: Canvas, hair: Ramp) -> None:
-    """Two locks from under the nose, left and right of the mouth."""
-    _locks(canvas, hair, (
-        (((35, 40.5), (30, 41), (26, 43.5), (23.5, 48)), 4, {"base": 0.6, "band": 0.4}),
-        (((35.5, 40.5), (39, 41), (41, 43.5), (42.5, 47)), 3.6, {"base": 0.46}),
-    ))
-
-
-def knot_tails(canvas: Canvas, cloth: Ramp, at: Point) -> None:
-    """The knot of a headband behind the ear and its two hanging ends."""
-    x, y = at
-    canvas.lock(cloth, ((x, y), (x - 4, y + 4), (x - 5, y + 11)), 4, tip=0.7, shine=0.2)
-    canvas.lock(cloth, ((x, y), (x - 1, y + 6), (x - 0.5, y + 13)), 4, base=0.5, tip=0.7, shine=0.2)
-    knot = canvas.shape([(x - 2, y - 1.5), (x + 1.5, y - 1.5), (x + 1.5, y + 2), (x - 2, y + 2)])
-    canvas.paint(knot, cloth, ball_light((x, y + 0.5), (3, 3), 0.4, 0.5))
+def hair_over(board: Board, look: Look) -> None:
+    """The hair over the head, with whatever is worn in it."""
+    HAIR[look.hair_style].over(board, look, drawn_hair(look.hair))
+    if look.wreath:
+        wreath(board)

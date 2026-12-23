@@ -9,13 +9,14 @@ import pygame
 import pytest
 
 from systems import content
+from systems.sprites.tiles import PLANK_ID      # quick to draw, unlike open ground
 
 NPC = {"id": "sage", "name": "Sage", "x": 5, "y": 5, "color": [90, 90, 90]}
 
 
 def room(name: str, **extra) -> dict:
     return {"name": name, "width": 8, "height": 8, "player_start": [2, 2],
-            "ground": [[0] * 8 for _ in range(8)], **extra}
+            "ground": [[PLANK_ID] * 8 for _ in range(8)], **extra}
 
 
 @pytest.fixture

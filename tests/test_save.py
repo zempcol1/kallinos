@@ -110,7 +110,8 @@ def test_preferences_are_kept_and_cleaned_up():
     assert prefs.store()
     assert Preferences.load() == prefs
 
-    save.write_json("preferences", {"music": 400, "effects": "loud", "text_speed": "Warp"})
+    save.write_json("preferences", {"music": 400, "effects": "loud", "text_speed": "Warp",
+                                    "portraits": "Photo"})
     assert Preferences.load() == Preferences()
 
 

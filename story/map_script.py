@@ -24,7 +24,7 @@ class MapScript:
     running ones form a stack and only the last gets frames.
     """
 
-    STEP_BACK = s.SCALED_TILE       # ``step_back`` leaves this much room to the zone
+    STEP_BACK = s.TILE       # ``step_back`` leaves this much room to the zone
 
     def __init__(self, scene: Exploration) -> None:
         self.scene = scene

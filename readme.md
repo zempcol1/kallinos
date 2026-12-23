@@ -6,7 +6,7 @@ Built with Python and pygame-ce; all art, music and sound are generated in code.
 
 <p align="center">
   <img src="docs/prologue.png" width="49%" alt="The prologue: a black-figure vase frieze of the Muse playing her lyre">
-  <img src="docs/village.png" width="49%" alt="Kallinos and Elder Theron before the painted temple of Kyrillos, beside the great plane tree">
+  <img src="docs/village.png" width="49%" alt="Kallinos and Elder Theron in the shade of the plane tree by the village well">
 </p>
 
 ## Quick start
@@ -14,16 +14,19 @@ Built with Python and pygame-ce; all art, music and sound are generated in code.
 Requires Python 3.12+.
 
 ```bash
-pip install pygame-ce
+pip install pygame-ce numpy
 python main.py
 ```
+
+The art is being redrawn at one resolution; `python main.py corner` opens the first corner
+of the village in the new look.
 
 ## Windows executable
 
 To get a single `Kallinos.exe` that runs on any Windows PC without Python:
 
 ```bash
-pip install pygame-ce pyinstaller
+pip install pygame-ce numpy pyinstaller
 python build_exe.py
 ```
 
@@ -49,6 +52,7 @@ makes sure every data file and sprite loads.
 | Enter / Space / E | Confirm, advance dialogue              |
 | ESC               | Pause menu (items, save...), step back |
 | M                 | Sound on / off                         |
+| F11               | Full screen on / off                   |
 
 ## What's playable
 

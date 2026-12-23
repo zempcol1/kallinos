@@ -26,6 +26,7 @@ class Look:
     outfit: str = "chiton"
     headband: Color | None = None
     wreath: bool = False               # laurel around the head
+    staff: bool = False                # a walking staff, held under a himation
     charm: bool = False
     barefoot: bool = False
     freckles: bool = False
@@ -33,6 +34,6 @@ class Look:
 
 
 PLAYER_LOOK = Look(tunic=(206, 192, 158), hair=(92, 56, 34), skin=(212, 162, 114),
-                   belt=(150, 118, 76),
+                   belt=(118, 70, 42),
                    hair_style="tousled", outfit="exomis", headband=(178, 66, 52),
                    charm=True, barefoot=True, freckles=True, face="cheeky")

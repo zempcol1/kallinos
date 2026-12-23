@@ -14,6 +14,7 @@ from story import Story
 from systems import content
 from systems.script_commands import Names
 from systems.script_runner import ScriptError, compile_script
+from systems.sprites.tiles import PLANK_ID      # quick to draw, unlike open ground
 
 NAMES = Names(npcs={"niko"}, props={"tree"}, zones={"zone"}, scripts={"intro"})
 
@@ -21,8 +22,8 @@ NAMES = Names(npcs={"niko"}, props={"tree"}, zones={"zone"}, scripts={"intro"})
 @pytest.fixture
 def world(monkeypatch) -> dict:
     """The room's map (``world["map"]``) and script file (``world["story"]``), to fill in."""
-    room = {"name": "room", "script": "room", "width": 24, "height": 14, "player_start": [2, 2],
-            "ground": [[0] * 24 for _ in range(14)],
+    room = {"name": "room", "script": "room", "width": 40, "height": 20, "player_start": [2, 2],
+            "ground": [[PLANK_ID] * 40 for _ in range(20)],
             "spawns": {"corner": {"x": 9, "y": 8, "facing": "left"}},
             "objects": [{"type": "boulder", "id": "rock", "x": 8, "y": 1, "w": 2, "h": 2}],
             "npcs": [{"id": "niko", "name": "Niko", "x": 5, "y": 5, "color": [200, 120, 80]}]}
@@ -142,10 +143,10 @@ def test_choice_takes_the_picked_branch(play, world):
 
 def test_long_lines_go_on_in_the_next_box(play, world):
     enter(play)
-    story = " ".join(["A very long story about a frog."] * 12)
+    story = " ".join(["A very long story about a frog."] * 20)
     run(play, {"say": [["Niko", story]]})
     pages = play.game.state_machine.current._pages
-    assert len(pages) > 1 and all(len(page.rows) <= 3 for page in pages)
+    assert len(pages) > 1 and all(len(page.rows) <= 4 for page in pages)
     assert " ".join(page.text for page in pages) == story
     play.advance_dialogue()
     assert not play.scene.script_running
@@ -190,7 +191,7 @@ def test_screen_effects_play_out_and_leave_no_trace(play, world):
     enter(play)
     camera, rock = play.scene._camera, play.scene.tile_map.get_prop("rock")
     before = (camera.x, camera.y)
-    done = run(play, {"camera_pan": [20, 8], "ms": 200}, {"shake": 200}, {"flash": 100},
+    done = run(play, {"camera_pan": [30, 8], "ms": 200}, {"shake": 200}, {"flash": 100},
                {"shimmer": "rock", "ms": 300}, "fade_out", {"wait": 50}, "fade_in",
                {"play_music": "garden"})
     play.step(12)
@@ -206,7 +207,8 @@ FIGHT = ({"start_combat": "vatrachos", "on_flee": [{"set_flag": "result", "value
          {"set_flag": "result", "value": "won"})
 
 
-def test_winning_a_fight_goes_on(play, world):
+def test_winning_a_fight_goes_on(play, world, monkeypatch):
+    monkeypatch.setattr(random, "random", lambda: 0.0)      # nobody misses
     enter(play)
     run(play, *FIGHT)
     assert play.state == "Combat"

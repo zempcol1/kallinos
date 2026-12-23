@@ -8,6 +8,7 @@ questions. Add a page by adding its class to ``PAGES``.
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import pygame
@@ -15,11 +16,12 @@ import pygame
 import settings as s
 from systems import content, controls, item_effects, save
 from systems.inventory_system import SLOTS
-from systems.preferences import TEXT_SPEEDS, VOLUME_STEPS
+from systems.preferences import PORTRAIT_STYLES, TEXT_SPEEDS, VOLUME_STEPS
 from systems.quests import QuestLog
+from systems.sprites import PORTRAIT_SIZE, laurel
 from systems.sprites import item as item_sprite
-from systems.sprites import laurel, portrait
 from ui.menu import Menu
+from ui.portraits import draw_portrait
 from ui.widgets import draw_bar, draw_list, draw_shadowed_text, draw_wrapped_text, font
 
 if TYPE_CHECKING:
@@ -325,11 +327,8 @@ class StatusPage(Page):
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, active: bool) -> None:
         player = self.player
-        bust = portrait(player.look)
-        frame = bust.get_rect(topleft=(area.x + 2, area.y + 6))
-        pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
-        surface.blit(bust, frame)
-        pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame.inflate(4, 4), 2)
+        frame = pygame.Rect(area.x + 2, area.y + 6, PORTRAIT_SIZE, PORTRAIT_SIZE)
+        draw_portrait(surface, frame, player.look)
 
         x = frame.right + 24
         draw_shadowed_text(surface, player.name, font(30), (x, frame.y), s.COLOR_TITLE_GOLD)
@@ -499,18 +498,23 @@ class SavePage(NoticePage):
             self.draw_notice(surface, area)
 
 
+def _neighbour(options: Sequence[str], current: str, step: int) -> str:
+    """The option ``step`` further in the list, stopping at its ends."""
+    return options[max(0, min(len(options) - 1, options.index(current) + step))]
+
+
 class SettingsPage(Page):
-    """Volumes and text speed; every change is heard at once and kept."""
+    """Volumes, text speed and portrait style; every change shows at once and is kept."""
 
     title = "Settings"
     hint = "Up / Down  choose     Left / Right  change     Esc  back"
-    MUSIC, EFFECTS, TEXT = "Music", "Effects", "Text speed"
+    MUSIC, EFFECTS, TEXT, PORTRAITS = "Music", "Effects", "Text speed", "Portraits"
     ROW_HEIGHT = 52
     BAR = (190, 14)
 
     def __init__(self, shell: PauseMenu) -> None:
         super().__init__(shell)
-        self._rows = Menu(self.game.audio, [self.MUSIC, self.EFFECTS, self.TEXT])
+        self._rows = Menu(self.game.audio, [self.MUSIC, self.EFFECTS, self.TEXT, self.PORTRAITS])
 
     def step_in(self) -> bool:
         return True
@@ -528,17 +532,17 @@ class SettingsPage(Page):
             prefs.music = max(0, min(VOLUME_STEPS, prefs.music + step))
         elif self._rows.choice == self.EFFECTS:
             prefs.effects = max(0, min(VOLUME_STEPS, prefs.effects + step))
+        elif self._rows.choice == self.TEXT:
+            prefs.text_speed = _neighbour(tuple(TEXT_SPEEDS), prefs.text_speed, step)
         else:
-            speeds = list(TEXT_SPEEDS)
-            index = speeds.index(prefs.text_speed) + step
-            prefs.text_speed = speeds[max(0, min(len(speeds) - 1, index))]
+            prefs.portraits = _neighbour(PORTRAIT_STYLES, prefs.portraits, step)
         self.game.apply_preferences()
         prefs.store()
         self.game.audio.play("menu_move")
 
     def draw(self, surface: pygame.Surface, area: pygame.Rect, active: bool) -> None:
         prefs = self.game.preferences
-        rows = pygame.Rect(area.x, area.y + 14, area.w, 3 * self.ROW_HEIGHT)
+        rows = pygame.Rect(area.x, area.y + 14, area.w, 4 * self.ROW_HEIGHT)
         draw_list(surface, self._rows, rows, self.ROW_HEIGHT, self.shell.time, active)
         for i, level in enumerate((prefs.music, prefs.effects)):
             y = rows.y + i * self.ROW_HEIGHT
@@ -546,9 +550,13 @@ class SettingsPage(Page):
             draw_bar(surface, bar, level / VOLUME_STEPS, s.COLOR_ACCENT_GOLD)
             draw_shadowed_text(surface, str(level), font(24), (rows.right, y + 4),
                                s.COLOR_TEXT_LIGHT, anchor="topright")
-        draw_shadowed_text(surface, f"<  {prefs.text_speed}  >", font(24),
-                           (rows.right, rows.y + 2 * self.ROW_HEIGHT + 4), s.COLOR_TEXT_LIGHT,
-                           anchor="topright")
+        for i, choice in enumerate((prefs.text_speed, prefs.portraits), start=2):
+            draw_shadowed_text(surface, f"<  {choice}  >", font(24),
+                               (rows.right, rows.y + i * self.ROW_HEIGHT + 4), s.COLOR_TEXT_LIGHT,
+                               anchor="topright")
+        frame = pygame.Rect(0, rows.bottom + 14, PORTRAIT_SIZE, PORTRAIT_SIZE)
+        frame.right = rows.right - 2
+        draw_portrait(surface, frame, self.player.look)
 
 
 class QuitPage(Page):

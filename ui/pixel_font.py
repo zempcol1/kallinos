@@ -146,14 +146,33 @@ for _ch, _rows in _GLYPHS.items():
 
 @functools.cache
 def _glyph(ch: str, scale: int) -> pygame.Surface:
-    """One glyph in white ink, scaled by ``scale``; text is tinted after composing."""
+    """One glyph in white ink at ``scale``; text is tinted after composing.
+
+    Letters are drawn on a coarse grid but shown on the canvas' fine one: where two cells
+    touch only by their corners, the steps in between are filled up to a clean slant.
+    """
     rows = _GLYPHS.get(ch) or _GLYPHS["?"]
-    surf = pygame.Surface((len(rows[0]), CELL_ROWS), pygame.SRCALPHA)
-    for y, row in enumerate(rows):
-        for x, cell in enumerate(row):
-            if cell == "#":
-                surf.set_at((x, y), (255, 255, 255))
-    return pygame.transform.scale(surf, (surf.get_width() * scale, CELL_ROWS * scale))
+    width = len(rows[0])
+    ink = {(x, y) for y, row in enumerate(rows) for x, cell in enumerate(row) if cell == "#"}
+    surf = pygame.Surface((width * scale, CELL_ROWS * scale), pygame.SRCALPHA)
+    for x, y in ink:
+        surf.fill((255, 255, 255), (x * scale, y * scale, scale, scale))
+    for x in range(width):
+        for y in range(CELL_ROWS):
+            for side_x, side_y in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                if ((x, y) not in ink and (x + side_x, y + side_y) not in ink
+                        and (x + side_x, y) in ink and (x, y + side_y) in ink):
+                    _fill_step(surf, x * scale, y * scale, side_x, side_y, scale)
+    return surf
+
+
+def _fill_step(surf: pygame.Surface, left: int, top: int, side_x: int, side_y: int,
+               scale: int) -> None:
+    """Ink the corner of a cell that lies between two diagonal neighbours."""
+    for i in range(scale - 1):
+        for j in range(scale - 1 - i):
+            surf.set_at((left + (i if side_x < 0 else scale - 1 - i),
+                         top + (j if side_y < 0 else scale - 1 - j)), (255, 255, 255))
 
 
 def _advance(ch: str) -> int:

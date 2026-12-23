@@ -1,27 +1,25 @@
-"""Ground tiles (16×16) and their registry: outdoor ground, floors, interior walls.
+"""Ground tiles and their registry: floors and walls of interiors (drawn at 16×16).
 
 ``GROUND_TYPES`` maps the tile ids used in map JSON to how a tile looks and
 behaves; a new biome's tiles are new entries there. Map objects have their own
 modules (see objects.py).
 
-Tiles stay calm under the sprites: soft low-contrast patches and a few small
-tufts or pebbles. The variants of a tile share the texture along their borders, so
-any two fit next to each other without a visible grid.
+Outdoor ground (grass, path, earth, cobble) is not drawn in tiles: ``systems/terrain.py``
+paints it as one picture. Floors stay calm under the sprites, and the variants of a tile
+share the texture along their borders, so any two fit without a visible grid.
 """
 
 from __future__ import annotations
 
-import math
-import random
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pygame
 
 import settings as s
 from systems.sprites.palette import (
-    BLUE_PAINT, FOLIAGE, MARBLE, OCHRE, PLASTER, RED_PAINT, STONE, WOOD, Ramp, cast_shade,
-    patches, ramp, tone,
+    BLUE_PAINT, MARBLE, OCHRE, PLASTER, RED_PAINT, WOOD, Ramp, cast_shade, patches, ramp,
+    tone,
 )
 from systems.sprites.pixel_art import Color, cached, lerp, scale, seeded, stamp
 from systems.sprites.temple import GOLD
@@ -29,13 +27,6 @@ from systems.sprites.temple import GOLD
 T = s.TILE_SIZE
 
 # ── Palette ──────────────────────────────────────────────────────────────────
-# Late-summer Greece: olive-tinted grass, sun-dried straw, ochre earth
-GRASS = Ramp((78, 98, 56), (100, 117, 61), (118, 134, 70), (134, 149, 79), (158, 166, 94))
-STRAW = (176, 164, 100)
-GRASS_TEXTURE = GRASS._replace(dark=(110, 126, 66), light=(125, 141, 74))
-PATH = Ramp((146, 116, 84), (188, 160, 115), (201, 174, 127), (211, 186, 139), (230, 209, 164))
-EARTH = Ramp((122, 94, 72), (169, 140, 100), (180, 151, 109), (190, 162, 119), (210, 186, 142))
-FLOWERS = ((242, 236, 220), (240, 206, 92), (206, 126, 152), (170, 142, 206))
 CLAY_FLOOR = Ramp((140, 104, 82), (179, 142, 106), (190, 153, 115), (200, 164, 125),
                   (218, 188, 146))
 PLANKS = ramp((150, 108, 74), 0.7)
@@ -86,129 +77,6 @@ def _soil(colors: Ramp, name: str, variant: int, cover: float = 0.3) -> pygame.S
     return surf
 
 
-def _pebble(surf: pygame.Surface, x: int, y: int, shadow: Color) -> None:
-    surf.set_at((x, y), STONE.light)
-    surf.set_at((x + 1, y), STONE.mid)
-    surf.set_at((x, y + 1), shadow)
-    surf.set_at((x + 1, y + 1), shadow)
-
-
-def _tuft(surf: pygame.Surface, rng: random.Random, x: int, y: int) -> None:
-    """A few blades of grass with sunlit tips."""
-    rows = rng.choice((["l.l.", "d.dl", ".dd."], [".l.l", "ld.d", ".dd."], ["l..", ".dl", ".d."],
-                       ["..l.l", "l.d.d", ".ddd."]))
-    dry = rng.random() < 0.18
-    stamp(surf, rows, {"l": STRAW if dry else GRASS.light, "d": GRASS.dark}, (x, y))
-
-
-def _creep(near: Surround, name: str, variant: int,
-           reach: float) -> Iterator[tuple[int, int, float]]:
-    """How the neighbouring ground creeps over this tile's rim, rounded in the corners.
-
-    Yields (x, y, cover): positive where a pixel is covered (the higher, the further from
-    the uneven front), negative beyond it. ``reach`` is how far it comes, in px.
-    """
-    top, right, bottom, left, *corners = near
-    wander = patches((name, variant), 3)
-    round_off = 5.0
-
-    def depth(x: int, y: int) -> float:
-        """How far a pixel lies from the ground around the tile."""
-        across = min(x if left else T, T - 1 - x if right else T)
-        down = min(y if top else T, T - 1 - y if bottom else T)
-        distance = min(across, down)
-        if across < round_off and down < round_off:            # an outer corner
-            distance = min(distance, round_off - math.hypot(round_off - across,
-                                                            round_off - down))
-        for present, cx, cy in zip(corners, (T, T, -1, -1), (-1, T, T, -1)):
-            if present:                                       # it only touches diagonally
-                distance = min(distance, math.hypot(x - cx, y - cy) - 1.6)
-        return distance
-
-    for y in range(T):
-        for x in range(T):
-            # The front starts and ends alike on every tile, so neighbours line up
-            along = x if (top or bottom) and not (left or right) else y
-            ends = min(1.0, min(along, T - 1 - along) / 3)
-            yield x, y, reach + (wander(x, y) - 0.5) * 2 * reach * ends - depth(x, y)
-
-
-def _grass_border(surf: pygame.Surface, near: Surround, soil: Ramp, variant: int) -> None:
-    """Grass creeping in from every bordering side, casting a small lip of shade."""
-    for x, y, cover in _creep(near, "border", variant, 1.6):
-        if cover > 0:
-            surf.set_at((x, y), GRASS.dark if cover < 1 and (x + y) % 3 else GRASS.mid)
-        elif cover > -1:
-            surf.set_at((x, y), lerp(soil.dark, soil.deep, 0.45))
-
-
-# ── Outdoor ground ───────────────────────────────────────────────────────────
-
-_FLOWERS_FROM, _BARE_FROM = 6, 8        # variants 6–7 have flowers, 8 a dry bare spot
-
-
-@cached
-def grass(variant: int = 0) -> pygame.Surface:
-    """Olive-tinted grass. Variants: 0–5 plain, 6–7 wildflowers, 8 dry with a bare spot."""
-    rng = seeded("grass", variant)
-    surf = _soil(GRASS_TEXTURE, "grass", variant, 0.34)
-    if variant >= _BARE_FROM:
-        for x, y, w in ((4, 6, 7), (3, 7, 10), (3, 8, 9), (5, 9, 6)):
-            pygame.draw.line(surf, EARTH.mid if y < 9 else EARTH.light, (x, y), (x + w - 1, y))
-        pygame.draw.line(surf, lerp(EARTH.dark, EARTH.deep, 0.4), (4, 6), (9, 6))
-        _pebble(surf, 7, 7, EARTH.dark)
-    for _ in range((1, 2, 3, 2, 0, 3)[variant % 6]):
-        _tuft(surf, rng, rng.randrange(0, T - 5), rng.randrange(0, T - 3))
-    if _FLOWERS_FROM <= variant < _BARE_FROM:
-        color = rng.choice(FLOWERS)
-        for _ in range(3):
-            x, y = rng.randrange(2, T - 3), rng.randrange(1, T - 3)
-            pygame.draw.line(surf, FOLIAGE.dark, (x, y + 1), (x, y + 2))
-            surf.set_at((x + 1, y + 2), GRASS.dark)
-            surf.set_at((x, y), color)
-            surf.set_at((x + 1, y), lerp(color, GRASS.deep, 0.35))
-    return scale(surf)
-
-
-@cached
-def dirt_path(near: Surround = NO_EDGES, variant: int = 0) -> pygame.Surface:
-    """Packed, sun-bleached footpath."""
-    rng = seeded("dirt", variant)
-    surf = _soil(PATH, "path", variant, 0.26)
-    if variant % 2:
-        _pebble(surf, rng.randrange(3, T - 5), rng.randrange(3, T - 4), PATH.dark)
-    _grass_border(surf, near, PATH, variant)
-    return scale(surf)
-
-
-@cached
-def earth(near: Surround = NO_EDGES, variant: int = 0) -> pygame.Surface:
-    """Dry ochre earth with pebbles and a few stubborn grass tufts."""
-    rng = seeded("earth", variant)
-    surf = _soil(EARTH, "earth", variant, 0.32)
-    for _ in range(variant % 3):
-        _pebble(surf, rng.randrange(2, T - 4), rng.randrange(2, T - 4), EARTH.dark)
-    if variant % 4 == 3:
-        _tuft(surf, rng, rng.randrange(3, T - 7), rng.randrange(3, T - 6))
-    _grass_border(surf, near, EARTH, variant)
-    return scale(surf)
-
-
-@cached
-def earth_over_path(near: Surround, grassy: Surround = NO_EDGES,
-                    variant: int = 0) -> pygame.Surface:
-    """Earth trodden over the rim of a path tile, up to the grass on its ``grassy`` sides.
-
-    ``variant`` is the path's own, so its grass is where ``dirt_path`` drew it.
-    """
-    surf = pygame.Surface((T, T), pygame.SRCALPHA)
-    grass_cover = _creep(grassy, "border", variant, 1.6)
-    for (x, y, cover), (_, _, grown) in zip(_creep(near, "trodden", variant, 2.6), grass_cover):
-        if cover > 0 and (grown <= -1 or not any(grassy)):
-            surf.set_at((x, y), EARTH.mid if cover > 1 else EARTH.light)
-    return scale(surf)
-
-
 @cached
 def missing_tile() -> pygame.Surface:
     """Loud magenta checkerboard for unknown tile IDs."""
@@ -216,28 +84,6 @@ def missing_tile() -> pygame.Surface:
     surf.fill((255, 0, 255))
     pygame.draw.rect(surf, (0, 0, 0), (0, 0, T // 2, T // 2))
     pygame.draw.rect(surf, (0, 0, 0), (T // 2, T // 2, T // 2, T // 2))
-    return scale(surf)
-
-
-@cached
-def cobble(near: Surround = NO_EDGES, variant: int = 0) -> pygame.Surface:
-    """Worn cobblestones (agora, harbor)."""
-    surf = pygame.Surface((T, T))
-    surf.fill(STONE.dark)
-    rng = seeded("cobble", variant)
-    for row in range(4):
-        x = -(row * 5 + variant * 3) % 7 - 7
-        while x < T:
-            width = rng.randint(5, 7)
-            body = lerp(STONE.mid, rng.choice((STONE.light, STONE.dark, OCHRE.dark)),
-                        rng.uniform(0.05, 0.3))
-            stone = pygame.Rect(x, row * 4, width - 1, 3)
-            pygame.draw.rect(surf, body, stone, border_radius=1)
-            pygame.draw.line(surf, tone(body, 0.22), (x + 1, stone.top),
-                             (stone.right - 3, stone.top))
-            surf.set_at((stone.right - 1, stone.bottom - 1), STONE.dark)
-            x += width
-    _grass_border(surf, near, STONE, variant)
     return scale(surf)
 
 
@@ -430,22 +276,19 @@ class GroundType:
 
     Attributes:
         name: for people (error messages, tools).
-        draw: ``(surround, roll) -> scaled sprite``. ``surround`` says which of
+        draw: ``(surround, roll) -> scaled sprite``, or None for the outdoor ground
+            that ``systems/terrain.py`` paints. ``surround`` says which of
             the 8 neighbours count as an edge (see ``edge_ids``); ``roll`` is a
             stable number per map position, for picking a variant.
         edge_ids: neighbouring tile ids that count as an edge; None means any
             other id. The outside of the map never does.
-        spill: ``(spilling, surround, roll) -> scaled overlay`` of the material that comes
-            over this tile's rim from the neighbours with one of the ``spill_ids``.
         bare: footsteps sound firm and kick up dust.
         solid: blocks movement (walls, later deep water and cliffs).
     """
 
     name: str
-    draw: Callable[[Surround, int], pygame.Surface]
+    draw: Callable[[Surround, int], pygame.Surface] | None = None
     edge_ids: frozenset[int] | None = None
-    spill: Callable[[Surround, Surround, int], pygame.Surface] | None = None
-    spill_ids: frozenset[int] = frozenset()
     bare: bool = False
     solid: bool = False
 
@@ -457,29 +300,17 @@ def _pick(roll: int, count: int) -> int:
     return (mixed ^ mixed >> 15) % count
 
 
-def _grass_variant(roll: int) -> int:
-    """Flowers and dry bare spots are the rarer variants."""
-    if _pick(roll, 11) == 0:
-        return _FLOWERS_FROM + _pick(roll, 7) % 2
-    return _BARE_FROM if _pick(roll, 17) == 0 else _pick(roll, _FLOWERS_FROM)
-
-
 GRASS_ID, PATH_ID, EARTH_ID, COBBLE_ID = 0, 1, 2, 3
 CLAY_ID, PLANK_ID, MARBLE_ID = 4, 5, 6
 WALL_TOP_ID, PLASTER_WALL_ID, TEMPLE_WALL_ID = 7, 8, 9
-_BY_GRASS = frozenset({GRASS_ID})
 _BY_WALL = frozenset({WALL_TOP_ID, PLASTER_WALL_ID, TEMPLE_WALL_ID})
 
 GROUND_TYPES: dict[int, GroundType] = {
-    # Outdoors: paths, earth and cobbles get a grass fringe
-    GRASS_ID: GroundType("grass", lambda near, roll: grass(_grass_variant(roll)), _BY_GRASS),
-    PATH_ID: GroundType("path", lambda near, roll: dirt_path(near, _pick(roll, 5)), _BY_GRASS,
-                        spill=lambda spilling, near, roll: earth_over_path(
-                            spilling, near, _pick(roll, 5)),
-                        spill_ids=frozenset({EARTH_ID}), bare=True),
-    EARTH_ID: GroundType("earth", lambda near, roll: earth(near, _pick(roll, 7)), _BY_GRASS,
-                         bare=True),
-    COBBLE_ID: GroundType("cobble", lambda near, roll: cobble(near, _pick(roll, 4)), _BY_GRASS),
+    # Outdoors: painted as one picture, see systems/terrain.py
+    GRASS_ID: GroundType("grass"),
+    PATH_ID: GroundType("path", bare=True),
+    EARTH_ID: GroundType("earth", bare=True),
+    COBBLE_ID: GroundType("cobble", bare=True),
     # Interiors
     CLAY_ID: GroundType("clay floor", lambda near, roll: clay_floor(near[0], _pick(roll, 8)),
                         _BY_WALL),

@@ -11,7 +11,9 @@ import settings as s
 from states.pause_menu import PauseMenu
 from states.pause_pages import PAGES, format_time
 from systems import content, save
+from systems.preferences import PORTRAIT_STYLES
 from systems.sprites import laurel
+from ui.portraits import STYLES
 from ui.widgets import font
 
 ESC, ENTER = pygame.K_ESCAPE, pygame.K_RETURN
@@ -127,8 +129,15 @@ def test_settings_change_and_persist(village):
     open_page(village, "Settings")
     press_all(village, pygame.K_LEFT, pygame.K_LEFT, pygame.K_UP, pygame.K_RIGHT)
     prefs = village.game.preferences
-    assert (prefs.music, prefs.text_speed) == (8, "Fast")
+    assert (prefs.music, prefs.text_speed) == (8, "Normal")
+    assert prefs.portraits == "Picture book"
+    press_all(village, pygame.K_UP, pygame.K_RIGHT)
+    assert prefs.text_speed == "Fast"
     assert type(prefs).load() == prefs
+
+
+def test_every_portrait_style_of_the_settings_can_be_drawn():
+    assert tuple(STYLES) == PORTRAIT_STYLES
 
 
 def test_a_saved_spot_that_is_blocked_now_falls_back_to_the_spawn(village):

@@ -3,6 +3,7 @@
 import pygame
 
 import settings as s
+from game.display import open_window, toggle_fullscreen
 from game.session import GameSession
 from game.state_machine import StateMachine
 from states.main_menu import MainMenu
@@ -17,6 +18,7 @@ from systems import content, controls, save
 from systems.audio import Audio, open_mixer
 from systems.preferences import VOLUME_STEPS, Preferences
 from systems.sprites import app_icon
+from ui.portraits import use_style
 
 
 class Game:
@@ -29,7 +31,7 @@ class Game:
         open_mixer()
         pygame.init()
         pygame.display.set_icon(app_icon(s.ICON_SIZE))
-        self.screen = pygame.display.set_mode((s.SCREEN_WIDTH, s.SCREEN_HEIGHT))
+        self.screen = open_window()
         pygame.display.set_caption(s.GAME_TITLE)
         self.clock = pygame.time.Clock()
         self.running = True
@@ -61,13 +63,15 @@ class Game:
 
     def step(self, events: list[pygame.event.Event], dt: float) -> None:
         """One frame: events → update → render (no flip, so it also runs headless)."""
-        # Global keys: quit, mute
+        # Global keys: quit, mute, full screen
         for event in events:
             if event.type == pygame.QUIT:
                 self.quit()
                 return
             if event.type == pygame.KEYDOWN and event.key in controls.MUTE:
                 self.audio.toggle_mute()
+            if event.type == pygame.KEYDOWN and event.key in controls.FULLSCREEN:
+                toggle_fullscreen()
 
         state = self.state_machine.current
         if state is None:
@@ -108,6 +112,7 @@ class Game:
     def apply_preferences(self) -> None:
         self.audio.set_levels(self.preferences.music / VOLUME_STEPS,
                               self.preferences.effects / VOLUME_STEPS)
+        use_style(self.preferences.portraits)
 
     def quit(self) -> None:
         """Signal the main loop to stop."""

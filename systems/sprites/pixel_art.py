@@ -60,9 +60,17 @@ def mirrored(half_rows: Sequence[str]) -> list[str]:
 
 
 def scale(surf: pygame.Surface, factor: int = s.SCALE) -> pygame.Surface:
-    """Scale a logical surface up by an integer factor (nearest neighbour)."""
-    w, h = surf.get_size()
-    result = pygame.transform.scale(surf, (w * factor, h * factor))
+    """Bring art drawn on the old coarse grid onto the canvas, ``factor`` times as big.
+
+    Doubling smooths the steps of slanted edges (Scale2x), so it sits closer to art painted
+    on the single grid; other factors just repeat pixels.
+    """
+    result = surf
+    while factor % 2 == 0:
+        result = pygame.transform.scale2x(result)
+        factor //= 2
+    if factor > 1:
+        result = pygame.transform.scale_by(result, factor)
     if pygame.display.get_surface() is not None:
         result = result.convert_alpha()
     return result

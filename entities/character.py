@@ -23,9 +23,9 @@ class Character:
 
     DIAGONAL_RATIO = 0.4   # a look/move counts as diagonal when the minor axis is this big
 
-    FOOT_WIDTH = s.SCALED_TILE // 2
-    FOOT_HEIGHT = s.SCALED_TILE * 5 // 16
-    FOOT_INSET = s.SCALED_TILE // 12   # gap between the feet and the tile's bottom edge
+    FOOT_WIDTH = s.TILE // 2
+    FOOT_HEIGHT = s.TILE * 5 // 16
+    FOOT_INSET = s.TILE // 12   # gap between the feet and the tile's bottom edge
 
     def __init__(self, tile_x: int, tile_y: int, look: Look) -> None:
         self.width = self.FOOT_WIDTH
@@ -41,8 +41,8 @@ class Character:
 
     def tile_position(self, tile_x: int, tile_y: int) -> tuple[float, float]:
         """World position of the feet when standing on a tile, near its bottom edge."""
-        return (tile_x * s.SCALED_TILE + s.SCALED_TILE // 2,
-                (tile_y + 1) * s.SCALED_TILE - self.FOOT_INSET - self.height // 2)
+        return (tile_x * s.TILE + s.TILE // 2,
+                (tile_y + 1) * s.TILE - self.FOOT_INSET - self.height // 2)
 
     def place(self, tile_x: int, tile_y: int) -> None:
         """Stand on a tile (and forget about any path)."""
@@ -120,9 +120,10 @@ class Character:
 
     @property
     def frame(self) -> int:
+        """The frame of the sprite: 0 standing, from 1 on the walk."""
         if not self.moving:
             return 0
-        return int(self._walk_timer // s.WALK_FRAME_MS) % WALK_FRAMES
+        return 1 + int(self._walk_timer // s.WALK_FRAME_MS) % WALK_FRAMES
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         if self.alpha <= 0:
@@ -134,6 +135,5 @@ class Character:
             spr.set_alpha(self.alpha)
         else:
             shadow = character_shadow()
-            surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom - s.SCALE)))
-        lift = round(self.lift / s.SCALE) * s.SCALE   # stay on the pixel grid
-        surface.blit(spr, spr.get_rect(midbottom=(r.centerx, r.bottom - lift)))
+            surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom - 2)))
+        surface.blit(spr, spr.get_rect(midbottom=(r.centerx, r.bottom - round(self.lift))))

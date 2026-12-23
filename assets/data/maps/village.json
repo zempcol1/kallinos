@@ -136,12 +136,12 @@
       "name": "Elder Theron",
       "x": 16,
       "y": 6,
-      "color": [190, 178, 158],
+      "color": [148, 104, 62],
       "hair": [226, 222, 214],
       "skin": [200, 150, 106],
       "hair_style": "elder",
       "bearded": true,
-      "face": "wise", "wreath": true, "outfit": "himation", "trim": [112, 62, 96],
+      "face": "wise", "wreath": true, "staff": true, "outfit": "himation", "trim": [112, 62, 96],
       "condition": {"not": {"flag": "theron_invited"}},
       "dialogue": [{"script": "theron_invites"}]
     }

@@ -18,8 +18,8 @@ from systems.sprites.palette import (
     BRONZE, INK, Ramp, ball_light, hair_ramp, ramp, skin_ramp,
 )
 from systems.sprites.pixel_art import cached, lerp, outline, scale, stamp
-from systems.sprites.portrait_hair import beard, mustache
-from systems.sprites.portraits import paint_hair_behind, paint_head
+from systems.sprites.fighter_hair import beard, mustache
+from systems.sprites.fighter_heads import paint_hair_behind, paint_head
 
 SIZE = (32, 34)
 _HEAD_ZOOM = 0.27

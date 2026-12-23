@@ -4,8 +4,10 @@ import os
 import sys
 
 # ── Display ──────────────────────────────────────────────────────────────────
-SCREEN_WIDTH = 800
-SCREEN_HEIGHT = 600
+# The canvas everything is drawn on. The window shows it enlarged by a whole number
+# (2 = full HD, see game/display.py), so all art shares one pixel size.
+SCREEN_WIDTH = 960
+SCREEN_HEIGHT = 540
 FPS = 60
 GAME_TITLE = "Kallinos — Rise of a Mortal"
 GAME_VERSION = "v0.1.2"
@@ -13,13 +15,16 @@ START_MAP = "tutorial"
 HOME_MAP = "kallinos_house"     # where a save wakes up whose map no longer exists
 
 # ── Tile / Map ───────────────────────────────────────────────────────────────
-TILE_SIZE = 16          # Logical tile size in pixels
-SCALE = 3               # Render scale (16 × 3 = 48px on screen)
-SCALED_TILE = TILE_SIZE * SCALE   # 48
-PLAYER_SPEED = 120      # Pixels per second (at scale)
-WALK_FRAME_MS = 150     # Walk-cycle frame duration (design.md)
+TILE = 32               # A map tile in canvas pixels
+PLAYER_SPEED = 84       # Canvas pixels per second
+WALK_FRAME_MS = 85      # One of the six frames of the walk
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
-COMBAT_SCALE = 6        # Sprite scale in the combat view (2× exploration)
+
+# Art from before the single pixel grid: drawn for 16 px tiles and enlarged. New art is
+# drawn at canvas size and never scaled; these go once nothing uses them.
+TILE_SIZE = 16
+SCALE = TILE // TILE_SIZE
+COMBAT_SCALE = 4        # fighters
 
 # ── Audio (synthesized in code, see systems/sound/) ──────────────────────────
 AUDIO_RATE = 22050      # Hz, mono 16-bit
@@ -33,11 +38,7 @@ ICON_SIZE = 64          # Window icon size in pixels
 # A bundled build (build_exe.py) unpacks the code and assets into sys._MEIPASS
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
-IMAGES_DIR = os.path.join(ASSETS_DIR, "images")
-SOUNDS_DIR = os.path.join(ASSETS_DIR, "sounds")
 DATA_DIR = os.path.join(ASSETS_DIR, "data")   # read through systems/content.py
-
 
 
 def _user_dir() -> str:
@@ -61,7 +62,7 @@ COLOR_TEXT_LIGHT = (250, 240, 218)     # values and running text
 COLOR_TEXT_DIM = (184, 162, 142)       # hints
 COLOR_TEXT_DISABLED = (146, 126, 114)  # menu options that can't be chosen
 COLOR_RULE = (104, 60, 42)             # quiet dividing lines
-COLOR_PORTRAIT_BG = (84, 50, 40)       # behind portraits in dialogue and combat
+COLOR_PORTRAIT_BG = (54, 38, 33)       # behind portraits: thin glaze, lets dark hair stand out
 
 COLOR_HP_RED = (206, 66, 50)
 COLOR_MP_BLUE = (74, 134, 186)

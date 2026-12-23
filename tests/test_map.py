@@ -7,11 +7,9 @@ import pygame
 import settings as s
 from systems.camera import Camera
 from systems.map_system import TileMap
-from systems.sprites.tiles import (
-    CLAY_ID, EARTH_ID, GRASS_ID, PATH_ID, PLASTER_WALL_ID, WALL_TOP_ID,
-)
+from systems.sprites.tiles import CLAY_ID, GRASS_ID, PATH_ID, PLASTER_WALL_ID, WALL_TOP_ID
 
-T = s.SCALED_TILE
+T = s.TILE
 
 
 def make_map(**extra) -> TileMap:
@@ -136,15 +134,3 @@ def test_trees_fade_only_when_leaves_hide_the_player():
     person.midbottom = (3 * T, 5 * T + 8)       # in front of the trunk
     tree.update_fade(person, person.bottom)
     assert not tree.faded
-
-
-def test_earth_softens_the_rim_of_a_path():
-    """A path tile looks different next to earth, without earth it does not."""
-    def path_tile(neighbour: int) -> bytes:
-        ground = [[0] * 6, [0, PATH_ID, neighbour, 0, 0, 0], [0] * 6, [0] * 6, [0] * 6]
-        layer = pygame.Surface((6 * T, 5 * T))
-        make_map(ground=ground).render(layer, 0, 0)
-        return pygame.image.tobytes(layer.subsurface((T, T, T, T)), "RGB")
-
-    assert path_tile(EARTH_ID) != path_tile(PATH_ID)
-    assert path_tile(CLAY_ID) == path_tile(PATH_ID)

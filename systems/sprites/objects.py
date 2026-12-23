@@ -14,6 +14,7 @@ from systems.sprites import (
     dwellings,
     furniture,
     house,
+    joinery,
     masonry,
     plants,
     sanctuary,
@@ -65,6 +66,7 @@ class ObjectType:
             or None (stands on legs).
         height: how tall a boxy thing (house, wall) stands above its footprint, in canvas
             px, for its shadow. None = upright and flat, casts its own outline (trees).
+        smoke: where smoke rises from it, in px from the sprite's top-left corner.
     """
 
     draw: Callable[..., pygame.Surface]
@@ -81,6 +83,7 @@ class ObjectType:
     pixel: int = s.SCALE
     foot: str | None = "grass"
     height: int | None = None
+    smoke: tuple[int, int] | None = None
 
     def options_from(self, data: dict) -> dict:
         """The ``options`` this map object entry sets, as keywords for ``draw``."""
@@ -97,20 +100,26 @@ OBJECT_TYPES: dict[str, ObjectType] = {
     "fence": ObjectType(structures.fence_piece, SORTED, structures.fence_footprint,
                         structures.fence_shadow, tiled=True),
     "farmhouse": ObjectType(dwellings.farmhouse, SORTED, dwellings.farmhouse_footprint,
-                            see_through=True, options=("door",), pixel=1, height=58),
+                            see_through=True, options=("door",), pixel=1, height=66,
+                            smoke=dwellings.SMOKE),
     "terrace_wall": ObjectType(masonry.terrace_wall, GROUND, masonry.terrace_footprint, pixel=1),
     "stone_steps": ObjectType(masonry.stone_steps, GROUND, masonry.steps_footprint, pixel=1),
     "field_wall": ObjectType(masonry.field_wall, SORTED, masonry.field_wall_footprint,
                              tiled=True, pixel=1, height=16),
+    "wattle_gate": ObjectType(joinery.wattle_gate, SORTED, joinery.gate_footprint, pixel=1),
     # Village
-    "well": ObjectType(yard.well, SORTED, yard.well_footprint, pixel=1, height=22),
-    "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1, height=16),
+    "well": ObjectType(yard.well, SORTED, yard.well_footprint, pixel=1, height=24),
+    "stone_bench": ObjectType(yard.stone_bench, SORTED, yard.bench_footprint, pixel=1,
+                               foot=None, height=16),
     "firewood": ObjectType(yard.firewood, SORTED, yard.stack_footprint, pixel=1, height=20),
     "amphorae": ObjectType(yard.amphorae, SORTED, yard.jars_footprint, pixel=1),
     "sign": ObjectType(village.sign, SORTED, furniture.post_footprint, furniture.post_shadow),
     "notice_board": ObjectType(village.notice_board, SORTED, furniture.base_footprint,
                                structures.small_shadow),
     "herm": ObjectType(shrines.herm, SORTED, shrines.shrine_footprint, pixel=1),
+    "household_altar": ObjectType(shrines.household_altar, SORTED,
+                                  shrines.household_altar_footprint, pixel=1, height=20,
+                                  smoke=shrines.ALTAR_SMOKE),
     "votive_shrine": ObjectType(shrines.votive_shrine, SORTED, shrines.shrine_footprint,
                                 pixel=1),
     "bronze_tripod": ObjectType(village.bronze_tripod, SORTED, furniture.post_footprint,

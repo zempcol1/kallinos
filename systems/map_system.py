@@ -16,7 +16,7 @@ from systems.terrain import Standing, Terrain, ground_of
 # Neighbouring tiles in the order sprites expect: the four sides, then the corners
 _SIDES = ((0, -1), (1, 0), (0, 1), (-1, 0))
 _CORNERS = ((1, -1), (1, 1), (-1, 1), (-1, -1))
-TILE_LOOKS = 6          # how many looks a tiled type on the single pixel grid takes turns in
+TILE_LOOKS = 8          # how many looks a tiled type on the single pixel grid takes turns in
 
 
 class TileMap:
@@ -174,7 +174,7 @@ class TileMap:
                         cells[(tx, ty)] = {**obj, "x": tx, "y": ty, "w": 1, "h": 1}
                         if kind.pixel == 1:             # no two tiles of a wall alike
                             cells[(tx, ty)]["variant"] = (obj.get("variant", 0) * TILE_LOOKS
-                                                          + (tx * 7 + ty * 3) % TILE_LOOKS)
+                                                          + (tx * 5 + ty * 3) % TILE_LOOKS)
 
         placements: list[tuple[dict, tuple[bool, ...] | None]] = []
         for obj in self.objects:

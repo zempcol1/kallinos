@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import numpy as np
 
+import settings as s
 from systems.sprites.paint import (
     Array, Picture, fractal, grid, limb, light, noise, rng, speckle, tones,
 )
 from systems.sprites.palette import Ramp
+from systems.sprites.pixel_art import cached
+
+T = s.TILE
 
 # Oak and pine that stood in the sun for years: silvery brown, dark only in the cracks
 TIMBER = Ramp((58, 40, 38), (92, 66, 52), (134, 100, 72), (174, 138, 100), (208, 176, 134))
@@ -209,3 +213,53 @@ def log_ends(pic: Picture, spots: list[tuple[float, float, float]], *seed: objec
                 qx, qy = int(cx - left + np.cos(angle) * step), int(cy - top + np.sin(angle) * step)
                 part.shade(_spot(part, qx, qy, 1, 1), 0.45)
         pic.put(part, left, top)
+
+
+# ── A gate ───────────────────────────────────────────────────────────────────
+
+@cached
+def wattle_gate(w: int = 2, h: int = 1, variant: int = 0) -> object:
+    """Two rough posts and a leaf woven of withies, pushed open towards the yard."""
+    pic = Picture(w * T, h * T)
+    seed = ("gate", variant)
+    shape = pic.shape
+    dice = rng(*seed)
+    y, x = grid(shape)
+    foot = shape[0] - 3
+    # The leaf hangs on the left post and swings away from us: its far end stands higher
+    start, end, rise, tall = 8.0, 29.0, 8.0, 19.0
+    along = (x - start) / (end - start)
+    ground = foot - 2 - rise * along
+    up = ground - y
+    inside = (along > 0) & (along < 1)
+    stakes = 5
+    place = along * (stakes - 1)
+    row = np.floor((up - 2.5) / 3.1)
+    into = (up - 2.5) / 3.1 - row
+    sway = 0.9 * (noise(shape, (3, 6), "withy", *seed) - 0.5)
+    phase = np.cos(np.pi * (place + row))           # over one stake, behind the next
+    woven = inside & (up + sway > 2) & (up + sway < tall - 1.5)
+    tone = 0.50 + 0.17 * phase - 0.55 * np.clip(0.34 - into, 0, 1) - 0.2 * (into > 0.86) \
+        + 0.22 * (rng("rows", *seed).random(40)[(row.astype(int) + 9) % 40] - 0.5)
+    for stake in range(stakes):
+        sx = start + 1 + (end - start - 2) * stake / (stakes - 1)
+        sy = foot - 2 - rise * stake / (stakes - 1)
+        pole(pic, [(sx, sy, 1.4), (sx + dice.random() - 0.5, sy - tall - 2 * dice.random(), 1.1)],
+             "stake", stake, *seed, colors=OLD_TIMBER)
+    front = woven & ((phase > -0.6) | ~pic.mask)
+    pic.paint(front, tones(tone, WICKER, speckle(shape, "withy", *seed, stretch=(1, 4)), 0.10))
+    for px, lean, high in ((5.0, 0.6, 27), (w * T - 5.0, -0.8, 25)):
+        pole(pic, [(px, foot + 1, 3.0), (px + lean * 0.4, foot - high / 2, 2.6),
+                   (px + lean, foot - high, 2.5)], "post", px, *seed)
+        cap = ((x - px - lean) / 2.7) ** 2 + ((y - foot + high) / 1.7) ** 2 < 1
+        pic.paint(cap, tones(0.74 - 0.06 * (x - px), LOG_PALE, shape=shape))
+    for tie in (6, 17):                             # rope hinges
+        knot = (np.abs(x - 6.2) < 3.8) & (np.abs(y - foot + tie + 2) < 1.6)
+        pic.paint(knot, tones(0.60 - 0.3 * ((x + y) % 3 < 1), REED))
+    pic.outline(0.5, 0.2)
+    return pic.surface()
+
+
+def gate_footprint(w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """The posts and the open leaf; the way between them stays free."""
+    return [(2, h * T - 9, 7, 7), (8, h * T - 14, 21, 8), (w * T - 9, h * T - 9, 7, 7)]

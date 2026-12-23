@@ -78,19 +78,19 @@ def _tousled(board: Board, look: Look, hair: Flat) -> None:
 # ── Theron: a bald crown with laurel, soft white hair at the sides ───────────
 
 def _elder_behind(board: Board, look: Look, hair: Flat) -> None:
+    """Hair from the temples, lying close behind the ears, that runs out into the beard."""
     near = board.shape(tufts([
-        ((35, 24), -0.16), ((18, 34), -0.12), ((15, 45), -0.14), ((18, 56), 0), ((17, 60), -0.16),
-        ((25, 62), 0), ((25, 66), -0.16), ((34, 66), 0), ((37, 44), 0)]), hair.base, hair.line)
+        ((35, 24), -0.14), ((22, 33), -0.1), ((18.6, 42), -0.1), ((21, 51), 0), ((20.4, 54), -0.1),
+        ((25, 59), 0), ((25, 62), -0.08), ((32, 69), 0), ((37, 44), 0)]), hair.base, hair.line)
     _finish(board, near, hair,
-            lights=([(33, 25), (25, 28.6), (19, 35), (17, 44), (19, 52), (22, 54), (22, 43),
-                     (27, 34)],),
-            shades=([(34, 38), (29, 48), (28, 57), (23, 62), (28, 66), (36, 64)],), lines=())
-    board.line([(29, 30), (24.6, 38), (24, 47), (26, 54)], hair.shade, near)
+            lights=([(33, 26), (26, 29.6), (22, 35), (20.6, 42), (22.4, 48), (24.6, 48),
+                     (24.6, 40), (28, 34)],),
+            shades=([(34, 38), (28, 45), (26, 52), (28, 62), (36, 68)],), lines=())
     far = board.shape(tufts([
-        ((65, 24), 0.16), ((77, 34), 0.12), ((79.6, 45), 0.14), ((76.6, 55), 0), ((77, 59), 0.16),
-        ((70, 63), 0), ((64, 58), 0), ((64, 42), 0)]), hair.base, hair.line)
-    board.fill([(75, 30), (81, 40), (80, 60), (66, 64), (68, 58), (74, 50), (75, 40)], hair.shade,
-               far)
+        ((65, 24), 0.14), ((75.6, 33), 0.1), ((78, 42), 0.1), ((75.6, 51), 0), ((76, 54), 0.1),
+        ((71, 61), 0), ((64, 66), 0), ((64, 42), 0)]), hair.base, hair.line)
+    board.fill([(74, 30), (80, 40), (78, 58), (66, 66), (68, 58), (72.6, 50), (73.6, 40)],
+               hair.shade, far)
 
 
 def _elder(board: Board, look: Look, hair: Flat) -> None:

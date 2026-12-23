@@ -33,10 +33,11 @@ KINDS = ("earth", "slabs")              # what ``paths`` and ``yards`` can be ma
 
 SHADOW_REACH = (0.68, -0.36)            # where a px of height throws its shadow: right, behind
 SHADOW_MAX = 300                        # px of height that still count
-LEAF_GAPS = 0.36                        # share of light that falls through a crown
+LEAF_GAPS = 0.2                         # share of the ground under a crown the sun gets to
+LEAF_TONES = (0.5, 0.95)                # thin and deep shade of leaves: flat, with ragged edges
+LEAF_THIN = 0.24                        # how much of it is thin
 BUILDING = 48                           # px: what is taller than this has a roof on top,
 ROOF_RISE = 38                          # with a ridge this much higher than its walls
-UNDER_CROWN = 0.95                      # shade right below a tree, sun or not
 CONTACT = 0.55                          # darkness right where a thing touches the ground
 FOOT_MARGIN = 14                        # px a foot may reach beyond its object's sprite
 FOOT_LIFT = 12                          # outline higher than this above the base isn't a foot
@@ -149,8 +150,10 @@ class Terrain:
             {key: data[key] for key in ("name", "width", "height", "ground", "paths", "yards")
              if key in data}))
         self._shade = np.zeros(self.shape)
-        self._crowns = np.zeros(self.shape)                 # the part of it from above
+        self._leafy = np.zeros(self.shape)                  # shade of leaves, drawn crisp
+        self._crowns = np.zeros(self.shape)                 # the part of that from above
         self._litter = np.zeros(self.shape, np.uint8)       # 0, or 1 + index into LITTER
+        self._taken = np.zeros(self.shape, bool)            # no loose stones here
 
     @staticmethod
     def needed(data: dict) -> bool:
@@ -183,6 +186,9 @@ class Terrain:
                 self._darken(around.y + i, around.x, line > 0.05, line)
         if thing.litter:
             self._stand_under_crown(thing)
+        else:                                               # a stone would look stuck to it
+            room = thing.rect.inflate(20, 0).clip(pygame.Rect((0, 0), self.shape[::-1]))
+            self._taken[room.top:room.bottom, room.left:room.right] = True
 
     def _stand_under_crown(self, thing: Standing) -> None:
         """Around a trunk leaves lie, and little sky gets through the crown."""
@@ -198,25 +204,28 @@ class Terrain:
         away = np.hypot((x - center.x) / 1.25, y - center.y)
         self._litter[area][away < LITTER_REACH * s.TILE] = 1 + list(LITTER).index(thing.foot)
         pool = np.clip(1.4 - np.hypot(x - center.x, (y - center.y - 10) * 1.9) / reach, 0, 1)
-        pool = UNDER_CROWN * np.minimum(pool, 1) * self._leaves_let_through[area]
-        self._shade[area] = np.maximum(self._shade[area], pool)
+        pool = _leaf_tones(pool, self._leaves[area])
+        self._leafy[area] = np.maximum(self._leafy[area], pool)
         self._crowns[area] = np.maximum(self._crowns[area], pool)
 
     @functools.cached_property
-    def _leaves_let_through(self) -> Array:
-        """Spots of light under trees: 1 in full shade, down to 0.3 where the sun gets in."""
-        gaps = noise(self.shape, 7, "gaps", self._seed) * 0.6 \
-            + noise(self.shape, 15, "holes", self._seed) * 0.4
-        return np.where(gaps < np.quantile(gaps, LEAF_GAPS), 0.3, 1.0)
+    def _leaves(self) -> Array:
+        """Clusters of leaves over the whole map: 0 where they are thickest, 1 in the gaps.
+
+        Every value is as common as any other, so a limit is also a share of the ground.
+        """
+        clusters = sum(noise(self.shape, size, f"leaves {size}", self._seed) * share
+                       for size, share in ((3, 0.3), (6, 0.34), (14, 0.36)))
+        shares = np.linspace(0, 1, 33)
+        return np.interp(clusters, np.quantile(clusters[::3, ::3], shares), shares)
 
     def _cast_outline(self, thing: Standing) -> None:
         """The outline of an upright thing, laid down on the ground row by row."""
         solid = pygame.surfarray.array_alpha(thing.sprite).T > 128
-        through = self._leaves_let_through if thing.litter else None
         base = thing.base - thing.rect.y
         for row in range(max(0, base - SHADOW_MAX), min(base, solid.shape[0])):
             x, y = _thrown(base - row)
-            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0, through)
+            self._darken(thing.base - 2 + y, thing.rect.x + x, solid[row], 1.0, bool(thing.litter))
 
     def _cast_box(self, footprints: list[pygame.Rect], height: int) -> None:
         """The shadow of something as deep as its footprint and ``height`` px tall.
@@ -233,19 +242,17 @@ class Terrain:
                     self._shade[top:f.bottom + y - eave, left:f.right + x] = 1.0
 
     def _darken(self, y: int, x: int, where: Array, amount: Array | float,
-                through: Array | None = None) -> None:
-        """Deepen the shade on one line of the ground, clipped at the map's edges.
-
-        ``through`` is a picture of how much of it the leaves above let fall.
-        """
+                leafy: bool = False) -> None:
+        """Deepen the shade on one line of the ground, clipped at the map's edges."""
         left, right = max(0, x), min(self.shape[1], x + len(where))
         if not 0 <= y < self.shape[0] or left >= right:
             return
         part = np.s_[left - x:right - x]
         value = np.where(where[part], amount[part] if np.ndim(amount) else amount, 0)
-        if through is not None:
-            value = value * through[y, left:right]
-        self._shade[y, left:right] = np.maximum(self._shade[y, left:right], value)
+        shade = self._shade
+        if leafy:
+            shade, value = self._leafy, _leaf_tones(value, self._leaves[y, left:right])
+        shade[y, left:right] = np.maximum(shade[y, left:right], value)
 
     def leaf_shade(self, thing: Standing) -> Array | None:
         """How deep a low thing (bench, wall) lies in the shade of trees, per sprite pixel."""
@@ -256,13 +263,14 @@ class Terrain:
         inside = spot.move(-thing.rect.x, -thing.rect.y)
         shade[inside.top:inside.bottom, inside.left:inside.right] = \
             self._crowns[spot.top:spot.bottom, spot.left:spot.right]
-        return np.round(blur(shade, 1) * LEAF_SHADE * 6) / 6 if shade.any() else None
+        return shade * LEAF_SHADE if shade.any() else None
 
     # ── Growth ───────────────────────────────────────────────────────────────
 
     def finish(self) -> pygame.Surface:
         """Lay the shadows, let things grow, and return the finished ground."""
         shade = np.round(np.clip(blur(self._shade, 2), 0, 1.4) * 6) / 6      # soft in steps
+        shade = np.maximum(shade, self._leafy)
         color = self._ground.color * (1 - shade[..., None] * (1 - np.array(SHADOW_TINT)))
         pixels = np.clip(color, 0, 255).astype(np.uint8)
         surface = pygame.image.frombytes(pixels.tobytes(), self.shape[::-1], "RGB")
@@ -282,7 +290,7 @@ class Terrain:
                 px = min(width - 1, int(x + (shift_x - 0.5) * GROWTH_STEP * 1.6))
                 py = min(height - 1, int(y + (shift_y - 0.5) * GROWTH_STEP * 1.4))
                 kind = self._what_grows(max(0, py), max(0, px), roll, lush, bloom, rocky)
-                if kind is None:
+                if kind is None or kind == "stone" and self._taken[py, px]:
                     continue
                 sprite = scatter(kind, int(pick * SCATTER[kind]))
                 if shade[py, px] > 0.5:
@@ -345,6 +353,13 @@ class Terrain:
                         midbottom=(column + m, int(rows[-1]) + 3 + m)))
             column += int(dice.integers(4, 11))
         return overlay, (-m, -m)
+
+
+def _leaf_tones(cover: Array, leaves: Array) -> Array:
+    """The shade under ``cover`` (0 open sky, 1 a full crown): sun spots and two flat tones."""
+    dark = np.minimum(cover, 1) * (1 - LEAF_GAPS) - leaves
+    thin, deep = LEAF_TONES
+    return np.where(dark > LEAF_THIN, deep, np.where(dark > 0, thin, 0))
 
 
 def _thrown(height: int) -> tuple[int, int]:

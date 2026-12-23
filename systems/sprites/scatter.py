@@ -201,15 +201,13 @@ _FLOWERS: dict[str, tuple[Sequence[str], dict[str, tuple[int, int, int]], int, i
                {"c": (196, 182, 144), "C": (164, 146, 108), "b": (128, 106, 74)}, 19, 8, DRY),
     "chicory": ((".c.", "cCc", ".c."), {"c": (160, 170, 192), "C": (124, 134, 164)}, 18, 6, GRASS),
     "yellow": (("y.", "Yy"), {"y": (214, 182, 88), "Y": (176, 142, 64)}, 13, 4, GRASS),
-    "poppy": (("rR.", "RdR", ".s."),
-              {"r": (214, 100, 66), "R": (184, 66, 50), "d": (74, 34, 42)}, 17, 7, GRASS),
     "chamomile": ((".w.", "wyw", ".W."),
                   {"w": (234, 226, 202), "W": (200, 192, 170), "y": (214, 170, 72)}, 15, 4, GRASS),
     "cyclamen": ((".p.", "pP.", ".s."), {"p": (208, 148, 166), "P": (172, 100, 132)}, 13, 3, GRASS),
     "crocus": (("v.V", "voV", ".V."),
                {"v": (170, 142, 184), "V": (124, 98, 148), "o": (214, 152, 80)}, 12, 2, GRASS),
 }
-_BLOOMING = ("thistle", "yellow", "carrot", "chicory", "thistle", "poppy", "yellow", "carrot",
+_BLOOMING = ("thistle", "yellow", "carrot", "chicory", "thistle", "carrot", "yellow", "chicory",
              "chamomile", "yellow", "cyclamen", "crocus")           # per variant
 
 

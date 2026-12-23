@@ -37,7 +37,7 @@
     {"type": "field_wall", "x": 28, "y": 21, "w": 1, "h": 3},
     {"type": "olive_tree", "x": 11.4, "y": 21.6, "w": 4, "h": 4, "variant": 7},
     {"type": "boulder", "x": 19.4, "y": 23.4, "w": 2, "h": 2},
-    {"type": "votive_shrine", "x": 31.4, "y": 13, "w": 1, "h": 2, "examine": ["A niche for the nymphs of the spring. The honey cake is fresh; the bees have noticed."]},
+    {"type": "votive_shrine", "x": 31.4, "y": 13, "w": 1, "h": 2, "examine": ["A niche for the nymphs of the well. The honey cake is fresh; the bees have noticed."]},
     {"type": "bush", "x": 17.6, "y": 13.8, "w": 2, "h": 1, "variant": 1},
     {"type": "bush", "x": 0.2, "y": 10.8, "w": 2, "h": 1},
     {"type": "bush", "x": 10.8, "y": 8.6, "w": 2, "h": 1, "variant": 3},

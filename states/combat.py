@@ -20,6 +20,7 @@ from ui import battle_hud as hud
 from ui.battle_hud import Row
 from ui.battle_stage import BattleStage
 from ui.menu import Menu
+from ui.rewards import LevelCard, Reveal, Spoils
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -77,6 +78,7 @@ class Combat(State):
         self._message = ""
         self._message_timer = 0.0           # ms a note in the menu phase stays up
         self._reward: Reward | None = None
+        self._shown: Reveal | None = None   # the spoils or level card on screen
         self._level = 1                     # as shown: the old one until the level-up card
 
     def enter(self, params: dict | None = None) -> None:
@@ -94,6 +96,7 @@ class Combat(State):
         self._message = ""
         self._message_timer = 0.0
         self._reward = None
+        self._shown = None
         self._level = battle.player.level
         self.game.audio.play_music("battle")
         self.game.audio.play("swoosh")
@@ -117,7 +120,10 @@ class Combat(State):
             elif self._phase == self.PHASE_PLAYBACK:
                 self._hold = 0.0
             elif self._phase in (self.PHASE_VICTORY, self.PHASE_LEVEL_UP):
-                self._next_level_up()
+                if self._shown.done:
+                    self._next_level_up()
+                else:
+                    self._shown.finish()
             elif self._phase == self.PHASE_DEFEAT:
                 self._finish()
 
@@ -259,20 +265,15 @@ class Combat(State):
     # ── The end ──────────────────────────────────────────────────────────────
 
     def _win(self) -> None:
-        reward = self._reward = self._battle.claim_reward()
-        gains = [f"+{reward.xp} XP"] if reward.xp else []
-        if reward.drachma:
-            gains.append(f"+{reward.drachma} drachma")
-        gains += [content.items()[item_id]["name"] for item_id in reward.items]
-        self._message = "\n".join([self._battle.enemy.defeat_text, "   ".join(gains)]
-                                  if gains else [self._battle.enemy.defeat_text])
+        self._reward = self._battle.claim_reward()
+        self._shown = Spoils(self._battle.enemy.defeat_text, self._reward, self.game.audio.play)
         self._phase = self.PHASE_VICTORY
         self._stage.defeat_enemy()
         self.game.audio.stop_music(self.MUSIC_STOP_MS)
         self.game.audio.play("victory")
 
     def _next_level_up(self) -> None:
-        """After the victory message: one card per level gained, then leave."""
+        """After the spoils: one card per level gained, then leave."""
         if self._phase == self.PHASE_LEVEL_UP:
             self._reward.level_ups.pop(0)
         if not self._reward.level_ups:
@@ -280,6 +281,7 @@ class Combat(State):
             return
         self._phase = self.PHASE_LEVEL_UP
         self._stage.level_up(self._battle.views())
+        self._shown = LevelCard(self._reward.level_ups[0], self.game.audio.play)
         self._level = self._reward.level_ups[0].level
         self.game.audio.play("level_up")
 
@@ -296,6 +298,8 @@ class Combat(State):
 
     def update(self, dt: float) -> None:
         self._stage.update(dt)
+        if self._shown:
+            self._shown.update(dt)
         self._message_timer = max(0.0, self._message_timer - dt)
         if self._phase == self.PHASE_INTRO and self._stage.intro_done:
             self._phase = self.PHASE_CHOOSE
@@ -313,7 +317,7 @@ class Combat(State):
 
     def _render_hud(self, surface: pygame.Surface) -> None:
         stage, battle = self._stage, self._battle
-        if self._phase != self.PHASE_LEVEL_UP:
+        if not self._shown:                             # it is gone when the spoils come
             hud.draw_enemy_panel(surface, battle.enemy, stage.sides[ENEMY])
         hud.draw_player_panel(surface, battle.player, self._level, stage.sides[PLAYER])
 
@@ -329,8 +333,7 @@ class Combat(State):
             hud.draw_list_menu(surface, self._list, self._rows, stage.time)
             if note_up:
                 hud.draw_message(surface, self._message, hud.LIST_PANEL.left - 10)
-        elif self._phase == self.PHASE_LEVEL_UP:
-            hud.draw_level_up(surface, self._reward.level_ups[0])
+        elif self._shown:
+            self._shown.draw(surface)
         elif self._message:
-            hud.draw_message(surface, self._message,
-                             prompt=self._phase in (self.PHASE_VICTORY, self.PHASE_DEFEAT))
+            hud.draw_message(surface, self._message, prompt=self._phase == self.PHASE_DEFEAT)

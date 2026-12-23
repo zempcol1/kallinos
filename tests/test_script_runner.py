@@ -212,7 +212,7 @@ def test_items_xp_and_healing(play, world):
     run(play, {"heal": "full"})
     assert player.hp == player.max_hp
     run(play, {"give_xp": player.xp_to_next})
-    assert player.level == 2 and play.scene._toasts[-1] == "Level 2!"
+    assert player.level == 2 and play.scene._toasts._waiting[-1].text == "Level 2!"
 
 
 def test_screen_effects_play_out_and_leave_no_trace(play, world):
@@ -242,7 +242,7 @@ def test_winning_a_fight_goes_on(play, world, monkeypatch):
     assert play.state == "Combat"
     play.step(60)
     play.game.state_machine.current._battle.enemy.hp = 1
-    play.press(pygame.K_RETURN, settle=160)
+    play.press(pygame.K_RETURN, settle=300)             # the blow, then the spoils
     play.press(pygame.K_RETURN, settle=5)
     assert play.state == "Exploration"
     assert play.game.session.get_flag("result") == "won"

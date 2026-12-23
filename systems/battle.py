@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from entities.enemy import Enemy
     from entities.player import Player
     from systems.actions import Move
-    from systems.progression import LevelUp
+    from systems.progression import LevelUp, XpBar
 
 PLAYER = "player"
 ENEMY = "enemy"
@@ -65,6 +65,7 @@ class Reward:
     drachma: int = 0
     items: list[str] = field(default_factory=list)
     level_ups: list[LevelUp] = field(default_factory=list)
+    xp_bars: list[XpBar] = field(default_factory=list)      # how the XP fills the bar
 
 
 class _Fighter:
@@ -379,5 +380,6 @@ class Battle:
         self.player.drachma += drachma
         for item_id in items:
             self.player.inventory.add_item(item_id)
-        level_ups = progression.gain_xp(self.player, self.enemy.xp_reward)
-        return Reward(self.enemy.xp_reward, drachma, items, level_ups)
+        xp = self.enemy.xp_reward
+        bars = progression.xp_bars(self.player, xp)
+        return Reward(xp, drachma, items, progression.gain_xp(self.player, xp), bars)

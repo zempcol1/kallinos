@@ -112,11 +112,12 @@ class Prop:
         if not self.can_harvest:
             self.examine.play(scene)
             return
-        item_data = scene.give_item(self.pick())
+        item_id = self.pick()
+        item_data = scene.give_item(item_id)
         if item_data:
             scene.mark_taken(self)
-            scene.show_toast(self.harvest_text or f"Picked {item_data['name']}")
-            scene.game.audio.play("harvest")
+            scene.show_find(item_id, self.prompt_anchor)
+            scene.show_toast(self.harvest_text or f"Picked {item_data['name']}", "harvest")
 
     def update_fade(self, sprite_rect: pygame.Rect, feet_y: int) -> None:
         """Fade if the given character stands behind this prop and is hidden by it."""

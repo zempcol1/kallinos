@@ -24,6 +24,20 @@ class LevelUp:
     skills: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class XpBar:
+    """A stretch of the way through one ``level``: from ``start`` to ``end`` of ``needed`` XP."""
+
+    level: int
+    start: int
+    end: int
+    needed: int
+
+    def share(self, t: float) -> float:
+        """How full the bar is (0 to 1) after the part ``t`` of this gain."""
+        return min(1.0, (self.start + (self.end - self.start) * t) / self.needed)
+
+
 def xp_to_next(level: int) -> int:
     """XP needed to get from ``level`` to the next one."""
     levels = content.combat_rules()["levels"]
@@ -36,14 +50,23 @@ def skills_at(level: int) -> list[str]:
             if skill.get("level") == level]
 
 
+def xp_bars(player: Player, amount: int) -> list[XpBar]:
+    """How ``amount`` XP will fill the bar: once per level it completes, then the rest."""
+    top = content.combat_rules()["levels"]["max"]
+    level, start, needed = player.level, player.xp, player.xp_to_next
+    bars = []
+    while start + amount >= needed and level < top:
+        bars.append(XpBar(level, start, needed, needed))
+        amount -= needed - start
+        level, start, needed = level + 1, 0, xp_to_next(level + 1)
+    return [*bars, XpBar(level, start, start + amount, needed)]
+
+
 def gain_xp(player: Player, amount: int) -> list[LevelUp]:
     """Give XP; returns the levels gained. A level up also restores all HP."""
-    top = content.combat_rules()["levels"]["max"]
-    player.xp += amount
-    gained = []
-    while player.xp >= player.xp_to_next and player.level < top:
-        player.xp -= player.xp_to_next
-        gained.append(_level_up(player))
+    *full, last = xp_bars(player, amount)
+    gained = [_level_up(player) for _ in full]
+    player.xp = last.end
     return gained
 
 

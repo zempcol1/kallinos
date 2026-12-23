@@ -18,6 +18,7 @@ from systems import content, controls, save
 from systems.audio import Audio, open_mixer
 from systems.preferences import VOLUME_STEPS, Preferences
 from systems.sprites import app_icon
+from ui.portraits import use_style
 
 
 class Game:
@@ -111,6 +112,7 @@ class Game:
     def apply_preferences(self) -> None:
         self.audio.set_levels(self.preferences.music / VOLUME_STEPS,
                               self.preferences.effects / VOLUME_STEPS)
+        use_style(self.preferences.portraits)
 
     def quit(self) -> None:
         """Signal the main loop to stop."""

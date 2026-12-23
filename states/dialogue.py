@@ -12,8 +12,9 @@ import pygame
 import settings as s
 from game.state_machine import State
 from systems import controls
-from systems.sprites import Look, continue_arrow, laurel, portrait
+from systems.sprites import Look, continue_arrow, laurel
 from ui.menu import Menu
+from ui.portraits import draw_portrait
 from ui.widgets import draw_panel, draw_shadowed_text, font, wrap_text
 
 if TYPE_CHECKING:
@@ -55,9 +56,9 @@ class Dialogue(State):
 
     BOX_SIZE = (768, 128)
     MARGIN = 16             # between the box and the screen's bottom edge
-    PORTRAIT_FRAME = 100
-    PORTRAIT_X = 14         # portrait frame offset from the box's left edge
-    PORTRAIT_GAP = 18       # between the portrait and the text
+    PORTRAIT_FRAME = 96
+    PORTRAIT_X = 16         # portrait frame offset from the box's left edge
+    PORTRAIT_GAP = 20       # between the portrait and the text
     TEXT_MARGIN = 24
     TEXT_SIZE = 24
     MAX_LINES = 4
@@ -257,7 +258,6 @@ class Dialogue(State):
         """Framed bust at the left of the box."""
         frame = pygame.Rect(0, 0, self.PORTRAIT_FRAME, self.PORTRAIT_FRAME)
         frame.midleft = (box.x + self.PORTRAIT_X, box.centery)
-        pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
         mouth = lids = 0
         if self._typing:
             mouth = self.TALKING[int(self._timer // self.MOUTH_MS) % len(self.TALKING)]
@@ -265,9 +265,7 @@ class Dialogue(State):
                          // self.BLINK_MS)
         if blink_step < len(self.BLINK):
             lids = self.BLINK[blink_step]
-        bust = portrait(look, mouth, lids)
-        surface.blit(bust, bust.get_rect(midbottom=frame.midbottom))
-        pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame, 2)
+        draw_portrait(surface, frame, look, mouth, lids)
 
     def _draw_name_tab(self, surface: pygame.Surface, name: str,
                        midleft: tuple[int, int]) -> None:

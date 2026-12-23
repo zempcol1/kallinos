@@ -10,8 +10,9 @@ import pygame
 
 import settings as s
 from systems import content
-from systems.sprites import laurel, medallion, portrait
+from systems.sprites import laurel, medallion
 from systems.sprites.status_icons import status_icon
+from ui.portraits import draw_portrait
 from ui.widgets import (
     draw_bar, draw_meander, draw_panel, draw_selection, draw_shadowed_text, font, wrap_text,
 )
@@ -36,8 +37,7 @@ MESSAGE_BOTTOM = PLAYER_PANEL.top - 10
 HINT_Y = 13
 BAR_HEIGHT = 10
 PLAYER_BAR_WIDTH = 118
-FACE_SIZE = 80                  # of the player's portrait...
-FACE_AT = (4, 5)                # ...cut from the bust
+FACE_SIZE = 80                  # of the player's portrait
 CURSOR_SWAY_MS = 300
 LEVEL_WREATH = 20                # logical radius of the wreath on the level-up card
 STATUS_CHIP = (48, 28)            # a status icon with its turns, on a scrap of glaze
@@ -97,9 +97,7 @@ def draw_player_panel(surface: pygame.Surface, player: Player, level: int, side:
     draw_panel(surface, panel, ornate=True)
     frame = pygame.Rect(panel.x + PADDING - 8, 0, FACE_SIZE, FACE_SIZE)
     frame.centery = panel.centery
-    pygame.draw.rect(surface, s.COLOR_PORTRAIT_BG, frame)
-    surface.blit(portrait(player.look), frame, pygame.Rect(FACE_AT, frame.size))
-    pygame.draw.rect(surface, s.COLOR_ACCENT_GOLD, frame.inflate(4, 4), 2)
+    draw_portrait(surface, frame, player.look)
 
     x = frame.right + 16
     draw_shadowed_text(surface, player.name, font(30), (x, panel.y + 18), s.COLOR_TITLE_GOLD)

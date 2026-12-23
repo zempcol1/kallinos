@@ -85,7 +85,7 @@ class PauseMenu(State):
             elif controls.clicked(event) and self.PAGE_PANEL.collidepoint(event.pos):
                 self._inside = self._page.step_in()
                 if self._inside:
-                    self._page.handle(event)        # the click already means what is under it
+                    self._page.clicked_into(event)
             else:
                 self._handle_nav(event)
             if self.game.state_machine.current is not self:

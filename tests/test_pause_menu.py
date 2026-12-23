@@ -193,7 +193,9 @@ def test_mouse_eats_and_dresses(village):
     assert player.inventory.equipped("armor")["id"] == "leather_cuirass"
     village.click((600, 300), pygame.BUTTON_RIGHT)      # out of the page...
     assert village.state == "PauseMenu"
-    village.click(spot(page._list.rects[1]))            # ...and right back into it
+    village.click(spot(page._list.rects[1]))            # ...and back into it: only selects
+    assert player.inventory.equipped("armor") and page._list.selected == 1
+    village.click(spot(page._list.rects[1]))
     assert player.inventory.equipped("armor") is None
 
 

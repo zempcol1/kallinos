@@ -5,7 +5,7 @@ with the music: ``victory`` and ``chapter`` quote the opening of the title song 
 epitaph: "As long as you live, shine"), ``quest_done`` is in the key of the village's dance,
 and all of them are played by the same lyre, pipes and drum.
 
-A jingle: ``bpm``, ``volume``, ``voices`` as in :data:`~systems.sound.music.TRACKS`, and
+A jingle: ``bpm``, ``level`` (how loud its loudest second is), ``voices`` as in :data:`~systems.sound.music.TRACKS`, and
 optionally ``strums`` (beat, notes of a chord rolled on the lyre) and ``drums`` (an eighth-note
 grid).
 """
@@ -14,13 +14,14 @@ from __future__ import annotations
 
 from systems.sound.music import DRUM_VOLUMES, INSTRUMENTS, drums, notes
 from systems.sound.synth import (
-    PIPE, Samples, fade_edges, freq, lowpass, normalize, room, sequence, tone,
+    PIPE, RATE, Samples, fade_edges, freq, loudness, lowpass, room, sequence, tone,
 )
 
 _CEILING = 2600                 # Hz, as for all effects
 _ROLL = 0.035                   # seconds between the strings of a rolled chord
 _STRUM_VOLUME = 0.34
 _RELEASE = 0.5                  # seconds the last echo takes to go
+_PEAK = 0.55                    # no drum beat gets louder than this
 
 
 def _halo(pitch: float, seconds: float) -> Samples:
@@ -32,7 +33,7 @@ def _halo(pitch: float, seconds: float) -> Samples:
 JINGLES: dict[str, dict] = {
     # A fight is won: the title song, but this time it climbs all the way home
     "victory": {
-        "bpm": 112, "volume": 0.4, "drums": ".D.t.DttD",
+        "bpm": 112, "level": 0.11, "drums": ".D.t.DttD",
         "strums": [(0.5, "E3 B3 E4"), (2.5, "A2 E3 A3"), (3.5, "B2 F#3 B3"),
                    (4, "E3 B3 E4 G#4 B4")],
         "voices": [("lyre", 0.6, "E4:0.5 B4:1 B4:1 G#4:0.5 A4:0.5 B4:0.5 E5:3"),
@@ -40,37 +41,37 @@ JINGLES: dict[str, dict] = {
     },
     # A new level: a run up the strings into the open
     "level_up": {
-        "bpm": 112, "volume": 0.38, "drums": "D..tD",
+        "bpm": 112, "level": 0.105, "drums": "D..tD",
         "strums": [(0, "D3 A3"), (1.5, "G2 D3 G3"), (2, "D3 A3 D4 F#4 A4")],
         "voices": [("lyre", 0.55, "D4:0.25 E4:0.25 F#4:0.25 A4:0.25 B4:0.5 A4:0.5 D5:2.5"),
                    ("syrinx", 0.28, "-:1 G4:0.5 E4:0.5 F#4:2.5")],
     },
     # Somebody needs you: the call of a pipe, still open
     "quest_new": {
-        "bpm": 96, "volume": 0.26, "strums": [(0.5, "G3 D4")],
+        "bpm": 96, "level": 0.09, "strums": [(0.5, "G3 D4")],
         "voices": [("syrinx", 0.5, "D4:0.5 G4:0.5 A4:1.5")],
     },
     # A step further: two strings
     "quest_step": {
-        "bpm": 96, "volume": 0.2, "voices": [("lyre", 0.5, "G4:0.25 B4:1")],
+        "bpm": 96, "level": 0.06, "voices": [("lyre", 0.5, "G4:0.25 B4:1")],
     },
     # It is done: pipe and lyre together, back home
     "quest_done": {
-        "bpm": 104, "volume": 0.34, "drums": ".D.t.D",
+        "bpm": 104, "level": 0.095, "drums": ".D.t.D",
         "strums": [(0.5, "G2 D3 G3"), (1.5, "C3 G3 C4"), (2.5, "G2 D3 G3 B3 D4")],
         "voices": [("syrinx", 0.42, "D4:0.5 G4:0.5 B4:0.5 A4:0.5 B4:0.5 D5:2"),
                    ("lyre", 0.4, "-:0.5 D4:0.5 G4:0.5 E4:0.5 F#4:0.5 G4:2")],
     },
     # Athena is near: light that grows, no melody
     "shimmer": {
-        "bpm": 60, "volume": 0.24,
+        "bpm": 60, "level": 0.07,
         "voices": [("halo", 0.5, "B3:3"), ("halo", 0.42, "-:0.4 E4:2.8"),
                    ("halo", 0.34, "-:0.9 G#4:2.4"), ("halo", 0.24, "-:1.3 D#5:2"),
                    ("lyre", 0.12, "-:1.1 B4:0.35 G#4:0.35 E4:1")],
     },
     # A page is turned: a low chord, and the first two notes of the song
     "chapter": {
-        "bpm": 60, "volume": 0.34, "drums": "D",
+        "bpm": 60, "level": 0.08, "drums": "D",
         "strums": [(0, "E2 B2 E3 B3")],
         "voices": [("syrinx", 0.34, "-:0.9 E4:0.6 B4:2")],
     },
@@ -101,4 +102,6 @@ def render(name: str) -> Samples:
         if letter in kit:
             play(kit[letter], DRUM_VOLUMES[letter], i / 2 * beat)
     out = lowpass(room(sequence(*parts)), _CEILING)
-    return normalize(fade_edges(out, 0.004, _RELEASE), jingle["volume"])
+    loudest = max(loudness(out[at:at + RATE]) for at in range(0, len(out), RATE // 2))
+    gain = min(jingle["level"] / loudest, _PEAK / max(map(abs, out)))
+    return fade_edges([v * gain for v in out], 0.004, _RELEASE)

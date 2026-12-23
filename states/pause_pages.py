@@ -72,6 +72,10 @@ class Page:
     def handle(self, event: pygame.event.Event) -> None:
         """A key or the mouse while inside, except for stepping back."""
 
+    def clicked_into(self, event: pygame.event.Event) -> None:
+        """The click that stepped in; it already means what is under it."""
+        self.handle(event)
+
     def update(self, dt: float) -> None:
         """Per-frame work (timers)."""
 
@@ -172,6 +176,13 @@ class ItemsPage(NoticePage):
         elif self._list.handle(event) and self._stacks:
             self._use(self._stacks[self._list.selected][0])
             self._refresh()
+
+    def clicked_into(self, event: pygame.event.Event) -> None:
+        """Only selects: nobody should eat their figs by opening the bag."""
+        if self._tabs.clicked(event):
+            self.handle(event)
+        else:
+            self._list.handle(event)
 
     def _use(self, item: dict) -> None:
         inventory = self.player.inventory

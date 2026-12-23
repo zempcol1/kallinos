@@ -107,12 +107,13 @@ def test_victory_shows_a_card_per_level_then_reports_back(play, fight):
     while play.state == "Combat" and combat._phase != combat.PHASE_VICTORY:     # may miss
         play.press(pygame.K_RETURN, settle=80)
     level_ups = combat._reward.level_ups[:]
-    assert len(level_ups) == 2 and play.player.level == 3
-    for level_up in level_ups:
+    assert len(level_ups) == 2 and play.player.level == 3 and combat._level == 1
+    for _ in level_ups:
         play.press(pygame.K_RETURN, settle=10)          # shows the rest of the page...
         assert combat._shown.done and not play.won
         play.press(pygame.K_RETURN, settle=10)          # ...and turns it
-        assert combat._phase == combat.PHASE_LEVEL_UP and combat._level == level_up.level
+        assert combat._phase == combat.PHASE_LEVEL_UP
+        assert combat._level == 3                       # the plate rose with the bar before
     play.press(pygame.K_RETURN)
     play.press(pygame.K_RETURN)
     assert play.state == "Exploration" and play.won == [True]

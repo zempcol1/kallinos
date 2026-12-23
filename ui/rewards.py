@@ -109,6 +109,15 @@ class Spoils(Reveal):
         self._cues += [(moment, "pickup") for moment in self._items_at]
         self._length = at + len(self._items) * self.ITEM_MS
 
+    @property
+    def level(self) -> int:
+        """The level that the bar has reached so far."""
+        return self._reward.xp_bars[self._filling()[0]].level
+
+    def _filling(self) -> tuple[int, float]:
+        """The bar that is filling right now, and how full it is."""
+        return self._bar(max(0.0, min(1.0, (self._time - self.START_MS) / self.XP_MS)))
+
     def _tally(self, start: float) -> None:
         """A string for every eighth of the bar that fills, higher towards its end."""
         reached = None
@@ -155,11 +164,10 @@ class Spoils(Reveal):
 
     def _draw_xp(self, surface: pygame.Surface, row: pygame.Rect) -> None:
         t = max(0.0, min(1.0, (self._time - self.START_MS) / self.XP_MS))
-        number, share = self._bar(t)
+        number, share = self._filling()
         risen = number > 0
-        level = self._reward.xp_bars[number].level
         y = row.y + 6
-        draw_shadowed_text(surface, f"Level {level}", font(24), (row.x, y),
+        draw_shadowed_text(surface, f"Level {self.level}", font(24), (row.x, y),
                            s.COLOR_TITLE_GOLD if risen else s.COLOR_SAND)
         bar = pygame.Rect((row.x + self.BAR_X, y + 4), self.BAR)
         draw_bar(surface, bar, share, s.COLOR_XP_GOLD)
@@ -199,10 +207,10 @@ def _draw_find(surface: pygame.Surface, area: pygame.Rect, picture: pygame.Surfa
 class LevelCard(Reveal):
     """A new level: the number in a laurel wreath, then what has grown, line by line."""
 
-    PANEL = pygame.Rect(s.SCREEN_WIDTH // 2 - 210, 26, 420, 212)
+    PANEL = pygame.Rect(s.SCREEN_WIDTH - 20 - 420, 26, 420, 212)     # clear of him and his plate
     WREATH = 40                 # radius
     FIRST_MS, STEP_MS = 520, 230
-    STAT_ROW, SKILL_ROW = 28, 78
+    STAT_ROW, TALLER_ROW, SKILL_ROW = 28, 50, 78
 
     def __init__(self, level_up: LevelUp, play: Play) -> None:
         super().__init__(play)
@@ -213,7 +221,7 @@ class LevelCard(Reveal):
              partial(_draw_growth, name=STAT_NAMES.get(stat, stat), old=old, new=new))
             for stat, (old, new) in level_up.stats.items()]
         if level_up.taller:
-            self._rows.append((self.STAT_ROW, _draw_taller))
+            self._rows.append((self.TALLER_ROW, _draw_taller))
         self._rows += [(self.SKILL_ROW, partial(_draw_new_skill, skill=content.skills()[skill_id]))
                        for skill_id in level_up.skills]
         self._moments = [self.FIRST_MS + i * self.STEP_MS for i in range(len(self._rows))]
@@ -258,8 +266,8 @@ def _draw_growth(surface: pygame.Surface, row: pygame.Rect, name: str, old: int,
 
 def _draw_taller(surface: pygame.Surface, row: pygame.Rect) -> None:
     """He has grown, and it will show on the map."""
-    draw_shadowed_text(surface, "You stand a little taller.", font(24), (row.centerx, row.y + 2),
-                       s.COLOR_TITLE_GOLD, anchor="midtop")
+    draw_shadowed_text(surface, "You stand a little taller.", font(24),
+                       (row.centerx, row.centery - 6), s.COLOR_TITLE_GOLD, anchor="midtop")
 
 
 def _draw_new_skill(surface: pygame.Surface, row: pygame.Rect, skill: dict) -> None:

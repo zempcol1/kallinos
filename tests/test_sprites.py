@@ -12,7 +12,7 @@ import pytest
 import settings as s
 from entities.npc import NPC
 from states.main_menu import MainMenu
-from systems import content
+from systems import content, progression
 from systems.sprites import (
     DIRECTIONS, MOODS, OBJECT_TYPES, PLAYER_LOOK, PORTRAIT_SIZE, WALK_FRAMES, Look,
     app_icon, arrowhead, battle_air, battle_pose, cast_shadow, character, character_shadow,
@@ -120,13 +120,15 @@ def test_children_are_smaller_and_a_hero_grows():
     adult = Look(tunic=(200, 120, 80), age=30)
     assert height(replace(adult, age=9)) < height(replace(adult, age=13)) < height(adult)
     assert height(replace(adult, age=9)) > height(adult) * 0.7          # not a doll
-    grown = [height(PLAYER_LOOK, tall) for _, tall in content.combat_rules()["levels"]["stature"]]
-    assert grown == sorted(set(grown))                                  # every step can be seen
+    statures = [stage["stature"] for stage in progression.stages()]
+    grown = [height(PLAYER_LOOK, tall) for tall in statures]
+    assert all(b - a >= 5 for a, b in zip(grown, grown[1:]))            # each step is plain to see
+    assert grown[0] <= height(replace(adult, age=14)) and grown[-1] > height(adult)
 
 
 @pytest.mark.parametrize("hair_style", HAIR_STYLES)
 def test_the_tallest_still_fits_its_frame(hair_style):
-    tallest = max(tall for _, tall in content.combat_rules()["levels"]["stature"])
+    tallest = progression.stages()[-1]["stature"]
     look = Look(tunic=(200, 120, 80), hair_style=hair_style)
     for direction in DIRECTIONS:
         for frame in range(WALK_FRAMES + 1):

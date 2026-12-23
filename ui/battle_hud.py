@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 import settings as s
+from entities.player import hero_look
 from systems.sprites import laurel
 from systems.sprites.status_icons import status_icon
 from ui.portraits import draw_portrait
@@ -85,7 +86,7 @@ def draw_player_panel(surface: pygame.Surface, player: Player, level: int, side:
     draw_panel(surface, panel, ornate=True)
     frame = pygame.Rect(panel.x + PADDING - 8, 0, FACE_SIZE, FACE_SIZE)
     frame.centery = panel.centery
-    draw_portrait(surface, frame, player.look)
+    draw_portrait(surface, frame, hero_look(level))
 
     x = frame.right + 16
     draw_shadowed_text(surface, player.name, font(30), (x, panel.y + 18), s.COLOR_TITLE_GOLD)

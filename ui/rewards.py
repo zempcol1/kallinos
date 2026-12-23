@@ -210,7 +210,7 @@ class LevelCard(Reveal):
     PANEL = pygame.Rect(s.SCREEN_WIDTH - 20 - 420, 26, 420, 212)     # clear of him and his plate
     WREATH = 40                 # radius
     FIRST_MS, STEP_MS = 520, 230
-    STAT_ROW, TALLER_ROW, SKILL_ROW = 28, 50, 78
+    STAT_ROW, GROWN_ROW, SKILL_ROW = 28, 50, 78
 
     def __init__(self, level_up: LevelUp, play: Play) -> None:
         super().__init__(play)
@@ -220,8 +220,8 @@ class LevelCard(Reveal):
             (self.STAT_ROW,
              partial(_draw_growth, name=STAT_NAMES.get(stat, stat), old=old, new=new))
             for stat, (old, new) in level_up.stats.items()]
-        if level_up.taller:
-            self._rows.append((self.TALLER_ROW, _draw_taller))
+        if level_up.grown:
+            self._rows.append((self.GROWN_ROW, partial(_draw_grown, text=level_up.grown)))
         self._rows += [(self.SKILL_ROW, partial(_draw_new_skill, skill=content.skills()[skill_id]))
                        for skill_id in level_up.skills]
         self._moments = [self.FIRST_MS + i * self.STEP_MS for i in range(len(self._rows))]
@@ -264,9 +264,9 @@ def _draw_growth(surface: pygame.Surface, row: pygame.Rect, name: str, old: int,
                          (row.right - 134, y + 12)])
 
 
-def _draw_taller(surface: pygame.Surface, row: pygame.Rect) -> None:
-    """He has grown, and it will show on the map."""
-    draw_shadowed_text(surface, "You stand a little taller.", font(24),
+def _draw_grown(surface: pygame.Surface, row: pygame.Rect, text: str) -> None:
+    """A new stage of his life has begun, and it will show on the map."""
+    draw_shadowed_text(surface, text, font(24),
                        (row.centerx, row.centery - 6), s.COLOR_TITLE_GOLD, anchor="midtop")
 
 

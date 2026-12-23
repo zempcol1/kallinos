@@ -32,7 +32,7 @@ class Character:
         self.width = self.FOOT_WIDTH
         self.height = self.FOOT_HEIGHT
         self.place(tile_x, tile_y)
-        self.look = look
+        self._look = look
         self.facing = "down"
         self.moving = False
         self.lift = 0.0
@@ -62,6 +62,10 @@ class Character:
     @property
     def depth(self) -> int:
         return self.rect.bottom
+
+    @property
+    def look(self) -> Look:
+        return self._look
 
     @property
     def stature(self) -> float:

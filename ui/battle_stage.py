@@ -199,7 +199,8 @@ class BattleStage:
     def __init__(self, player: Player, views: dict[str, View], enemy_max_hp: int,
                  place: str | None = None,
                  play: Callable[[str, float], None] = lambda name, volume: None) -> None:
-        paint_ahead(player.look, self._weapon(player), views[ENEMY].sprite, place)
+        self._look = player.look        # to the end: a level gained here shows afterwards
+        paint_ahead(self._look, self._weapon(player), views[ENEMY].sprite, place)
         self._player = player
         figure = self.PLAYER_FIGURE
         if not self.armed(PLAYER):
@@ -560,7 +561,7 @@ class BattleStage:
     def _draw_player(self, surface: pygame.Surface, slide: int) -> None:
         pose, turned = self._pose(PLAYER)
         breath = pose in self.BREATHING and int(self.time // self.BREATH_MS) % 2 == 1
-        body = _kallinos(self._player.look, self._weapon(self._player), pose, breath, turned)
+        body = _kallinos(self._look, self._weapon(self._player), pose, breath, turned)
         x, ground = self.stands_at(PLAYER)
         self._draw_body(surface, PLAYER, body, (x + slide, ground),
                         self._offset(self.sides[PLAYER])[2])

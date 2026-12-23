@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections import deque
 
 import pygame
@@ -14,9 +13,7 @@ from entities.player import Player
 from systems import content
 from systems.map_system import TileMap
 
-MAP_NAMES = sorted(name[:-len(".json")]
-                   for name in os.listdir(os.path.join(s.DATA_DIR, "maps"))
-                   if name.endswith(".json"))
+MAP_NAMES = content.map_names()
 STEP = s.TILE // 4      # the walk is tried on a grid this fine
 
 

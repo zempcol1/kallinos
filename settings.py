@@ -33,6 +33,7 @@ ICON_SIZE = 64          # Window icon size in pixels
 # ── Paths ────────────────────────────────────────────────────────────────────
 # A bundled build (build_exe.py) unpacks the code and assets into sys._MEIPASS
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+DEBUG = not hasattr(sys, "_MEIPASS")          # F1 starts anywhere in the story; not in the .exe
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 DATA_DIR = os.path.join(ASSETS_DIR, "data")   # read through systems/content.py
 

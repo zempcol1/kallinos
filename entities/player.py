@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import functools
+from dataclasses import replace
+
 import pygame
 
 import settings as s
 from entities.character import Character
 from systems import content, controls, progression
 from systems.inventory_system import Inventory
-from systems.sprites import PLAYER_LOOK
+from systems.sprites import PLAYER_LOOK, Look
+
+
+@functools.cache
+def hero_look(level: int) -> Look:
+    """What Kallinos looks like at a level: his face grows up with the stages of his life."""
+    return replace(PLAYER_LOOK, age=progression.stage(level)["age"])
 
 
 class Player(Character):
@@ -58,9 +67,13 @@ class Player(Character):
         return self.defense + self.inventory.bonus("defense")
 
     @property
+    def look(self) -> Look:
+        return hero_look(self.level)
+
+    @property
     def stature(self) -> float:
         """He grows with his deeds, from a boy to somebody people look up to."""
-        return progression.stature(self.level)
+        return progression.stage(self.level)["stature"]
 
     def learn_skill(self, skill_id: str) -> bool:
         """Add a skill (level up, story); False if it was known already."""

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 import pygame
 import pytest
 
@@ -312,8 +310,8 @@ def test_a_save_on_a_map_that_is_gone_wakes_up_at_home(village):
 
 def test_map_names_fit_the_save_page():
     page = PauseMenu.PAGE_PANEL.w - 2 * PauseMenu.PAGE_MARGIN[0] - laurel().get_width()
-    for name in os.listdir(os.path.join(s.DATA_DIR, "maps")):
-        place = content.load_map(name.removesuffix(".json"))["display_name"]
+    for name in content.map_names():
+        place = content.load_map(name)["display_name"]
         assert font(22).size(f"{place}  Lv 40  ·  123:45")[0] <= page, name
 
 

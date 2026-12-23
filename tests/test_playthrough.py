@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import pygame
 
+from game.starts import session_at
+from systems import content
+
 ROUND_FRAMES = 160      # both combatants' messages have played out
 
 
@@ -50,6 +53,20 @@ def leave_for(play, to_map: str) -> None:
         play.player.y += door.zone.top - 6 - play.player.rect.bottom
     play.hold((pygame.K_DOWN if down else pygame.K_UP,), 60)
     play.step(60)
+
+
+def assert_start_is_true(play, name: str) -> None:
+    """The starting point of the F1 menu gives what a player really has on arriving there."""
+    real = play.game.session
+    start = session_at([entry["name"] for entry in content.starts()].index(name))
+    assert start.current_map == real.current_map and start.current_spawn == real.current_spawn
+    assert (start.player.level, start.player.xp) == (real.player.level, real.player.xp)
+    assert start.player.inventory.to_dict() == real.player.inventory.to_dict()
+    side_paths = {flag for flag in real.flags if "fig_tree" in flag}
+    here = {flag for flag in real.flags if flag.split(":")[1:2] == [real.current_map]
+            and flag not in start.flags}                # set since they arrived
+    assert start.flags == {flag: value for flag, value in real.flags.items()
+                           if flag not in side_paths | here}
 
 
 def talk_to(play, npc_id: str) -> None:
@@ -169,6 +186,7 @@ def test_tutorial_from_title_to_village(play):
     session = play.game.session
     assert session.current_map == "kallinos_house"
     assert player.xp == 10 and player.inventory.has_item("olive_branch")
+    assert_start_is_true(play, "Home: the next morning")
     play.wait_for("Dialogue")                       # Mother
     play.advance_dialogue()
 
@@ -182,18 +200,16 @@ def test_tutorial_from_title_to_village(play):
 
     # Out of the door, to Elder Theron: a new quest, and he goes inside
     leave_for(play, "village")
-    assert session.current_map == "village"
+    assert_start_is_true(play, "Village: off to the Elder")
     talk_to(play, "elder_theron")
     play.wait_for_script()
     assert play.scene._quests.active and not play.scene.get_npc("elder_theron").visible
     leave_for(play, "temple")
-    assert session.current_map == "temple"
-    boy = player.stature
+    assert_start_is_true(play, "Temple: the Elder waits")
     talk_to(play, "elder_theron")
     assert not play.scene._quests.active and player.level == 2
-    assert player.stature > boy                             # he has grown, before Athena herself
     leave_for(play, "village")
-    assert session.current_map == "village" and session.current_spawn == "temple"
+    assert_start_is_true(play, "Village: after the temple")
     assert play.scene.get_npc("elder_theron") is None
 
     play.press(pygame.K_ESCAPE)

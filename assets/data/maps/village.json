@@ -58,7 +58,7 @@
     {"type": "bronze_tripod", "x": 25.2, "y": 9.4, "w": 1, "h": 2, "examine": ["A bronze tripod. The inscription thanks Athena for a wrestling match.", "It does not say who lost."]},
     {"type": "bronze_tripod", "x": 37.8, "y": 9.4, "w": 1, "h": 2, "variant": 1},
     {"type": "votive_column", "x": 39.4, "y": 9.7, "w": 1, "h": 3, "examine": ["A sphinx on a column. She looks as if she knows the answer and is not going to tell."]},
-    {"type": "kore", "x": 24, "y": 11.2, "w": 1, "h": 2, "examine": ["A painted maiden, smiling at something behind you.", "There is nothing behind you."]},
+    {"type": "kore", "x": 24, "y": 10.5, "w": 1, "h": 2, "examine": ["A painted maiden, smiling at something behind you.", "There is nothing behind you."]},
     {"type": "water_basin", "x": 34.8, "y": 12.6, "w": 1, "h": 2, "examine": ["Clean hands for the goddess. Kallinos looks at his. This may take a while."]},
     {"type": "cypress", "x": 22.6, "y": 3.6, "w": 2, "h": 5},
     {"type": "cypress", "x": 24.3, "y": 1.8, "w": 2, "h": 5, "variant": 1},

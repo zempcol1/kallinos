@@ -1,9 +1,9 @@
 """Plays the game's sound: short effects, one music track and the soundscape of the place.
 
 The sounds themselves are computed in ``systems.sound``. Effects are rendered at startup.
-Jingles, tracks and soundscapes take longer, so a background thread renders them and
-``update`` turns them into playable sounds on the main thread; a loop asked for before it is
-ready starts as soon as it is.
+Jingles, tracks and soundscapes take longer, so a background thread renders them once the
+first picture is on its way, and ``update`` turns them into playable sounds on the main thread;
+a loop asked for before it is ready starts as soon as it is.
 
 If no audio device is available, everything here quietly does nothing.
 """
@@ -86,7 +86,7 @@ class Audio:
         except pygame.error:
             self.enabled = False
             return
-        threading.Thread(target=self._render_long_sounds, daemon=True).start()
+        self._worker = threading.Thread(target=self._render_long_sounds, daemon=True)
 
     def _render_long_sounds(self) -> None:
         """Background thread: compute loops and jingles (raw bytes only, no pygame calls).
@@ -115,6 +115,8 @@ class Audio:
         """Main thread, once per frame: adopt rendered sounds, start the wanted loops."""
         if not self.enabled:
             return
+        if self._worker.ident is None:          # not before the first frame: it needs the time
+            self._worker.start()
         if self._rendered:
             adopt, name, samples = self._rendered.pop(0)
             adopt(name, pygame.mixer.Sound(buffer=samples))

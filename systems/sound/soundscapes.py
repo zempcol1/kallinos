@@ -10,6 +10,8 @@ import math
 import random
 from collections.abc import Callable
 
+import numpy as np
+
 from systems.sound.synth import (
     PIPE, RATE, SINE, Samples, fade_edges, lowpass, mix_into, noise, normalize, seamless,
     sequence, to_bytes, tone,
@@ -22,18 +24,15 @@ _SEAM = 1.5                 # seconds of crossfade where a loop closes
 def _swelling(cutoff: float, waves: int, depth: float, seed: str) -> Samples:
     """Noise that rises and falls ``waves`` times per loop: wind, or surf."""
     steady = normalize(seamless(noise(_SECONDS + _SEAM, cutoff, seed=seed), _SEAM))
-    n = len(steady)
-    return [v * (1 - depth * (0.5 + 0.5 * math.cos(math.tau * (waves * i / n)
-                                                   + math.sin(math.tau * i / n))))
-            for i, v in enumerate(steady)]
+    turn = math.tau * np.arange(len(steady)) / len(steady)
+    return steady * (1 - depth * (0.5 + 0.5 * np.cos(waves * turn + np.sin(turn))))
 
 
 def _cicadas() -> Samples:
     """A far-off chorus: a soft shimmer that comes and goes, kept well below the ear's pain."""
     chorus = _swelling(2400, 3, 0.95, "cicadas")
     low = lowpass(chorus, 1500)
-    return [(v - u) * (0.55 + 0.45 * math.sin(math.tau * 14 * i / RATE))
-            for i, (v, u) in enumerate(zip(chorus, low))]
+    return (chorus - low) * (0.55 + 0.45 * np.sin(math.tau * 14 * np.arange(len(low)) / RATE))
 
 
 def _dove() -> Samples:
@@ -73,7 +72,7 @@ def _sea() -> Samples:
 
 
 def _hearth() -> Samples:
-    out = [v * 0.35 for v in _swelling(240, 5, 0.5, "flames")]
+    out = 0.35 * _swelling(240, 5, 0.5, "flames")
     rng = random.Random("crackle")
     for i in range(70):
         spark = noise(0.03, rng.uniform(700, 1700), rng.uniform(0.003, 0.009), f"spark{i}")

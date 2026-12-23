@@ -1,5 +1,7 @@
 """Game class — owns the main loop, display, clock, and state machine."""
 
+import sys
+
 import pygame
 
 import settings as s
@@ -59,9 +61,10 @@ class Game:
 
     def run(self) -> None:
         """Main game loop: one ``step`` per frame, then flip."""
+        sys.setswitchinterval(s.THREAD_SWITCH_S)
         self.preloader.start()
         while self.running:
-            self.step(pygame.event.get(), self.clock.tick(s.FPS))
+            self.step(pygame.event.get(), min(self.clock.tick(s.FPS), s.LONGEST_FRAME_MS))
             pygame.display.flip()
         pygame.quit()
 

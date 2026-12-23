@@ -29,7 +29,7 @@ def _strum(notes: str, gap: float, seconds: float, damping: float = 0.997) -> Sa
 def _drum(pitch: float, seconds: float = 0.2, skin: float = 0.35) -> Samples:
     """A thump on the frame drum; ``skin`` is how much of the slap is heard."""
     return sequence((tone(pitch, seconds, SINE, 0.004, seconds / 3, glide=-0.35), 0),
-                    ([v * skin for v in normalize(noise(0.05, 900, 0.015, "skin"))], 0))
+                    (normalize(noise(0.05, 900, 0.015, "skin"), skin), 0))
 
 
 def effects() -> dict[str, Samples]:

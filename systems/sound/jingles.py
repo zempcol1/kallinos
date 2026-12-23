@@ -12,6 +12,8 @@ the lyre) and ``drums`` (an eighth-note grid).
 
 from __future__ import annotations
 
+import numpy as np
+
 from systems.sound.music import DRUM_VOLUMES, INSTRUMENTS, drums, notes
 from systems.sound.synth import (
     PIPE, RATE, Samples, fade_edges, freq, loudness, lowpass, room, sequence, tone,
@@ -85,7 +87,7 @@ def render(name: str) -> Samples:
     parts: list[tuple[Samples, float]] = []
 
     def play(sound: Samples, volume: float, at: float) -> None:
-        parts.append(([v * volume for v in sound], at))
+        parts.append((sound * volume, at))
 
     for instrument, volume, voice in jingle["voices"]:
         at = 0.0
@@ -103,5 +105,5 @@ def render(name: str) -> Samples:
             play(kit[letter], DRUM_VOLUMES[letter], i / 2 * beat)
     out = lowpass(room(sequence(*parts)), _CEILING)
     loudest = max(loudness(out[at:at + RATE]) for at in range(0, len(out), RATE // 2))
-    gain = min(jingle["level"] / loudest, _PEAK / max(map(abs, out)))
-    return fade_edges([v * gain for v in out], 0.004, _RELEASE)
+    gain = min(jingle["level"] / loudest, _PEAK / np.abs(out).max())
+    return fade_edges(out * gain, 0.004, _RELEASE)

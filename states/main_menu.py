@@ -43,10 +43,10 @@ class MainMenu(State):
     NEVER = -1e9                       # "long ago", for timers that have not started
     DISABLED_NOTICE = "No saved journey yet. Begin a new one!"
 
-    FADE_IN_MS = 1000
-    LOGO_DELAY_MS = 400
+    FADE_IN_MS = 700
+    LOGO_DELAY_MS = 250
     LOGO_DROP_MS = 900
-    MENU_DELAY_MS = 1300
+    MENU_DELAY_MS = 1100
     MENU_FADE_MS = 500
     FADE_OUT_MS = 700
     SHINE_EVERY_MS = 9000

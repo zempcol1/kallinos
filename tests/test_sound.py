@@ -7,6 +7,7 @@ import operator
 
 import pytest
 
+from systems.audio import Audio
 from systems.sound import jingles, music, soundscapes, synth
 from systems.sound.effects import effects
 
@@ -89,3 +90,13 @@ def test_plucked_strings_are_in_tune(note):
     pitch = synth.freq(note)
     period = measured_period(synth.pluck(pitch, 1.0), synth.RATE / pitch)
     assert abs(1200 * math.log2(synth.RATE / period / pitch)) < 10      # cents
+
+
+def test_music_is_rendered_after_the_first_picture():
+    """Painting the title needs the processor first, or the window stays black for long."""
+    audio = Audio()
+    if not audio.enabled:
+        pytest.skip("no audio device")
+    assert not audio._worker.is_alive()
+    audio.update()
+    assert audio._worker.is_alive() or audio._rendered

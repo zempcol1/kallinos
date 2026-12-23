@@ -16,6 +16,8 @@ underneath) and the eighth-note grids ``drums`` (D = deep, t = rim, k = clappers
 
 from __future__ import annotations
 
+import numpy as np
+
 from systems.sound.synth import (
     PIPE, REED, RATE, SINE, Samples, fade_edges, freq, loudness, lowpass, mix_into, noise,
     normalize, pluck, room, seamless, sequence, to_bytes, tone,
@@ -153,7 +155,7 @@ class _Player:
 
     def __init__(self, seconds_per_beat: float, beats: float) -> None:
         self._beat = seconds_per_beat
-        self.out: Samples = [0.0] * int(beats * seconds_per_beat * RATE)
+        self.out: Samples = np.zeros(int(beats * seconds_per_beat * RATE))
         self._notes: dict[tuple[str, str, float], Samples] = {}
 
     def play(self, instrument: str, note: str, beats: float, at: float, volume: float) -> None:
@@ -168,7 +170,7 @@ class _Player:
 
 
 def render(name: str) -> bytes:
-    """Compute a whole track; takes up to a second, so do it in the background."""
+    """Compute a whole track; takes a moment, so do it in the background."""
     track = TRACKS[name]
     chords, bar_beats = track["chords"], track["beats"]
     player = _Player(60 / track["bpm"], len(chords) * bar_beats)
@@ -204,6 +206,4 @@ def render(name: str) -> bytes:
     for note in track.get("drone", ()):
         held = tone(freq(note), len(out) / RATE + _DRONE_FADE, PIPE, _DRONE_FADE, 1e9)
         mix_into(out, seamless(held, _DRONE_FADE), 0, _DRONE_VOLUME)
-    peak = max(map(abs, out))
-    gain = min(_LEVEL / loudness(out), _PEAK / peak)
-    return to_bytes([v * gain for v in out])
+    return to_bytes(out * min(_LEVEL / loudness(out), _PEAK / np.abs(out).max()))

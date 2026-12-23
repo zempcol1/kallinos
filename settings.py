@@ -17,7 +17,7 @@ HOME_MAP = "kallinos_house"     # where a save wakes up whose map no longer exis
 # ── Tile / Map ───────────────────────────────────────────────────────────────
 TILE = 32               # A map tile in canvas pixels
 PLAYER_SPEED = 84       # Canvas pixels per second
-WALK_FRAME_MS = 150     # Walk-cycle frame duration (design.md)
+WALK_FRAME_MS = 85      # One of the six frames of the walk
 TEXT_SPEED_CPS = 45     # Dialogue typewriter speed, characters per second
 
 # Art from before the single pixel grid: drawn for 16 px tiles and enlarged. New art is

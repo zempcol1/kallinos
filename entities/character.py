@@ -120,9 +120,10 @@ class Character:
 
     @property
     def frame(self) -> int:
+        """The frame of the sprite: 0 standing, from 1 on the walk."""
         if not self.moving:
             return 0
-        return int(self._walk_timer // s.WALK_FRAME_MS) % WALK_FRAMES
+        return 1 + int(self._walk_timer // s.WALK_FRAME_MS) % WALK_FRAMES
 
     def render(self, surface: pygame.Surface, cam_x: int, cam_y: int) -> None:
         if self.alpha <= 0:
@@ -134,6 +135,5 @@ class Character:
             spr.set_alpha(self.alpha)
         else:
             shadow = character_shadow()
-            surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom - s.SCALE)))
-        lift = round(self.lift / s.SCALE) * s.SCALE   # stay on the pixel grid
-        surface.blit(spr, spr.get_rect(midbottom=(r.centerx, r.bottom - lift)))
+            surface.blit(shadow, shadow.get_rect(center=(r.centerx, r.bottom - 2)))
+        surface.blit(spr, spr.get_rect(midbottom=(r.centerx, r.bottom - round(self.lift))))

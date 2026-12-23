@@ -66,7 +66,7 @@ def test_every_object_type_has_a_test_size():
 def test_characters_walk_in_all_directions(hair_style):
     look = Look(tunic=(200, 120, 80), hair_style=hair_style, bearded=True)
     sizes = {character(look, direction, frame).get_size()
-             for direction in DIRECTIONS for frame in range(WALK_FRAMES)}
+             for direction in DIRECTIONS for frame in range(WALK_FRAMES + 1)}
     assert len(sizes) == 1      # every frame the same size: no jitter while walking
 
 
@@ -74,7 +74,7 @@ def test_characters_walk_in_all_directions(hair_style):
 def test_outfits_on_the_map_and_in_battle(outfit):
     look = Look(tunic=(200, 120, 80), outfit=outfit, wreath=True)
     sizes = {character(look, direction, frame).get_size()
-             for direction in DIRECTIONS for frame in range(WALK_FRAMES)}
+             for direction in DIRECTIONS for frame in range(WALK_FRAMES + 1)}
     assert len(sizes) == 1
     assert battle_pose(look, "ready").get_size() == battle_pose(look, "strike").get_size()
 

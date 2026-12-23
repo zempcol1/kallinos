@@ -47,7 +47,7 @@ class Exploration(State):
     HUD_STRIP = 36        # height of the soft dark bands behind HUD text
     HUD_MARGIN = (14, 8)  # location text offset from the top-left corner
     HUD_DIAMOND = 5       # half-size of the gold diamond before the location
-    STEP_FRAMES = (1, 3)  # walk-cycle frames where a foot touches down
+    STEP_FRAMES = (1, 4)  # walk-cycle frames where a foot touches down
     GRASS_STEP_VOLUME = 0.5
     QUEST_TOASTS = {STARTED: "New quest: {}", ADVANCED: "Quest updated: {}",
                     COMPLETED: "Quest complete: {}"}

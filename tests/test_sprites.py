@@ -328,7 +328,7 @@ def test_pixel_font_draws_every_glyph():
 
 
 def test_wrap_text_fits_the_width():
-    text = "A fat, hissing frog the size of a cat stares back at you."
+    text = "A fat, hissing frog the size of a calf stares back at you."
     wrapped = wrap_text(text, font(30), 300)
     assert len(wrapped) > 1
     assert " ".join(wrapped) == text

@@ -1,4 +1,4 @@
-"""Vátrachos: a marsh frog the size of a cat. A very big frog, not a monster.
+"""Vátrachos: a marsh frog the size of a calf. A very big frog, not a monster.
 
 He sits half turned towards Kallinos, who stands in front of him to the left. The far
 limbs come first, then the body, the folded hind leg, and last the head, which is all

@@ -263,7 +263,7 @@
     {"id": "fisher", "name": "Kleon", "x": 43.8, "y": 21.4, "color": [116, 132, 124], "hair": [150, 140, 128],
      "skin": [196, 140, 98], "hair_style": "cropped", "age": 60, "nose": "broken", "bearded": true, "beard": "curly",
      "burly": true, "outfit": "exomis", "trim": [74, 88, 92],
-     "dialogue": ["Niko says your frog was as big as a calf. This morning it was a goat. By noon it will be a ship.",
+     "dialogue": ["Last night your frog was as big as a calf. This morning Niko says an ox. By noon it will be a ship.",
                   "Sea's calm today. That is when I trust it least."]}
   ]
 }
